@@ -208,8 +208,11 @@ class Pages(dict):
 
 class App(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id=config.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        # One Mewsic at a time: on Linux the session's message bus sees to it (that is what GTK does here unless told otherwise).
+        # Windows has no such bus; there onlyone.py does it with Windows' own means, before this object exists.
+        super().__init__(application_id=config.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN | (Gio.ApplicationFlags.NON_UNIQUE if plat.WIN else 0))
         self.win = None
+        self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
         self._notice_kind = ""
         self.history = []
@@ -236,6 +239,17 @@ class App(Gtk.Application):
     def _open_collected(self):
         files, self._open_wait, self._open_timer = self._open_wait, [], 0
         self.open_given(files)
+        return False
+
+    def from_outside(self, paths):
+        """Windows: another start of Mewsic handed this over and ended (onlyone.py). No paths: it only wants the window in front."""
+        if self._gone:
+            return False
+        if paths:
+            self.do_open([Gio.File.new_for_commandline_arg(p) for p in paths])
+        else:
+            self.activate()
+        plat.to_front(self.win)
         return False
 
     def open_given(self, files, play=True):
@@ -324,11 +338,12 @@ class App(Gtk.Application):
         self.bar.set_track(self.core.current())
         if self.core.restore_note:
             self.core.notify(self.core.restore_note, "ok" if self.core.restore_note.startswith("Restored") else "warn")
-        try:
-            from .mpris import Mpris
-            self.mpris = Mpris(self)
-        except Exception as e:
-            print("media keys unavailable:", e)
+        if not plat.WIN:              # the media keys and the desktop's sound applet, by way of the session's message bus (MPRIS)
+            try:
+                from .mpris import Mpris
+                self.mpris = Mpris(self)
+            except Exception as e:
+                print("media keys unavailable:", e)
         if plat.WIN:                  # Windows' own media controls: the keys, the panel beside the volume, the lock screen
             try:
                 from .smtc import Smtc
@@ -1065,6 +1080,10 @@ class App(Gtk.Application):
         return False
 
     def _on_close(self, *_):
+        self._gone = True
+        if plat.WIN:
+            from . import onlyone
+            onlyone.closing()           # a start that arrives from now on waits until this Mewsic has ended, and then takes its place
         s = self.core.settings
         if not self.pages["now"].is_fullscreen():
             w, h = self.win.get_default_size()         # GTK keeps this at the size the window has when it is not filling the screen
@@ -1544,6 +1563,9 @@ def main():
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, bye)
     plat.mark_running(); plat.app_identity(config.APP_ID)
+    if plat.WIN:
+        from . import onlyone
+        onlyone.attach(lambda paths: GLib.idle_add(app.from_outside, paths))        # what later starts hand over, passed to the window's thread
     rc = app.run(sys.argv)
     if app.core is not None:
         scan = app.core.scanner.thread

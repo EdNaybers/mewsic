@@ -280,6 +280,24 @@ def window_handle(window):
         return 0
 
 
+def to_front(window):
+    """Windows: put the window before the others, and back on the screen if it was down in the taskbar. Windows allows a
+    program this only when the person has just asked for it; a second start of Mewsic passes that permission on."""
+    if not WIN or window is None:
+        return
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        h = window_handle(window)
+        if h:
+            h = ctypes.c_void_p(h)
+            if u.IsIconic(h):
+                u.ShowWindow(h, 9)                # SW_RESTORE
+            u.SetForegroundWindow(h)
+    except Exception as e:
+        print("bringing the window to the front:", e)
+
+
 def app_identity(app_id):
     """Windows: tell the taskbar that this process is Mewsic (its own button, its own pin), whatever program file runs it."""
     if WIN:

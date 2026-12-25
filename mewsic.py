@@ -164,6 +164,23 @@ if __name__ == "__main__":
         except ValueError:
             pass
         del sys.argv[i:i + 2]
+    if os.name == "nt":
+        # One Mewsic at a time. If one is running, it gets what this start was asked to open, and this start is over.
+        from mew import onlyone
+        how = onlyone.start([a if "://" in a else os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("--")])
+        if how == "handed":
+            sys.exit(0)
+        if how == "stuck":
+            _log_to_file()
+            print("Another Mewsic is running and did not answer, so this start ends here.", flush=True)
+            if not os.environ.get("MEWSIC_QUIET_FAILURE"):
+                try:
+                    import ctypes
+                    ctypes.windll.user32.MessageBoxW(None, "Mewsic is running already, but it is not answering.\n\nIf its window does not react either, end it in Task Manager "
+                                                     "(Ctrl+Shift+Esc), then start Mewsic again.", "Mewsic", 0x30)
+                except Exception:
+                    pass
+            sys.exit(1)
     _log_to_file()
     try:
         from mew import config

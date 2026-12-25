@@ -7,7 +7,7 @@ beside it. Run by MSYS2's UCRT64 Python (the same Python that ends up inside), a
 The folder it makes:
 
     Mewsic.exe, mewsic-console.exe   the launcher (launcher.c), with and without a console
-    bin\      the libraries (DLL files) and three helper programs: ffmpeg, ffprobe, gdbus
+    bin\      the libraries (DLL files) and two helper programs: ffmpeg and ffprobe
     lib\      Python and its modules, GStreamer's plugins, the descriptions GTK and GStreamer are used through (typelibs)
     share\    settings descriptions of GTK, and the license texts of everything in here
     etc\      the list of certificate authorities for https
@@ -347,7 +347,9 @@ class Bundle:
             problem("gdk-pixbuf has readers but no loaders.cache")
 
     def programs(self):
-        for name, where, needed in (("gdbus.exe", self.prefix, True), ("gspawn-win64-helper.exe", self.prefix, False), ("gspawn-win64-helper-console.exe", self.prefix, False),
+        # GLib's message bus for Windows (gdbus.exe, a program that stays in the background) is left out on purpose: Mewsic
+        # does not use a message bus on Windows (mew/onlyone.py and mew/smtc.py do with Windows' own means what it would be for).
+        for name, where, needed in (("gspawn-win64-helper.exe", self.prefix, False), ("gspawn-win64-helper-console.exe", self.prefix, False),
                                     ("ffmpeg.exe", self.own, True), ("ffprobe.exe", self.own, True), ("glew32.dll", self.prefix, True)):
             p = os.path.join(where, "bin", name)
             if os.path.isfile(p):
@@ -674,7 +676,7 @@ class Bundle:
                   open(os.path.join(self.report, "bundle.json"), "w"), indent=1)
 
     def final_checks(self):
-        for must in ("Mewsic.exe", "mewsic-console.exe", "bin/gdbus.exe", "bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/glew32.dll", "app/mewsic.py", "app/mew/plat.py", "app/mew/smtc.py",
+        for must in ("Mewsic.exe", "mewsic-console.exe", "bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/glew32.dll", "app/mewsic.py", "app/mew/plat.py", "app/mew/smtc.py", "app/mew/onlyone.py",
                      "app/lib/libprojectM-4.dll", "app/presets/milkdrop.zip", "app/presets/first.txt", "app/LICENSE.txt", "app/THIRD-PARTY.txt", "etc/ssl/cert.pem",
                      "lib/girepository-1.0/Gtk-4.0.typelib", "lib/girepository-1.0/GdkWin32-4.0.typelib", "lib/girepository-1.0/Gst-1.0.typelib", "lib/gstreamer-1.0/libgstlibav.dll",
                      "lib/gstreamer-1.0/libgstwasapi2.dll", f"lib/{self.pyver}/os.py", f"lib/{self.pyver}/site-packages/gi/__init__.py"):

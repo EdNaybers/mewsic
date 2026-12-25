@@ -201,6 +201,50 @@ else:
                 px.stop(); wait(lambda: False, 0.3)
             px.shutdown()
 
+        if os.environ.get("MEWSIC_TEST_UNPLUG"):
+            group("the sound output goes away in the middle of a song, and comes back (as when headphones are switched off and on)")
+            import subprocess
+
+            def device(on):
+                cmd = ("$d = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -like '*Scream*' }); if (-not $d.Count) { exit 3 }; "
+                       f"$d | {'Enable' if on else 'Disable'}-PnpDevice -Confirm:$false; Start-Sleep -Milliseconds 800; (Get-PnpDevice | Where-Object {{ $_.FriendlyName -like '*Scream*' }} | ForEach-Object {{ $_.Status }}) -join ','")
+                try:
+                    r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=90)
+                    return r.returncode, (r.stdout + " " + r.stderr).strip()[-200:]
+                except Exception as e:
+                    return 99, str(e)
+
+            del events[:]
+            pl.play(plan(x))
+            if wait(lambda: pl.position() >= 1.0 or has("error"), 12) and not has("error"):
+                rc, said = device(False)
+                if rc != 0 or "OK" in said.split(" ")[0]:
+                    print(f"NOTE the test's sound device could not be switched off here ({rc}: {said}); what happens when an output goes away was not tried")
+                    device(True)
+                else:
+                    try:
+                        t0 = time.time(); p0 = pl.position()
+                        wait(lambda: has("error"), 8)
+                        told = [e for e in events if e[0] == "error"]
+                        p1 = pl.position()
+                        print(f"output gone ({said}): after {time.time() - t0:.1f} s state {pl.state}, position {p0:.2f} -> {p1:.2f}, output lost: {pl.output_lost}, said: {told}", flush=True)
+                        ok((bool(told) and pl.output_lost and pl.state == "stopped") or (not told and pl.state in ("playing", "paused")),
+                           "when its output goes away, Mewsic stops and says so, or plays on into the next output: it does not hang or fall over", f"{pl.state}, {told}")
+                    finally:
+                        rc2, said2 = device(True)
+                    wait(lambda: False, 3.0)
+                    del events[:]
+                    pl.stop(); wait(lambda: False, 0.3)
+                    pl.play(plan(x))
+                    back = wait(lambda: pl.position() >= 1.0 or has("error"), 15) and not has("error")
+                    if not back:                      # Windows may need a moment longer to offer the output again: once more, as a person would
+                        wait(lambda: False, 4.0); del events[:]; pl.stop(); pl.play(plan(x))
+                        back = wait(lambda: pl.position() >= 1.0 or has("error"), 15) and not has("error")
+                    ok(back, "when the output is back, Play plays again", f"device: {rc2} {said2}; {events}; position {pl.position():.2f}")
+                    pl.stop()
+            else:
+                print("NOTE nothing played before the output was to go away:", events)
+
 pl.shutdown()
 ok(not pl.stuck, "the engine shuts down cleanly")
 W.done()

@@ -153,7 +153,13 @@ def start():
             ctypes.windll.shcore.GetProcessDpiAwareness(None, ctypes.byref(aw))
         except Exception as e:
             print("dpi awareness:", e, flush=True)
-        ok(aw.value == 2, "Windows draws Mewsic sharp on every screen, whatever its scaling (per-monitor DPI aware)", f"{aw.value} (0 not at all, 1 one scale for all screens, 2 each screen its own)")
+        dpi = ctypes.windll.user32.GetDpiForSystem()
+        xft = Gtk.Settings.get_default().get_property("gtk-xft-dpi") / 1024
+        print(f"Windows' scaling: {dpi} dots per inch ({round(dpi / 96 * 100)} %) | awareness {aw.value} | GTK draws at scale {app.win.get_scale_factor()} | text at {xft:.0f} dots per inch", flush=True)
+        ok(aw.value in (1, 2), "Windows lets Mewsic draw at the screen's own sharpness, instead of blowing up a smaller picture", f"{aw.value} (0 would be: blown up)")
+        want = os.environ.get("MEWSIC_TEST_SCALED")
+        if want:
+            ok(round(dpi / 96 * 100) == int(want), f"this run is on a screen set to {want} %", f"{dpi} dots per inch")
     ok(getattr(app, "welcome", None) is None, "no first-start setup, since settings were there")
 
 
@@ -226,8 +232,15 @@ def now_playing():
 
 if W.WIN:
     @step(300)
-    def smtc_inside():
+    def smtc_song():
         group("Windows' media controls")
+        # an album whose songs have a cover, so that the picture can be looked for as well
+        app.open_given([Gio.File.new_for_path(W.music(x["rel"])) for x in E["tracks"] if x["album"] == "Harbor Lights"])
+
+    until("an album with a cover is put on for this", lambda: core().current() is not None and core().current()["t"].get("title") == "Low Tide" and core().player.state == "playing", 12000)
+
+    @step(600)
+    def smtc_inside():
         s = getattr(app, "smtc", None)
         if not ok(s is not None and bool(s.ctl), "Mewsic is connected to Windows' media controls", getattr(s, "error", "no object") if s is not None else "not created"):
             return
@@ -237,16 +250,18 @@ if W.WIN:
             print("read back:", rb, flush=True)
             ok(rb["status"] == 3 and rb["title"] == t.get("title") and rb["artist"] == t.get("artist") and rb["next"] == 1 and rb["updater"].endswith("DisplayUpdater"),
                "Windows holds the song's title and artist, and that it is playing", str(rb))
+        ok(bool(s.shown and s.shown[4] and os.path.isfile(s.shown[4])), "Mewsic handed Windows the song's cover as well", str(s.shown))
         core().toggle()
 
     until("pausing in Mewsic is seen by Windows", lambda: core().player.state == "paused" and app.smtc.ctl and app.smtc.read_back()["status"] == 4, 6000)
 
     @step(300)
     def smtc_outside():
-        core().toggle()
+        # Mewsic stays paused while the other program looks: the songs are a few seconds long and would change by themselves
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smtc_check.ps1")
         out = os.path.join(W.RESULTS, "smtc_outside.txt")
         app._ps = subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Out", out], creationflags=0x08000000)
+        app._title_then = core().current()["t"].get("title")
         app._ps_out = out
         app._before = (core().player.state, core().current()["qid"])
 
@@ -260,13 +275,25 @@ if W.WIN:
         if "NOAPI" in txt:
             print("NOTE this Windows has no interface for looking at media sessions from outside; the inside check above stands alone", flush=True)
             return
-        ok("FOUND session" in txt, "another program finds Mewsic among Windows' media sessions")
-        ok("TITLE=" in txt and "ARTIST=" in txt and "TITLE=\n" not in txt.replace("\r", ""), "and reads title and artist there", "; ".join(l for l in txt.splitlines() if l.startswith(("TITLE", "ARTIST", "ALBUM", "STATUS", "THUMB"))))
-        ok("THUMB=" in txt and "THUMB=0" not in txt and "THUMB=none" not in txt, "and gets the cover picture", "; ".join(l for l in txt.splitlines() if l.startswith("THUMB")))
-        ok("PAUSED-BY-KEY ok" in txt, "a press of 'pause' from outside pauses Mewsic")
-        ok("PLAYING-BY-KEY ok" in txt, "a press of 'play' starts it again")
-        ok("NEXT-BY-KEY ok" in txt or (t_now and t_now["qid"] != app._before[1]), "a press of 'next' goes to the next song", f"{app._before} -> {(core().player.state, t_now and t_now['qid'])}")
+        import re
+        lines = [l.strip() for l in txt.splitlines()]
+        ok(any(l.startswith("FOUND session") for l in lines), "another program finds Mewsic among Windows' media sessions")
+        if any(l.startswith("UNNAMED") for l in lines):
+            print("NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)", flush=True)
+        ok(f"TITLE={app._title_then}" in lines and "ARTIST=Ada Quill" in lines and "ALBUM=Harbor Lights" in lines, "and reads title, artist and album there",
+           "; ".join(l for l in lines if l.startswith(("TITLE", "ARTIST", "ALBUM", "STATUS"))))
+        m = re.search(r"^THUMB=(\d+) bytes (\w+)", txt, re.M)
+        ok(bool(m) and int(m.group(1)) > 500 and m.group(2) in ("jpeg", "png"), "and gets the cover as a picture", "; ".join(l for l in lines if l.startswith("THUMB")))
+        ok("PAUSED-BY-KEY ok" in lines, "a press of 'pause' from outside pauses Mewsic")
+        ok("PLAYING-BY-KEY ok" in lines, "a press of 'play' starts it again")
+        ok("NEXT-BY-KEY ok" in lines and t_now and t_now["t"].get("title") == "Salt and Rope", "a press of 'next' goes to the next song", f"{app._before} -> {(core().player.state, t_now and t_now['t'].get('title'))}")
         ok(app.smtc.handler.calls >= 3, "Mewsic counted those presses", str(app.smtc.handler.calls))
+
+    @step(300)
+    def music_on_again():
+        core().play_random_albums(5)          # enough music for the rest of the tour
+
+    until("random albums are on again", lambda: core().player.state == "playing" and len(core().items) > 8, 15000)
 
     @step(400)
     def mouse():

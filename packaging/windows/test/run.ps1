@@ -186,6 +186,7 @@ Group "the parts without a window"
 $r = Join-Path $Results "base"; New-Item -ItemType Directory -Force -Path $r | Out-Null
 $null = Run-Py "t_base" $console "$here\t_base.py" "" 240 @{ MEWSIC_DATA = "$work\base-data" } $r
 $null = Run-Py "t_player" $console "$here\t_player.py" "" 300 @{ MEWSIC_DATA = "$work\player-data" } $r
+$null = Run-Py "t_onlyone" $console "$here\t_onlyone.py" "" 180 @{ MEWSIC_DATA = "$work\onlyone-data" } $r
 
 Group "through Windows' sound system"
 $need = @{ MEWSIC_DATA = "$work\player-data" }
@@ -205,19 +206,49 @@ Seed-Data "$work\ui-data" @{}
 $null = Run-Py "t_ui" $console "$here\t_ui.py" "" 300 $e $r
 if (Test-Path "$work\ui-data\mewsic.log") { Copy-Item "$work\ui-data\mewsic.log" "$r\mewsic.log" }
 
-# ---------------------------------------------------------------------------------------------- started the way a person starts it
-Group "started the way a person starts it (Mewsic.exe), with files handed to it by a second start"
-$gdbus = "$app\bin\gdbus.exe"
-$script:busError = ""
-function Mpris-Call($rest) {
-    # what Mewsic answers over the media-key interface, or "" if nothing answers (the reason is kept in $script:busError)
-    $c = Run-Out $gdbus "call --session --timeout 8 --dest org.mpris.MediaPlayer2.mewsic --object-path /org/mpris/MediaPlayer2 --method $rest" 20
-    if ("$($c.code)" -ne "0") { $script:busError = "exit $($c.code): $($c.err.Trim())"; return "" }
-    return $c.out
+# ---------------------------------------------------------------------------------------------- looking at Mewsic from outside
+# The way a person and Windows itself see it: its window (is it there, what does its title say, is it in front), and
+# Windows' list of media sessions, which is what the keyboard's media keys and the panel beside the volume go by.
+Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class MewWin {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint action, int param, IntPtr pv, uint ini);
+    [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+    // "handle|class|title" of every visible top-level window of that process
+    public static string[] Windows(uint pid) {
+        List<string> r = new List<string>();
+        EnumWindows(delegate(IntPtr h, IntPtr l) {
+            uint p; GetWindowThreadProcessId(h, out p);
+            if (p == pid && IsWindowVisible(h)) {
+                StringBuilder t = new StringBuilder(1024); GetWindowTextW(h, t, 1024);
+                StringBuilder c = new StringBuilder(256); GetClassNameW(h, c, 256);
+                r.Add(h.ToInt64().ToString() + "|" + c.ToString() + "|" + t.ToString());
+            }
+            return true;
+        }, IntPtr.Zero);
+        return r.ToArray();
+    }
 }
-function Mpris-Get($iface, $prop) { Mpris-Call "org.freedesktop.DBus.Properties.Get $iface $prop" }
-function Mpris-Do($method) { Mpris-Call $method }
-function Mewsic-Up() { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -cmatch "'Mewsic'" }
+"@
+function Main-Window($p) {
+    # Mewsic's main window: its title is "Mewsic", or "<song> . <artist> . Mewsic" while something is on. Returns @(handle, title) or $null.
+    try { $p.Refresh(); if ($p.HasExited) { return $null } } catch { return $null }
+    foreach ($w in [MewWin]::Windows([uint32]$p.Id)) { $f = $w.Split([char[]]"|", 3); if ($f[2] -match "Mewsic$") { return @([IntPtr][int64]$f[0], $f[2]) } }
+    return $null
+}
+function Main-Title($p) { $w = Main-Window $p; if ($w) { return "$($w[1])" }; return "" }
+function Mewsic-Up($p) { $w = Main-Window $p; return ($null -ne $w) }
+function Close-Mewsic($p) { $w = Main-Window $p; if ($w) { [void][MewWin]::PostMessageW($w[0], 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) } }      # WM_CLOSE: the X in its corner
 function Wait-For($seconds, [scriptblock]$cond) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 300 }
@@ -227,16 +258,62 @@ function Mewsic-Count() {
     # Mewsic's own helper (it makes the small copies of covers) runs on the same program, with --helper: it is not a second Mewsic
     @(Get-CimInstance Win32_Process -Filter "Name='Mewsic.exe'" -ErrorAction SilentlyContinue | Where-Object { "$($_.CommandLine)" -notmatch "--helper" }).Count
 }
+function Left-Running($folder) { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$folder\*" } | ForEach-Object { $_.Name }) }
+$script:media = $null
+try {
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    $script:asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+    $script:mgrType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+    $script:propsType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
+} catch { Say "  (Windows' media sessions cannot be looked at from here: $($_.Exception.Message))" }
+function Await($op, $type) {
+    $task = $script:asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    if (-not $task.Wait(15000)) { throw "no answer within 15 seconds" }
+    $task.Result
+}
+try { if ($script:mgrType) { $script:media = Await ($script:mgrType::RequestAsync()) $script:mgrType } } catch { Say "  (Windows' media sessions cannot be looked at from here: $($_.Exception.Message))" }
+function Find-Session() {
+    if (-not $script:media) { return $null }
+    $all = @($script:media.GetSessions())
+    $mine = @($all | Where-Object { "$($_.SourceAppUserModelId)" -match "mewsic" })
+    if ($mine.Count) { return $mine[0] }
+    if ($all.Count -eq 1) { return $all[0] }        # Windows 10 does not always say whose session it is; with a single one there is no doubt
+    return $null
+}
+function Now-Status() { try { $s = Find-Session; if ($s) { return $s.GetPlaybackInfo().PlaybackStatus.ToString() } } catch {}; return "" }
+function Now-Title() { try { $s = Find-Session; if ($s) { return "$((Await ($s.TryGetMediaPropertiesAsync()) $script:propsType).Title)" } } catch {}; return "" }
+function Now-App() { try { $s = Find-Session; if ($s) { return "$($s.SourceAppUserModelId)" } } catch {}; return "" }
+function Press($what) {
+    # a media key, as Windows passes it on: pause, play or next
+    try {
+        $s = Find-Session; if (-not $s) { return $false }
+        if ($what -eq "pause") { return [bool](Await ($s.TryPauseAsync()) ([bool])) }
+        if ($what -eq "play") { return [bool](Await ($s.TryPlayAsync()) ([bool])) }
+        if ($what -eq "next") { return [bool](Await ($s.TrySkipNextAsync()) ([bool])) }
+    } catch { Say "  (pressing ${what}: $($_.Exception.Message))" }
+    return $false
+}
+function End-Mewsic($p, $what) {
+    # close it the way a person does, and wait for it to be gone
+    Close-Mewsic $p
+    $gone = $p.WaitForExit(25000)
+    if (-not $gone) { Shot "did_not_close"; & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+    return $gone
+}
+
+# ---------------------------------------------------------------------------------------------- started the way a person starts it
+Group "started the way a person starts it (Mewsic.exe), with files handed to it by later starts"
 $idata = "$work\inst-data"
 Seed-Data $idata @{}
 $env:MEWSIC_DATA = $idata
 foreach ($k in $sinkEnv.Keys) { Set-Item "Env:$k" $sinkEnv[$k] }
+$exp = [System.IO.File]::ReadAllText((Join-Path $Samples "expected.json"), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 $t0 = Get-Date
 $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru
 $null = $main.Handle
-$up = Wait-For 60 { Mewsic-Up }
-Check $up "Mewsic.exe starts and answers" "$([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; $($script:busError); running: $(-not $main.HasExited)$(if ($main.HasExited) { ', ended with ' + $main.ExitCode })"
-Say "  it answered after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
+$up = Wait-For 60 { Mewsic-Up $main }
+Check $up "Mewsic.exe starts and shows its window" "after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; still running: $(-not $main.HasExited)$(if ($main.HasExited) { ', ended with ' + $main.ExitCode })"
+Say "  its window was there after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
 Start-Sleep -Seconds 3
 Shot "real_start"
 if (-not $up) {
@@ -244,46 +321,69 @@ if (-not $up) {
     if (Test-Path "$idata\mewsic.log") { Say "  the end of its log:"; Get-Content "$idata\mewsic.log" -Tail 30 | ForEach-Object { Say "    $_" } }
 }
 if ($up) {
+    Check ((Left-Running $app) -notcontains "gdbus") "no message-bus helper was started beside it" ((Left-Running $app) -join ", ")
     $flac = Join-Path $Samples "Music\Ada Quill\Harbor Lights (2019)\01 Low Tide.flac"
     $t0 = Get-Date
     $second = Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q $flac) -PassThru
     $null = $second.Handle
     $done = $second.WaitForExit(40000)
     Check ($done -and $second.ExitCode -eq 0) "a second start with a file hands it over and ends at once" "exit $($second.ExitCode), $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
-    $got = Wait-For 15 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Low Tide" }
-    Check $got "the running Mewsic plays that file" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    Check ((Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Playing") "and it is playing"
+    Say "  the second start was over after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
+    $got = Wait-For 15 { (Main-Title $main) -match "Low Tide" }
+    Check $got "the running Mewsic plays that file (its window's title names the song)" (Main-Title $main)
+    if ($script:media) {
+        Check (Wait-For 8 { (Now-Status) -eq "Playing" }) "Windows' own media controls show that it plays" "status '$(Now-Status)'"
+        Check ((Now-Title) -eq "Low Tide") "and which song" (Now-Title)
+        $appId = Now-App
+        if ($appId -match "mewsic") { Check $true "and whose it is" } else { Note "Windows' media controls name the song but not the app here (app name given: '$appId'); on Windows 11 they say Mewsic" }
+    } else { Note "Windows' media sessions could not be looked at on this machine; pause, play and next from outside were not tried on the installed Mewsic" }
     Check ((Mewsic-Count) -eq 1) "there is still only one Mewsic" "$(Mewsic-Count)"
     # a file whose folders and name are written in Japanese: the path has to arrive whole
-    $exp = [System.IO.File]::ReadAllText((Join-Path $Samples "expected.json"), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
     $jt = @($exp.tracks | Where-Object { $_.year -eq 2018 })[0]
     if ($jt) {
         $jpath = Join-Path $Samples ("Music\" + ($jt.rel -replace "/", "\"))
-        $leaf = [System.Uri]::EscapeDataString((Split-Path $jpath -Leaf))
         Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q $jpath) | Out-Null
-        $got = Wait-For 15 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match [regex]::Escape($leaf) }
-        Check ($got -and (Test-Path -LiteralPath $jpath)) "a file with a Japanese name, handed over the same way, plays" "looked for $leaf in: $((Mpris-Get 'org.mpris.MediaPlayer2.Player' 'Metadata').Trim())"
+        $got = Wait-For 15 { (Main-Title $main).StartsWith($jt.title) }
+        Check ($got -and (Test-Path -LiteralPath $jpath)) "a file with a Japanese name, handed over the same way, plays" "title has $((Main-Title $main).Length) letters"
     } else { Check $false "the test collection has its Japanese track" }
-    # a playlist file: Mewsic takes it in as one of its playlists (looked up in its index once it has closed, further down)
+    # a playlist file: its songs are put on
     Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q (Join-Path $Samples "Playlists\mix.m3u8")) | Out-Null
-    Start-Sleep -Seconds 4
-    Shot "real_playlist_taken_in"
+    $got = Wait-For 15 { (Main-Title $main) -match "Low Tide" }
+    Check $got "a playlist file handed over is put on, from its first song" (Main-Title $main)
+    Start-Sleep -Seconds 2
+    Shot "real_playlist_put_on"
     # three files of one album, started as Windows does it for a selection: one start each, at the same moment, in no order
     $g = Join-Path $Samples "Music\Gapless Works\One Long Rise"
     foreach ($f in @("03 Rise part 3.flac", "01 Rise part 1.flac", "02 Rise part 2.flac")) { Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q (Join-Path $g $f)) | Out-Null }
-    $got = Wait-For 30 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 1" }
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Pause"      # the parts are five seconds long: hold it, so that the next steps find it where it is
-    Check $got "three files opened at once arrive together and play in their order, from part 1" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    Start-Sleep -Seconds 1
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Next"
-    $got = Wait-For 10 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 2" }
-    Check $got "'next' goes to part 2" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Play"
-    Check (Wait-For 5 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Playing" }) "and plays it"
-    Shot "real_playing"
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Pause"
-    Check (Wait-For 5 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Paused" }) "'pause' holds it there"
+    $got = Wait-For 30 { (Main-Title $main) -match "Rise, part 1" }
+    Check $got "three files opened at once arrive together and play in their order, from part 1" (Main-Title $main)
     Check ((Wait-For 10 { (Mewsic-Count) -eq 1 })) "and still only one Mewsic" "$(Mewsic-Count)"
+    if ($script:media) {
+        $null = Press "pause"               # the parts are five seconds long: hold it, so that the next steps find it where it is
+        Check (Wait-For 6 { (Now-Status) -eq "Paused" }) "the pause key, as Windows passes it on, pauses" "status '$(Now-Status)'"
+        $null = Press "next"
+        $got = Wait-For 10 { (Main-Title $main) -match "Rise, part 2" }
+        Check $got "the next key goes to part 2" (Main-Title $main)
+        $null = Press "pause"
+        Check (Wait-For 6 { (Now-Status) -eq "Paused" }) "and the pause key holds it there" "status '$(Now-Status)'"
+        $null = Press "play"
+        Check (Wait-For 6 { (Now-Status) -eq "Playing" }) "the play key plays" "status '$(Now-Status)'"
+        Shot "real_playing"
+        $null = Press "pause"
+        $held = Wait-For 6 { (Now-Status) -eq "Paused" }
+    }
+    # a start without files while the window is down in the taskbar: it comes back up
+    $w = Main-Window $main
+    if ($w) {
+        [void][MewWin]::ShowWindow($w[0], 6)          # minimized
+        Start-Sleep -Milliseconds 800
+        $was = [MewWin]::IsIconic($w[0])
+        $again = Start-Process -FilePath "$app\Mewsic.exe" -PassThru; $null = $again.Handle
+        $done = $again.WaitForExit(40000)
+        $back = Wait-For 8 { -not [MewWin]::IsIconic($w[0]) }
+        Check ($was -and $done -and $again.ExitCode -eq 0 -and $back) "a start without files brings the window that is there back out of the taskbar, and ends" "minimized before: $was, ended: $done, back up: $back"
+        Say "  and Windows put it in front of the other windows: $([MewWin]::GetForegroundWindow() -eq $w[0]) (a test like this one is not always allowed to; a person's double-click is)"
+    }
     # an update started while Mewsic runs: the installer has to notice and leave everything as it is
     if ($setup) {
         $t0 = Get-Date
@@ -291,24 +391,15 @@ if ($up) {
         $ended = $p.WaitForExit(300000)
         if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
         Check ($ended -and $p.ExitCode -ne 0) "the installer, started while Mewsic runs, notices that and stops" "ended: $ended, exit $($p.ExitCode), $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s"
-        Check ((Mewsic-Up) -and (Test-Path "$app\app\mewsic.py")) "and Mewsic goes on running, untouched"
+        Check ((Mewsic-Up $main) -and (Test-Path "$app\app\mewsic.py")) "and Mewsic goes on running, untouched"
     }
     $t0 = Get-Date
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
-    $gone = $main.WaitForExit(20000)
-    Check $gone "asked to close, it closes" "$([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
-    if (-not $gone) { & taskkill /PID $main.Id /T /F | Out-Null }
-    else { Check ($main.ExitCode -eq 0) "with an ordinary ending" "exit $($main.ExitCode)" }
-    Start-Sleep -Seconds 2
-    $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | ForEach-Object { $_.Name })
-    Check (@($left | Where-Object { $_ -ne "gdbus" }).Count -eq 0) "nothing of Mewsic keeps running afterwards" ($left -join ", ")
+    $gone = End-Mewsic $main
+    Check $gone "closed by the X in its corner, it closes" "$([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
+    if ($gone) { Check ($main.ExitCode -eq 0) "with an ordinary ending" "exit $($main.ExitCode)" }
+    $quiet = Wait-For 10 { (Left-Running $app).Count -eq 0 }
+    Check $quiet "and nothing of it keeps running afterwards" ((Left-Running $app) -join ", ")
     Check (Test-Path "$idata\session.json") "the queue was saved"
-    $quiet = Wait-For 20 { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" }).Count -eq 0 }
-    Check $quiet "a few seconds later nothing at all is left running from its folder" ((Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | ForEach-Object { $_.Name }) -join ", ")
-    $c = Run-Out $console ("--helper " + (Q "$here\t_lists.py")) 60
-    $pl = $null; try { $pl = ($c.out -split "`n" | Where-Object { $_.Trim().StartsWith("{") } | Select-Object -Last 1) | ConvertFrom-Json } catch {}
-    $mix = @($pl.playlists | Where-Object { $_.name -eq "mix" })
-    Check ($mix.Count -eq 1 -and $mix[0].tracks -eq @($exp.playlist.found).Count) "the playlist file handed over became a playlist, with the songs it names that are in the library" "$($c.out.Trim()) $($c.err.Trim())"
     # the same installer once more, now that Mewsic is closed: this is what an update is
     if ($setup) {
         $t0 = Get-Date
@@ -320,23 +411,37 @@ if ($up) {
     }
     # again: the session comes back
     $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru; $null = $main.Handle
-    $up = Wait-For 60 { Mewsic-Up }
-    $back = Wait-For 10 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 2" }
-    Check ($up -and $back) "started again, it is where it was (part 2 of the album)" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    $st = Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus"
-    Check ($st -match "Paused|Stopped") "and waits for Play, as the setting says" $st.Trim()
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
-    if (-not $main.WaitForExit(20000)) { & taskkill /PID $main.Id /T /F | Out-Null }
+    $up = Wait-For 60 { Mewsic-Up $main }
+    if ($script:media -and $held) {
+        $back = Wait-For 15 { (Now-Title) -eq "Rise, part 2" }
+        Check ($up -and $back) "started again, it is where it was (part 2 of the album)" "'$(Now-Title)'"
+        Check ((Now-Status) -ne "Playing") "and waits for Play, as the setting says" (Now-Status)
+    } else { Check $up "started again, it comes up" }
+    $null = End-Mewsic $main
     # the restart after a restore: a start that waits for another process to end first
-    $dummy = Start-Process -FilePath "$env:SystemRoot\System32\ping.exe" -ArgumentList "-n 6 127.0.0.1" -WindowStyle Hidden -PassThru
+    $dummy = Start-Process -FilePath "$env:SystemRoot\System32\ping.exe" -ArgumentList "-n 7 127.0.0.1" -WindowStyle Hidden -PassThru
     $t0 = Get-Date
     $main = Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList "--after $($dummy.Id)" -PassThru; $null = $main.Handle
-    Start-Sleep -Seconds 2
-    $early = Mewsic-Up
-    $up = Wait-For 60 { Mewsic-Up }
-    Check ((-not $early) -and $up) "a start that is told to wait for another program does wait, and then starts" "answered after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; early: $early"
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
-    if (-not $main.WaitForExit(20000)) { & taskkill /PID $main.Id /T /F | Out-Null }
+    Start-Sleep -Seconds 3
+    $early = Mewsic-Up $main
+    $up = Wait-For 60 { Mewsic-Up $main }
+    Check ((-not $early) -and $up) "a start that is told to wait for another program does wait, and then starts" "window after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; early: $early"
+    $null = End-Mewsic $main
+    $null = Wait-For 10 { (Left-Running $app).Count -eq 0 }
+    # nothing running, and three files opened at once (a selection in File Explorer, Enter): one Mewsic comes up, with all three
+    $kids = @()
+    foreach ($f in @("02 Rise part 2.flac", "03 Rise part 3.flac", "01 Rise part 1.flac")) { $kids += Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q (Join-Path $g $f)) -PassThru }
+    $one = Wait-For 40 { (Mewsic-Count) -eq 1 -and @($kids | Where-Object { Mewsic-Up $_ }).Count -eq 1 }
+    $main = @($kids | Where-Object { Mewsic-Up $_ })[0]
+    Check ($one -and $main) "with no Mewsic running, three files opened at once start exactly one" "running: $(Mewsic-Count)"
+    if ($main) {
+        $got = Wait-For 30 { (Main-Title $main) -match "Rise, part 1" }
+        Check $got "and it plays all three in their order, from part 1" (Main-Title $main)
+        if ($script:media) { $null = Press "next"; Check (Wait-For 10 { (Main-Title $main) -match "Rise, part 2" }) "with part 2 after it" (Main-Title $main) }
+        Shot "real_three_at_once"
+        $null = End-Mewsic $main
+    }
+    foreach ($k in $kids) { if (-not $k.HasExited) { & taskkill /PID $k.Id /T /F 2>&1 | Out-Null } }
 }
 $log = "$idata\mewsic.log"
 if (Test-Path $log) {
@@ -371,12 +476,11 @@ if ($zip) {
     Seed-Data "$proot\data" @{}
     foreach ($k in $sinkEnv.Keys) { Set-Item "Env:$k" $sinkEnv[$k] }
     $main = Start-Process -FilePath "$proot\Mewsic.exe" -PassThru; $null = $main.Handle
-    $up = Wait-For 60 { Mewsic-Up }
-    Check $up "Mewsic.exe starts from there" $script:busError
+    $up = Wait-For 60 { Mewsic-Up $main }
+    Check $up "Mewsic.exe starts from there"
     Start-Sleep -Seconds 6
     Shot "portable"
-    $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
-    if (-not $main.WaitForExit(20000)) { & taskkill /PID $main.Id /T /F | Out-Null }
+    $null = End-Mewsic $main
     foreach ($k in $sinkEnv.Keys) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }
     Check ((Test-Path "$proot\data\library.db") -and (Test-Path "$proot\data\mewsic.log")) "its index and log are in its own data folder"
     $reg = Get-ItemProperty "HKCU:\Software\Classes\Applications\Mewsic.exe\shell\open\command" -ErrorAction SilentlyContinue
@@ -397,6 +501,29 @@ if ($Mesa -and (Test-Path "$Mesa\opengl32.dll") -and $zip) {
     $null = Run-Py "t_ui_mesa" "$mroot\mewsic-console.exe" "$here\t_ui.py" "" 420 $e $r
     if (Test-Path "$work\mesa-data\mewsic.log") { Copy-Item "$work\mesa-data\mewsic.log" "$r\mewsic.log" }
 } else { Note "MilkDrop could not be drawn here: no software OpenGL was provided, and the machine has no graphics chip" }
+
+# ---------------------------------------------------------------------------------------------- a screen set to 150 %
+Group "on a screen set to 150 %, as most laptops and 4K screens are"
+$scaled = $false
+try {
+    $before = [MewWin]::GetDpiForSystem()
+    $scaled = [MewWin]::SystemParametersInfoW(0x009F, 2, [IntPtr]::Zero, 1)       # two steps up from what Windows recommends for this screen: 150 %
+    Start-Sleep -Seconds 4
+} catch { Say "  (the screen's scaling could not be changed: $($_.Exception.Message))" }
+Say "  asked Windows for 150 %: $scaled (programs started from now on are told so; this script still sees $before dots per inch)"
+$r = Join-Path $Results "ui150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+Seed-Data "$work\ui150-data" @{}
+$e = @{ MEWSIC_DATA = "$work\ui150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv
+$null = Run-Py "t_ui_150" $console "$here\t_ui.py" "" 300 $e $r
+try { [void][MewWin]::SystemParametersInfoW(0x009F, 0, [IntPtr]::Zero, 1); Start-Sleep -Seconds 3 } catch {}
+
+# ---------------------------------------------------------------------------------------------- the sound output goes away
+if ($soundWorks) {
+    Group "the sound output goes away in the middle of a song, and comes back"
+    $r = Join-Path $Results "unplug"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+    $null = Run-Py "t_player_unplug" $console "$here\t_player.py" "--real" 240 @{ MEWSIC_DATA = "$work\player-data"; MEWSIC_TEST_UNPLUG = "1" } $r
+    try { Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -like "*Scream*" } | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+}
 
 # ---------------------------------------------------------------------------------------------- remove
 Group "removing it"

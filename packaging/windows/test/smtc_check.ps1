@@ -25,11 +25,16 @@ try {
     Log "SESSIONS=$($sessions.Count)"
     $mine = $null
     foreach ($s in $sessions) {
-        Log "SESSION $($s.SourceAppUserModelId)"
-        if ($s.SourceAppUserModelId -match 'mewsic') { $mine = $s }
+        Log "SESSION '$($s.SourceAppUserModelId)'"
+        if ("$($s.SourceAppUserModelId)" -match 'mewsic') { $mine = $s }
+    }
+    if (-not $mine -and $sessions.Count -eq 1) {
+        # Windows 10 does not always say whose session it is. With a single session there is no doubt.
+        $mine = $sessions[0]
+        Log "UNNAMED the only media session there is carries no app name"
     }
     if (-not $mine) { Log "NOT FOUND"; exit 0 }
-    Log "FOUND session $($mine.SourceAppUserModelId)"
+    Log "FOUND session '$($mine.SourceAppUserModelId)'"
     $p = Await ($mine.TryGetMediaPropertiesAsync()) $propsType
     Log "TITLE=$($p.Title)"
     Log "ARTIST=$($p.Artist)"
@@ -40,22 +45,41 @@ try {
         if ($p.Thumbnail) {
             $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
             $st = Await ($p.Thumbnail.OpenReadAsync()) $streamType
-            Log "THUMB=$($st.Size) bytes $($st.ContentType)"
+            $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+            $ms = New-Object System.IO.MemoryStream
+            $net.CopyTo($ms)
+            $b = $ms.ToArray()
+            $kind = "unknown"
+            if ($b.Length -gt 3 -and $b[0] -eq 0xFF -and $b[1] -eq 0xD8) { $kind = "jpeg" }
+            if ($b.Length -gt 3 -and $b[0] -eq 0x89 -and $b[1] -eq 0x50) { $kind = "png" }
+            Log "THUMB=$($b.Length) bytes $kind"
         } else { Log "THUMB=none" }
     } catch { Log "THUMB=0 error $($_.Exception.Message)" }
     function Status() { $mine.GetPlaybackInfo().PlaybackStatus.ToString() }
+    function Title() { (Await ($mine.TryGetMediaPropertiesAsync()) $propsType).Title }
+    function Until($ms, [scriptblock]$cond) {
+        $end = (Get-Date).AddMilliseconds($ms)
+        while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }
+        return [bool](& $cond)
+    }
     Log "STATUS=$(Status)"
-    $r = Await ($mine.TryPauseAsync()) ([bool]); Start-Sleep -Milliseconds 1300
-    $s1 = Status; Log "AFTER-PAUSE=$s1 accepted=$r"
-    if ($s1 -eq 'Paused') { Log "PAUSED-BY-KEY ok" }
-    $r = Await ($mine.TryPlayAsync()) ([bool]); Start-Sleep -Milliseconds 1300
-    $s2 = Status; Log "AFTER-PLAY=$s2 accepted=$r"
-    if ($s2 -eq 'Playing') { Log "PLAYING-BY-KEY ok" }
-    $t0 = (Await ($mine.TryGetMediaPropertiesAsync()) $propsType).Title
-    $r = Await ($mine.TrySkipNextAsync()) ([bool]); Start-Sleep -Milliseconds 2000
-    $t1 = (Await ($mine.TryGetMediaPropertiesAsync()) $propsType).Title
-    Log "AFTER-NEXT=$t1 (was $t0) accepted=$r"
-    if ($t1 -ne $t0) { Log "NEXT-BY-KEY ok" }
+    # Mewsic is paused while this runs, so that the song cannot change by itself in between
+    $r = Await ($mine.TryPlayAsync()) ([bool])
+    $ok = Until 4000 { (Status) -eq 'Playing' }
+    Log "AFTER-PLAY=$(Status) accepted=$r"
+    if ($ok) { Log "PLAYING-BY-KEY ok" }
+    $r = Await ($mine.TryPauseAsync()) ([bool])
+    $ok = Until 4000 { (Status) -eq 'Paused' }
+    Log "AFTER-PAUSE=$(Status) accepted=$r"
+    if ($ok) { Log "PAUSED-BY-KEY ok" }
+    $t0 = Title
+    $r = Await ($mine.TrySkipNextAsync()) ([bool])
+    $ok = Until 5000 { (Title) -ne $t0 }
+    Log "AFTER-NEXT=$(Title) (was $t0) accepted=$r"
+    if ($ok) { Log "NEXT-BY-KEY ok" }
+    $r = Await ($mine.TryPauseAsync()) ([bool])
+    $null = Until 3000 { (Status) -eq 'Paused' }
+    Log "END=$(Status)"
 } catch {
     Log "ERROR $($_.Exception.Message)"
 }
