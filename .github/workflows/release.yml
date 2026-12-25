@@ -59,5 +59,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md > notes.md
+          {
+            echo "**Which file?**"
+            echo "- \`mewsic-player_${v}_amd64.deb\`: Ubuntu 24.04 or newer, Pop!_OS 24.04, Linux Mint 22 or newer, Debian 13 or newer. Open it with the software center, or \`sudo apt install ./mewsic-player_${v}_amd64.deb\` in the folder it is in."
+            echo "- \`mewsic-${v}.tar.xz\`: every other Linux. Unpack it where it may stay and run \`./install.sh\` inside."
+            echo "- The rest is for the curious: the source of the MilkDrop engine, and checksums."
+            echo
+            echo "**What's new**"
+            awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md
+          } > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Mewsic $v" --notes-file notes.md

@@ -143,24 +143,45 @@ def read_tags(path):
 _TINY = {".mp3", ".m4a", ".mp4", ".ogg", ".oga", ".opus", ".wav", ".aif", ".aiff", ".wma", ".flac"}
 
 
+class _Finite:
+    """A file that comes to its end early for a reader that got lost in it. An unfinished download is mostly zeros, and TinyTag would go through
+    all of them four bytes at a time, for minutes. The longest honest file that was tried, 2.5 hours of Ogg, takes 18,000 reads."""
+    READS, BYTES = 100_000, 1 << 26
+
+    def __init__(self, path):
+        self.f = open(path, "rb")
+        self.name, self.left = path, self.READS
+        self.seek, self.tell, self.close = self.f.seek, self.f.tell, self.f.close
+
+    def read(self, n=-1):
+        self.left -= 1
+        if self.left < 0:
+            return b""
+        return self.f.read(n if n is not None and 0 <= n <= self.BYTES else self.BYTES)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
 def _tiny(path, image=False, duration=True):
     """What TinyTag finds: by the ending of the name, or by the first bytes when that leads nowhere (a file with the wrong ending)."""
     from .tinytag import TinyTag
     g = None
     if os.path.splitext(path)[1].lower() not in _TINY:
         return None
-    try:
-        g = TinyTag.get(path, image=image, duration=duration)
-        if g.duration or not duration:
-            return g
-    except Exception:
-        pass
-    try:
-        with open(path, "rb") as f:
-            by_content = TinyTag.get(file_obj=f, image=image, duration=duration)
-        return by_content if by_content.duration or not duration else g
-    except Exception:
-        return g
+    for name in (path, None):
+        try:
+            with _Finite(path) as f:
+                got = TinyTag.get(name, file_obj=f, image=image, duration=duration)
+        except Exception:
+            continue
+        if got.duration or not duration:
+            return got
+        g = g or got
+    return g
 
 
 def _other(path, t):

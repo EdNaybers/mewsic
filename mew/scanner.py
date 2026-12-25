@@ -213,6 +213,8 @@ class Scanner:
             now = time.time()
 
             def one(item):
+                if self.stop.is_set():
+                    return None
                 p, m, s = item
                 t = tags.read_tags(p)
                 t.update(path=p, dir=os.path.dirname(p), mtime=m, size=s, added=(min(m, now) if first_scan and m > 0 else now))       # a file dated tomorrow is not the newest for ever

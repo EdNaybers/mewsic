@@ -1512,7 +1512,11 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, bye)
     rc = app.run(sys.argv)
-    if app.core is not None and app.core.player.stuck:
-        sys.stdout.flush(); sys.stderr.flush()
-        os._exit(rc)                 # everything is saved; only the sound system is still being waited for
+    if app.core is not None:
+        scan = app.core.scanner.thread
+        if scan is not None:
+            scan.join(0.3)           # the few files being read just now
+        if app.core.player.stuck or (scan is not None and scan.is_alive()):
+            sys.stdout.flush(); sys.stderr.flush()
+            os._exit(rc)             # everything is saved; only a sound system or a drive that no longer answers is still being waited for
     return rc
