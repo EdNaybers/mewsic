@@ -30,8 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ["ubuntu:24.04", "ubuntu:26.04", "debian:13", "linuxmintd/mint22-amd64", "fedora:latest", "archlinux:latest"]
-    # Mint, Fedora and Arch say how it went but do not hold a release up: their images change without notice.
+        system: ["ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:latest", "archlinux:latest"]
+    # Fedora and Arch say how it went but do not hold a release up: they change without notice.
     continue-on-error: ${{ !contains(fromJSON('["ubuntu:24.04", "ubuntu:26.04", "debian:13"]'), matrix.system) }}
     steps:
       - uses: actions/checkout@v7

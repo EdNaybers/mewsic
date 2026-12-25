@@ -55,7 +55,7 @@ To update, do the same with the newer file. To remove it: `sudo apt remove mewsi
 ## Good to know
 
 - The package is called `mewsic-player`, because there are other programs named Mewsic. This one has nothing to do with them.
-- Before a release goes out, it is installed and plays a song on Ubuntu 24.04 and 26.04, Debian 13, Linux Mint 22, Fedora and Arch. On Pop!_OS 24.04 it is in daily use. If yours behaves differently, [tell me](https://github.com/EdNaybers/mewsic/issues).
+- Before a release goes out, it is installed and plays a song on Ubuntu 24.04 and 26.04, Debian 13, Fedora and Arch. On Pop!_OS 24.04 it is in daily use. Linux Mint 22 is made of the same parts as Ubuntu 24.04. If yours behaves differently, [tell me](https://github.com/EdNaybers/mewsic/issues).
 - MilkDrop wants a graphics chip. Everything else runs on anything that runs the desktop.
 - The albums in the pictures are invented, covers and all.
 

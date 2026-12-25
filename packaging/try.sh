@@ -5,8 +5,6 @@
 # With "folder" it tries the folder version on a system that would normally get the package.
 set -euo pipefail
 D="$(cd "${1:-dist}" && pwd)"; HOW="${2:-}"; . /etc/os-release; NAME="${PRETTY_NAME:-$ID}"
-[ ! -r /etc/linuxmint/info ] || { NAME="$(. /etc/linuxmint/info; echo "${DESCRIPTION:-Linux Mint}")"; ID=linuxmint; VERSION_ID=""; }
-grep -qs "packages.linuxmint.com" -r /etc/apt/sources.list /etc/apt/sources.list.d && NAME="$NAME, with Linux Mint's packages"
 OUT="$D/try-${ID}${VERSION_ID:+-$VERSION_ID}${HOW:+-$HOW}"
 T="$(mktemp -d)"; chmod 755 "$T"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
 say() { echo "$*"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::notice title=$NAME::$*"; }
