@@ -4,7 +4,10 @@
 # packages and adds a user: the release workflow runs it in containers.    Run as root:  packaging/try.sh dist [folder]
 # With "folder" it tries the folder version on a system that would normally get the package.
 set -euo pipefail
-D="$(cd "${1:-dist}" && pwd)"; HOW="${2:-}"; . /etc/os-release; NAME="${PRETTY_NAME:-$ID}"; OUT="$D/try-${ID}${VERSION_ID:+-$VERSION_ID}${HOW:+-$HOW}"
+D="$(cd "${1:-dist}" && pwd)"; HOW="${2:-}"; . /etc/os-release; NAME="${PRETTY_NAME:-$ID}"
+[ ! -r /etc/linuxmint/info ] || { NAME="$(. /etc/linuxmint/info; echo "${DESCRIPTION:-Linux Mint}")"; ID=linuxmint; VERSION_ID=""; }
+grep -qs "packages.linuxmint.com" -r /etc/apt/sources.list /etc/apt/sources.list.d && NAME="$NAME, with Linux Mint's packages"
+OUT="$D/try-${ID}${VERSION_ID:+-$VERSION_ID}${HOW:+-$HOW}"
 T="$(mktemp -d)"; chmod 755 "$T"; mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix
 say() { echo "$*"; [ -z "${GITHUB_ACTIONS:-}" ] || echo "::notice title=$NAME::$*"; }
 fail() { echo "FAILED on $NAME: $*"; { tail -n 25 "$OUT.log" 2>/dev/null || true; } | tee "$T/tail"; [ -z "${GITHUB_ACTIONS:-}" ] || { printf '::error title=%s::%s' "$NAME" "$*%0A"; sed 's/%/%25/g' "$T/tail" | awk '{printf "%s%%0A", $0}'; echo; }; exit 1; }
