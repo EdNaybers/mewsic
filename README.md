@@ -1,7 +1,7 @@
 <p align="center"><img src="art/icon.svg" width="112" alt="Mew, a white cat with headphones"></p>
 <h1 align="center">Mewsic</h1>
 <p align="center"><b>A music player for people who own their music.</b><br>For Linux. Free. Built around cover art, good manners, and a cat.</p>
-<p align="center"><a href="https://github.com/EdNaybers/mewsic/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a> &nbsp;·&nbsp; <a href="https://github.com/EdNaybers/mewsic/issues">Problems and wishes</a></p>
+<p align="center"><a href="https://github.com/EdNaybers/mewsic/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a> &nbsp;·&nbsp; <a href="https://github.com/EdNaybers/mewsic/issues">Problems and wishes</a> &nbsp;·&nbsp; <a href="https://ko-fi.com/illegallydysabled">Tip jar</a></p>
 
 ![A wall of album covers in Mewsic, with a song playing](docs/albums.webp)
 
@@ -51,6 +51,12 @@ sudo apt install ~/Downloads/mewsic-player_*_amd64.deb
 Download `mewsic-*.tar.xz`, unpack it where it may stay, and run `./install.sh` inside. It needs GTK 4.12, GStreamer 1.22, Python 3.10 and glibc 2.38 or newer, on a 64-bit Intel or AMD computer. The script names the packages for Fedora and Arch.
 
 To update, do the same with the newer file. To remove it: `sudo apt remove mewsic-player`, or `./uninstall.sh`. Playlists, hearts and settings stay in both cases; the [guide](GUIDE.md#where-things-are) says where.
+
+## Tip jar
+
+Mewsic is free: no ads, no account, nothing locked away. If it becomes your player and you'd like to give something back, a tip helps me keep building free apps.
+
+<a href="https://ko-fi.com/L1L22CT6WT"><img height="36" src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Buy Me a Coffee at ko-fi.com"></a>
 
 ## Good to know
 
