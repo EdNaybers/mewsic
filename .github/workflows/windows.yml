@@ -1,244 +1,54 @@
-# Builds Mewsic for Windows (an installer and a portable zip) and tries both on clean Windows machines.
-# It runs for every change pushed to the branch "windows", and the release workflow calls it.
-#
-#   samples   a few seconds of plain tones in every kind of music file, made on Linux with an ordinary ffmpeg
-#   check     the test scripts are read through once for typing errors (quick)
-#   build     MSYS2's GTK 4, GStreamer and Python; FFmpeg (LGPL build), its GStreamer plugin and projectM built here;
-#             everything put into one folder (packaging/windows/bundle.py); the installer (Inno Setup) and the zip
-#   test      on Windows Server 2022 and 2025 (the server editions of Windows 10 and 11): packaging/windows/test/run.ps1
-#
-# Besides the downloadable results, each job pushes its notes and pictures to a branch of its own (windows-results-...),
-# replaced at every run, so that they can be read with git.
+# For working on the Windows version: every change pushed to the branch "windows" is built and tried
+# (see windows-build.yml). Afterwards the notes and pictures of the run are put on branches of their own
+# (windows-results-build, windows-results-windows-2022, windows-results-windows-2025), replaced at every run,
+# so that they can be read with git as well as downloaded from the run's page.
 name: Windows
 on:
   push:
     branches: [windows]
-  workflow_call:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  samples:
+  windows:
+    uses: ./.github/workflows/windows-build.yml
+
+  notes:
+    needs: windows
+    if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - name: ffmpeg, and Monkey's Audio for the one .ape file
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q ffmpeg
-          # Ubuntu 24.04 has no package of the Monkey's Audio encoder. Arch Linux has one ("mac"): a stand-in "mac" here runs it in a container.
-          found=""
-          if docker run --name mac-box -d -v "$PWD:$PWD" -w "$PWD" archlinux:latest sleep 3600 >/dev/null 2>&1; then
-            docker exec mac-box bash -c "pacman -Sy --noconfirm mac >/dev/null 2>&1" || true
-            found="$(docker exec mac-box bash -c 'command -v mac' 2>/dev/null | sed -n 1p)"
-          fi
-          if [ -n "$found" ]; then
-            printf '#!/bin/bash\nexec docker exec -u %s mac-box %s "$@"\n' "$(id -u):$(id -g)" "$found" | sudo tee /usr/local/bin/mac >/dev/null && sudo chmod +x /usr/local/bin/mac
-            echo "Monkey's Audio encoder: $found (in an Arch Linux container)"
-          else
-            echo "::notice::no Monkey's Audio encoder could be had, so the .ape test file is left out ($(docker exec mac-box bash -c 'pacman -Si mac 2>&1 | head -2' 2>&1 | tr '\n' ' ' | cut -c1-200))"
-          fi
-      - run: python3 packaging/windows/test/make_samples.py samples
-      - uses: actions/upload-artifact@v7
-        with:
-          name: samples
-          path: samples/
-
-  check:
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v7
-      - name: The PowerShell and Python test scripts read without a typing error
-        shell: powershell
-        run: |
-          $bad = 0
-          Get-ChildItem packaging\windows\test\*.ps1 | ForEach-Object {
-            $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errors)
-            foreach ($e in $errors) { $bad++; Write-Host "::error file=packaging/windows/test/$($_.Name),line=$($e.Extent.StartLineNumber)::$($_.Name) line $($e.Extent.StartLineNumber): $($e.Message)" }
-          }
-          Get-ChildItem packaging\windows\test\*.py, packaging\windows\bundle.py | ForEach-Object {
-            python -m py_compile $_.FullName
-            if ($LASTEXITCODE) { $bad++; Write-Host "::error::$($_.Name) does not compile" }
-          }
-          if ($bad) { exit 1 }
-          Write-Host "::notice::test scripts read cleanly"
-
-  build:
-    runs-on: windows-2022
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          cache: true
-          install: >-
-            git make patch diffutils bison flex tar xz zip unzip curl
-            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-nasm
-            mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-python mingw-w64-ucrt-x86_64-python-gobject mingw-w64-ucrt-x86_64-python-cairo
-            mingw-w64-ucrt-x86_64-gtk4 mingw-w64-ucrt-x86_64-gstreamer mingw-w64-ucrt-x86_64-gst-plugins-base
-            mingw-w64-ucrt-x86_64-librsvg mingw-w64-ucrt-x86_64-glew mingw-w64-ucrt-x86_64-ca-certificates
-            mingw-w64-ucrt-x86_64-flac mingw-w64-ucrt-x86_64-mpg123 mingw-w64-ucrt-x86_64-wavpack
-            mingw-w64-ucrt-x86_64-openjpeg2 mingw-w64-ucrt-x86_64-libjpeg-turbo mingw-w64-ucrt-x86_64-libwebp
-      - name: GStreamer's plugin sets and Pillow, without the many packages they would bring along
-        shell: msys2 {0}
-        run: |
-          # Only a handful of files is taken from these (see bundle.py); what else they depend on is not wanted, some of it is GPL.
-          pacman -S --noconfirm --needed -dd mingw-w64-ucrt-x86_64-gst-plugins-good mingw-w64-ucrt-x86_64-gst-plugins-bad mingw-w64-ucrt-x86_64-gst-plugins-ugly mingw-w64-ucrt-x86_64-python-pillow
-          { pacman -Q | grep -E "gtk4|gstreamer|gst-plugins|python |python-gobject|python-pillow|glib2|gcc |pango|cairo |gdk-pixbuf|librsvg|glew|openssl"; } || true
-      - name: Versions, for the cache of what is built here
-        id: v
-        shell: msys2 {0}
-        run: echo "key=$({ pacman -Q mingw-w64-ucrt-x86_64-gstreamer mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-glew; pacman -Si mingw-w64-ucrt-x86_64-ffmpeg | grep '^Version'; } | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v5
-        id: own
-        with:
-          path: _own
-          key: own-${{ hashFiles('packaging/windows/build-deps.sh', 'lib/projectm-4.1.8-for-mewsic-source.tar.xz', 'lib/mewsic-projectm-4.1.8.patch') }}-${{ steps.v.outputs.key }}
-      - name: FFmpeg (LGPL), its GStreamer plugin and projectM
-        id: deps
-        shell: msys2 {0}
-        run: |
-          mkdir -p _work
-          packaging/windows/build-deps.sh _own 2>&1 | tee _work/build-deps.log
-          exit ${PIPESTATUS[0]}
-      - uses: actions/cache/save@v5
-        if: steps.own.outputs.cache-hit != 'true'
-        with:
-          path: _own
-          key: ${{ steps.own.outputs.cache-primary-key }}
-      - name: Everything into one folder
-        shell: msys2 {0}
-        run: |
-          mkdir -p build/report
-          python packaging/windows/bundle.py --own _own --out build/Mewsic --report build/report 2>&1 | tee build/report/bundle.log
-          exit ${PIPESTATUS[0]}
-      - name: The installer and the portable zip
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Host }
-          if (-not (Test-Path $iscc)) { Write-Host "::error::Inno Setup is not on this machine and could not be installed"; exit 1 }
-          $v = (Select-String -Path mew/config.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
-          $v4 = (($v.Split(".") + @("0", "0", "0"))[0..3]) -join "."
-          New-Item -ItemType Directory -Force dist | Out-Null
-          & $iscc /Qp "/DVersion=$v" "/DVersion4=$v4" "/DBundle=$PWD\build\Mewsic" "/DOut=$PWD\dist" packaging\windows\mewsic.iss
-          if ($LASTEXITCODE) { Write-Host "::error::the installer could not be made"; exit 1 }
-          # the portable kind is the same folder with a "data" folder in it: that folder is what tells Mewsic to keep everything beside itself
-          New-Item -ItemType Directory -Force build\Mewsic\data | Out-Null
-          Set-Content -Path build\Mewsic\data\README.txt -Encoding ASCII -Value "This folder makes Mewsic portable: its index, settings, covers and backups stay inside Mewsic's own folder`r`ninstead of your Windows profile. Delete the whole Mewsic folder to remove it; nothing else is written anywhere.`r`nYour music files are only ever read."
-          Push-Location build
-          & 7z a -tzip -mx=7 -bso0 -bsp0 "..\dist\Mewsic-$v-portable.zip" Mewsic
-          Pop-Location
-          if ($LASTEXITCODE) { Write-Host "::error::the portable zip could not be made"; exit 1 }
-          Copy-Item _own\sources\* dist\ -Exclude "projectm-*"
-          Get-ChildItem dist | ForEach-Object { "{0,10:N1} MB  {1}" -f ($_.Length / 1MB), $_.Name } | Tee-Object build\report\dist.txt
-          $sizes = (Get-ChildItem dist -Filter "Mewsic-*" | ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB)) MB" }) -join ", "
-          Write-Host "::notice::made: $sizes"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows
-          path: dist/
-          compression-level: 0
-      - name: Notes of this job, to the branch windows-results-build
-        if: always()
+      - uses: actions/download-artifact@v8
         continue-on-error: true
-        shell: bash
+        with:
+          pattern: tried-*
+          path: got
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: windows-build-notes
+          path: got/windows-build-notes
+      - name: Notes and pictures, each kind to its branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p _results; cp -r build/report/. _results/ 2>/dev/null || true; cp _work/*.log _results/ 2>/dev/null || true
-          tail -n 400 _work/ffmpeg-build/config.log > _results/ffmpeg-config-tail.log 2>/dev/null || true
-          cp _work/gst-libav-build/meson-logs/meson-log.txt _results/gst-libav-meson-log.txt 2>/dev/null || true
-          cp _own/ffmpeg-configure.txt _own/sources/SOURCES.txt _results/ 2>/dev/null || true
-          cd _results && echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, $(date -u)" > RUN.txt
-          git init -q . && git checkout -q -b r && git add -A . && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "build notes of run $GITHUB_RUN_ID"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" r:refs/heads/windows-results-build
-
-  test:
-    needs: [build, samples]
-    name: try on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-2025]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows
-          path: dist/
-      - uses: actions/download-artifact@v8
-        with:
-          name: samples
-          path: samples/
-      - name: A sound device, for a machine that has none (the virtual sound card Scream)
-        continue-on-error: true
-        timeout-minutes: 6
-        shell: powershell
-        run: |
-          Set-Service -Name Audiosrv -StartupType Automatic -ErrorAction SilentlyContinue
-          Start-Service -Name AudioEndpointBuilder, Audiosrv -ErrorAction SilentlyContinue
-          Invoke-WebRequest https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip -OutFile Scream4.0.zip
-          Expand-Archive -Path Scream4.0.zip -DestinationPath Scream
-          # The signature Scream came with has run out. A certificate made on the spot signs its catalog, and this machine is told to trust it.
-          openssl req -batch -x509 -newkey rsa -keyout ScreamCertificate.pvk -out ScreamCertificate.cer -nodes -extensions v3_req
-          openssl pkcs12 -export -nodes -in ScreamCertificate.cer -inkey ScreamCertificate.pvk -out ScreamCertificate.pfx -passout pass:
-          $signtool = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending)[0].FullName
-          & $signtool sign /v /fd SHA256 /f ScreamCertificate.pfx Scream\Install\driver\x64\Scream.cat
-          Import-Certificate -FilePath ScreamCertificate.cer -CertStoreLocation Cert:\LocalMachine\root | Out-Null
-          Import-Certificate -FilePath ScreamCertificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
-          $p = Start-Process -FilePath "Scream\Install\helpers\devcon-x64.exe" -ArgumentList "install Scream\Install\driver\x64\Scream.inf *Scream" -PassThru -NoNewWindow
-          $null = $p.Handle
-          if (-not $p.WaitForExit(150000)) {
-            Write-Host "::notice::the virtual sound card could not be installed without a click; this machine stays without sound"
-            & taskkill /PID $p.Id /T /F
+          push() {      # push <folder> <branch>
+            [ -d "$1" ] || { echo "nothing came back for $2"; return 0; }
+            ( cd "$1" && echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, $(date -u)" > RUN.txt
+              git init -q . && git checkout -q -b r && git add -A . \
+                && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "notes of run $GITHUB_RUN_ID" \
+                && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "r:refs/heads/$2" ) || echo "::warning::the notes for $2 could not be pushed"
           }
-          Start-Sleep -Seconds 5
-          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
-          Get-Service Audiosrv, AudioEndpointBuilder | Format-Table Name, Status
-          $n = @(Get-CimInstance Win32_SoundDevice).Count
-          Write-Host "::notice::sound devices on this machine after the attempt: $n"
+          ls -la got || true
+          # the build's notes come as the folders they were in: flatten them
+          if [ -d got/windows-build-notes ]; then
+            mkdir flat && find got/windows-build-notes -type f -exec cp {} flat/ \;
+            tail -n 400 flat/config.log > flat/ffmpeg-config-tail.log 2>/dev/null || true; rm -f flat/config.log
+            push flat windows-results-build
+          fi
+          for d in got/tried-*; do [ -d "$d" ] && push "$d" "windows-results-${d#got/tried-}"; done
           exit 0
-      - name: OpenGL drawn in software (Mesa), for MilkDrop on a machine without a graphics chip
-        continue-on-error: true
-        timeout-minutes: 6
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --repo pal1000/mesa-dist-win --pattern "mesa3d-*-release-msvc.7z" --dir mesa-dl
-          $a = @(Get-ChildItem mesa-dl\*.7z)[0]
-          Write-Host "Mesa: $($a.Name)"
-          & 7z x $a.FullName -omesa-x -bso0 -bsp0 "x64\opengl32.dll" "x64\libgallium_wgl.dll" "x64\libglapi.dll"
-          New-Item -ItemType Directory -Force mesa | Out-Null
-          Get-ChildItem mesa-x -Recurse -Filter *.dll | ForEach-Object { Copy-Item $_.FullName mesa\ }
-          Get-ChildItem mesa
-      - name: Try it
-        timeout-minutes: 40
-        shell: powershell
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\test\run.ps1 -Dist dist -Samples samples -Results results -Mesa mesa
-          exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: tried-${{ matrix.os }}
-          path: results/
-      - name: Notes and pictures of this job, to a branch of their own
-        if: always()
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p results && cd results && echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, ${{ matrix.os }}, $(date -u)" > RUN.txt
-          git init -q . && git checkout -q -b r && git add -A . && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "test notes of run $GITHUB_RUN_ID on ${{ matrix.os }}"
-          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" r:refs/heads/windows-results-${{ matrix.os }}

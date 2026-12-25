@@ -3,7 +3,7 @@ import os, hashlib, threading, urllib.error
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
-from . import config, online, plat
+from . import config, online, plat, uiscale
 from .art import pixbuf_from_bytes
 from .widgets import named, label, button, Cover, clear
 
@@ -110,7 +110,8 @@ class ArtPicker(Gtk.Window):
     """Shows what the online sources offer for one album or artist. Nothing is saved until a picture is clicked."""
     def __init__(self, app, album=None, artist=None):
         what = f"{album['title']} by {album['artist']}" if album else artist
-        super().__init__(transient_for=app.win, modal=True, title="Find a picture", default_width=760, default_height=560)
+        wide, high = uiscale.fit(760, 560, app.win)
+        super().__init__(transient_for=app.win, modal=True, title="Find a picture", default_width=wide, default_height=high)
         self.add_css_class("mew-dialog")
         self.app, self.album, self.artist = app, album, artist
         self.closed = False

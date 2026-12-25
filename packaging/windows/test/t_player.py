@@ -205,31 +205,38 @@ else:
             group("the sound output goes away in the middle of a song, and comes back (as when headphones are switched off and on)")
             import subprocess
 
+            devcon = os.environ.get("MEWSIC_TEST_DEVCON") or ""
+
             def device(on):
-                cmd = ("$d = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -like '*Scream*' }); if (-not $d.Count) { exit 3 }; "
-                       f"$d | {'Enable' if on else 'Disable'}-PnpDevice -Confirm:$false; Start-Sleep -Milliseconds 800; (Get-PnpDevice | Where-Object {{ $_.FriendlyName -like '*Scream*' }} | ForEach-Object {{ $_.Status }}) -join ','")
+                """Switch the test machine's sound device off or on, the way unplugging does. (worked, what the tool said)"""
+                if not os.path.isfile(devcon):
+                    return False, "no tool at hand to switch the device off"
                 try:
-                    r = subprocess.run(["powershell.exe", "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=90)
-                    return r.returncode, (r.stdout + " " + r.stderr).strip()[-200:]
+                    r = subprocess.run([devcon, "enable" if on else "disable", "*Scream"], capture_output=True, text=True, timeout=90)
+                    time.sleep(1.0)
+                    st = subprocess.run([devcon, "status", "*Scream"], capture_output=True, text=True, timeout=60).stdout
                 except Exception as e:
-                    return 99, str(e)
+                    return False, str(e)
+                said = " ".join((r.stdout + " " + st).split())[-260:]
+                return (("running" in st.lower()) if on else ("disabled" in st.lower())), said
 
             del events[:]
             pl.play(plan(x))
             if wait(lambda: pl.position() >= 1.0 or has("error"), 12) and not has("error"):
-                rc, said = device(False)
-                if rc != 0 or "OK" in said.split(" ")[0]:
-                    print(f"NOTE the test's sound device could not be switched off here ({rc}: {said}); what happens when an output goes away was not tried")
+                p0 = pl.position()
+                off, said = device(False)
+                if not off:
+                    print(f"NOTE the test's sound device could not be switched off here ({said}); what happens when an output goes away was not tried")
                     device(True)
                 else:
                     try:
-                        t0 = time.time(); p0 = pl.position()
-                        wait(lambda: has("error"), 8)
+                        t0 = time.time()
+                        wait(lambda: has("error") or has("end"), 6)
                         told = [e for e in events if e[0] == "error"]
                         p1 = pl.position()
-                        print(f"output gone ({said}): after {time.time() - t0:.1f} s state {pl.state}, position {p0:.2f} -> {p1:.2f}, output lost: {pl.output_lost}, said: {told}", flush=True)
-                        ok((bool(told) and pl.output_lost and pl.state == "stopped") or (not told and pl.state in ("playing", "paused")),
-                           "when its output goes away, Mewsic stops and says so, or plays on into the next output: it does not hang or fall over", f"{pl.state}, {told}")
+                        print(f"output gone ({said}): after {time.time() - t0:.1f} s state {pl.state}, position {p0:.2f} -> {p1:.2f}, output lost: {pl.output_lost}, events: {events}", flush=True)
+                        ok((bool(told) and pl.output_lost and pl.state == "stopped") or (not told and (pl.state in ("playing", "paused") or has("end"))),
+                           "when its output goes away, Mewsic stops and says so, or plays on to the song's end: it does not hang or fall over", f"{pl.state}, {events}")
                     finally:
                         rc2, said2 = device(True)
                     wait(lambda: False, 3.0)

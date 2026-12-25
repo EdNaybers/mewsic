@@ -4,7 +4,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Gsk, Gio, GLib, GdkPixbuf, Graphene
-from . import config, plat, themes, defaultapp
+from . import config, plat, themes, defaultapp, uiscale
 from .scanner import walk
 from .widgets import label, button, clear, named, described, mark_on
 
@@ -70,7 +70,7 @@ def tile_picture(key, scale=2):
 
 class Welcome(Gtk.Window):
     def __init__(self, app):
-        super().__init__(transient_for=app.win, modal=True, title="Welcome to Mewsic", default_width=WIDE, default_height=min(HIGH, self._room()), resizable=True)
+        super().__init__(transient_for=app.win, modal=True, title="Welcome to Mewsic", default_width=WIDE, default_height=min(HIGH, self._room(app.win)), resizable=True)
         self.add_css_class("mew-dialog"); self.add_css_class("welcome")
         self.app, self.s = app, app.core.settings
         self.stop = threading.Event()
@@ -108,13 +108,9 @@ class Welcome(Gtk.Window):
         threading.Thread(target=self._paint, daemon=True).start()
 
     @staticmethod
-    def _room():
-        """The height of the smallest screen, less what panels take."""
-        try:
-            ms = Gdk.Display.get_default().get_monitors()
-            return max(420, min(ms.get_item(i).get_geometry().height for i in range(ms.get_n_items())) - 90)
-        except Exception:
-            return HIGH
+    def _room(win=None):
+        """The height the screen has room for."""
+        return max(420, uiscale.fit(WIDE, HIGH, win)[1])
 
     def _key(self, _c, kv, *_):
         if kv == Gdk.KEY_Escape:
@@ -243,7 +239,7 @@ class Welcome(Gtk.Window):
             mark_on(t, key == k)
         f = os.path.join(config.ART, "themes", (themes.get(k).get("scene") or "deepwood-treeline") + ".svg")
         try:
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, WIDE * max(1, self.get_scale_factor()), -1, True)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, int(WIDE * max(1, uiscale.sharp(self))), -1, True)
             self.banner.set_paintable(Gdk.Texture.new_for_pixbuf(pb))
         except Exception as e:
             print("theme picture:", k, e)

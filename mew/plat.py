@@ -262,10 +262,14 @@ def window_handle(window):
             p = wintypes.DWORD()
             u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
             if p.value == pid and u.IsWindowVisible(hwnd):
+                # GTK gives its tooltips and popovers windows of their own, and names every one of them after the app. Only
+                # real windows have this class; the others are passed over.
+                cls = ctypes.create_unicode_buffer(64)
+                u.GetClassNameW(hwnd, cls, 64)
                 n = u.GetWindowTextLengthW(hwnd)
                 buf = ctypes.create_unicode_buffer(n + 1)
                 u.GetWindowTextW(hwnd, buf, n + 1)
-                if buf.value == title:
+                if cls.value == "gdkSurfaceToplevel" and buf.value == title:
                     found.append(hwnd)
             return True
         u.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
@@ -273,11 +277,53 @@ def window_handle(window):
         u.IsWindowVisible.argtypes = [wintypes.HWND]
         u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
         u.GetWindowTextW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+        u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
         u.EnumWindows(each, 0)
         return int(found[0]) if found and found[0] else 0
     except Exception as e:
         print("window handle:", e)
         return 0
+
+
+def work_area(window=None, framed=False):
+    """The room a window can take on its screen without lying under the taskbar or a panel: (width, height), in the units
+    GTK measures windows in. For the screen that window is on; without one, the main screen (Windows) or the smallest
+    (Linux, which does not say where its panels are, so some room is left for them). `framed`: for a window that gets
+    its title bar and edges from Windows, which come on top of its own size. None: it could not be told."""
+    try:
+        import gi
+        gi.require_version("Gdk", "4.0")
+        from gi.repository import Gdk
+        d = Gdk.Display.get_default()
+        ms = d.get_monitors()
+        mons = [ms.get_item(i) for i in range(ms.get_n_items())]
+        s = window.get_surface() if window is not None else None
+        mon = d.get_monitor_at_surface(s) if s is not None else None
+        if WIN:
+            import ctypes
+            from ctypes import wintypes
+
+            class Info(ctypes.Structure):
+                _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+            u = ctypes.windll.user32
+            u.MonitorFromWindow.restype = ctypes.c_void_p
+            u.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            u.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(Info)]
+            h = window_handle(window) if s is not None else 0
+            hm = u.MonitorFromWindow(wintypes.HWND(h or None), 2 if h else 1)        # the screen nearest the window; without a window, the main one
+            info = Info(); info.cbSize = ctypes.sizeof(Info)
+            if hm and u.GetMonitorInfoW(hm, ctypes.byref(info)):
+                step = max(1, (mon or mons[0]).get_scale_factor())                    # Windows counts the screen's own dots, GTK whole steps of them
+                wide, high = info.rcWork.right - info.rcWork.left, info.rcWork.bottom - info.rcWork.top
+                if framed:
+                    edge = u.GetSystemMetrics(33) + u.GetSystemMetrics(92)              # the edge one drags, and the padding Windows adds to it
+                    wide, high = wide - 2 * edge, high - 2 * edge - u.GetSystemMetrics(4)   # ... and the title bar
+                return wide // step, high // step
+        g = (mon or min(mons, key=lambda m: m.get_geometry().height)).get_geometry()
+        return g.width - 40, g.height - 90
+    except Exception as e:
+        print("room on the screen:", e)
+        return None
 
 
 def to_front(window):

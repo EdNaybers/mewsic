@@ -40,11 +40,16 @@ def shot(name):
                 black[0] = max(hi for _lo, hi in ex) < 12
                 print("screen pictures:", "black (no visible desktop): using GTK's own drawing instead" if black[0] else f"{im.size[0]}x{im.size[1]}", flush=True)
             if not black[0]:
-                if im.width > 1600:
+                if im.width > 1600 and not os.environ.get("MEWSIC_TEST_SCALED"):
                     im = im.resize((1600, int(im.height * 1600 / im.width)))
-                im.save(base + ".jpg", quality=82); done = True
+                im.save(base + ".jpg", quality=86 if os.environ.get("MEWSIC_TEST_SCALED") else 82); done = True
         except Exception as e:
             print("screen picture:", e, flush=True); black[0] = True
+    if not done and not W.WIN and os.environ.get("MEWSIC_TEST_GRAB"):
+        try:
+            subprocess.run(["import", "-window", "root", base + ".png"], timeout=20, check=True); done = True
+        except Exception as e:
+            print("screen picture:", e, flush=True)
     if not done:
         try:
             w, h = app.win.get_width(), app.win.get_height()
@@ -158,8 +163,16 @@ def start():
         print(f"Windows' scaling: {dpi} dots per inch ({round(dpi / 96 * 100)} %) | awareness {aw.value} | GTK draws at scale {app.win.get_scale_factor()} | text at {xft:.0f} dots per inch", flush=True)
         ok(aw.value in (1, 2), "Windows lets Mewsic draw at the screen's own sharpness, instead of blowing up a smaller picture", f"{aw.value} (0 would be: blown up)")
         want = os.environ.get("MEWSIC_TEST_SCALED")
+        from mew import uiscale
         if want:
             ok(round(dpi / 96 * 100) == int(want), f"this run is on a screen set to {want} %", f"{dpi} dots per inch")
+            ok(abs(uiscale.F - int(want) / 100) < 0.01, f"Mewsic shows everything {int(want) / 100:g} times as large, to make up for what GTK leaves out there", f"factor {uiscale.F}")
+        else:
+            ok(uiscale.F == 1.0 or dpi != 96, "at 100 % nothing is made larger", f"factor {uiscale.F} at {dpi} dots per inch")
+        import ctypes.wintypes as wt
+        hwnd = plat.window_handle(app.win)
+        cls = ctypes.create_unicode_buffer(64); ctypes.windll.user32.GetClassNameW(wt.HWND(hwnd), cls, 64)
+        ok(bool(hwnd) and cls.value == "gdkSurfaceToplevel", "Mewsic knows its own window among those Windows lists for it", f"{hwnd} {cls.value!r}")
     ok(getattr(app, "welcome", None) is None, "no first-start setup, since settings were there")
 
 
@@ -415,6 +428,52 @@ def milk_shot2():
     app.nav("now")
 
 
+def find_all(x, cls, out=None):
+    out = [] if out is None else out
+    if isinstance(x, cls):
+        out.append(x)
+    c = x.get_first_child()
+    while c is not None:
+        find_all(c, cls, out); c = c.get_next_sibling()
+    return out
+
+
+@step(500)
+def lists_and_hints():
+    group("what opens over the window: the theme list, a hint")
+    app.nav("albums")
+    app.theme_popover(app.theme_btn)
+
+
+@step(900)
+def theme_list_shot():
+    pops = [x for x in find_all(app.win, Gtk.Popover) if x.get_visible()]
+    ok(bool(pops), "the palette button's list of themes opens")
+    shot("theme_list")
+    if pops:
+        sf = pops[0].get_surface()          # a list like this is a small window of its own, placed against the main one
+        px, py, pw, ph = sf.get_position_x(), sf.get_position_y(), sf.get_width(), sf.get_height()
+        print(f"theme list: {pw} x {ph} at {px}, {py} against a window of {app.win.get_width()} x {app.win.get_height()}", flush=True)
+        ok(pw > 200 and ph > 150 and -40 <= px <= app.win.get_width() and -40 <= py <= app.win.get_height(), "and sits against the window, at a size one can read", f"{pw}x{ph} at {px},{py}")
+        ok(ph <= app.win.get_height() + 40, "and is not taller than the window", f"{ph} in {app.win.get_height()}")
+        for x in pops:
+            x.popdown()
+
+
+if W.WIN:
+    @step(500)
+    def hint():
+        import ctypes
+        x, y = point_on_screen(app.theme_btn)
+        ctypes.windll.user32.SetCursorPos(x, y - 3); time.sleep(0.15); ctypes.windll.user32.SetCursorPos(x, y)
+
+    @step(1800)
+    def hint_shot():
+        import ctypes
+        shot("hint_under_the_mouse")
+        ctypes.windll.user32.SetCursorPos(40, 400)
+
+
 @step(600)
 def settings():
     group("settings")
@@ -442,6 +501,31 @@ def settings_shot():
                str([t[:60] for t in texts if "PipeWire" in t or "EasyEffects" in t][:3]))
             ok("If something feels slow" not in allt, "the Linux-only performance log is not offered")
             ok("File Explorer" in allt and "file manager" not in allt, "it says File Explorer, not file manager", str([t[:70] for t in texts if "file manager" in t][:3]))
+        dds = [d for d in find_all(w, Gtk.DropDown) if d.get_mapped()]
+        app._set_win = w
+        if dds:
+            app._dd = dds[0]
+            dds[0].grab_focus()           # brings it into view, as scrolling to it would
+            return
+    app._dd = None
+
+
+@step(700)
+def settings_list_open():
+    if getattr(app, "_dd", None) is not None:
+        app._dd.activate()
+
+
+@step(900)
+def settings_list_shot():
+    w = getattr(app, "_set_win", None)
+    if getattr(app, "_dd", None) is not None:
+        pops = [x for x in find_all(app._dd, Gtk.Popover) if x.get_visible()]
+        ok(bool(pops), "a list of choices in Settings drops down")
+        shot("settings_list_open")
+        for x in pops:
+            x.popdown()
+    if w is not None:
         w.close()
 
 

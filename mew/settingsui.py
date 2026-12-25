@@ -3,7 +3,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import config, plat, themes, loudness, backup, welcome, player as P
+from . import config, plat, themes, loudness, backup, welcome, uiscale, player as P
 from .edges import Edges, SIDE
 from .widgets import named, named_choice, described, label, button, clear, fmt_long
 
@@ -12,7 +12,8 @@ TARGETS = [("auto", None), (-14.0, "loud"), (-16.0, ""), (-18.0, "common default
 
 class SettingsWindow(Gtk.Window):
     def __init__(self, app):
-        super().__init__(transient_for=app.win, title="Mewsic settings", default_width=720, default_height=780)
+        wide, high = uiscale.fit(720, 780, app.win)           # lower on a low screen: everything in it scrolls
+        super().__init__(transient_for=app.win, title="Mewsic settings", default_width=wide, default_height=high)
         self.add_css_class("mew-dialog")
         self.app, self.s = app, app.core.settings
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)

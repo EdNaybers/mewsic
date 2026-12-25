@@ -1,15 +1,20 @@
-# Builds the packages from the files in this repository and tries them on several Linux systems. Started by hand: Actions, Release, Run workflow.
-# With "Publish" ticked, and if all went well, it publishes them as a release named after VERSION in mew/config.py. A version tag does that too.
+# Builds the packages from the files in this repository and tries them: the Linux ones on several Linux systems, the
+# Windows ones on Windows Server 2022 and 2025. Started by hand: Actions, Release, Run workflow.
+# With "Make a release" ticked, and if all went well, it makes a release named after VERSION in mew/config.py: as a
+# draft that only the owner sees (to try the files first, and then press "Publish release" on its page), or, with the
+# draft box unticked, in the open at once. The version's tag (v2.1) is set by GitHub when the release is published.
 name: Release
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish this version as a release if all goes well"
+        description: "Make a release of this version if all goes well"
         type: boolean
         default: false
-  push:
-    tags: ["v*"]
+      draft:
+        description: "... as a draft only you can see, to try first (then: Publish release, on its page)"
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -47,9 +52,12 @@ jobs:
           name: tried-${{ strategy.job-index }}
           path: dist/try-*
 
+  windows:
+    uses: ./.github/workflows/windows-build.yml
+
   publish:
-    needs: [build, try]
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    needs: [build, try, windows]
+    if: inputs.publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -59,20 +67,37 @@ jobs:
         with:
           name: mewsic
           path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: win/
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' mew/config.py)"
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then echo "::error::The tag says $GITHUB_REF_NAME, mew/config.py says $v."; exit 1; fi
-          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::Version $v is published already. Raise VERSION in mew/config.py for a new one."; exit 1; fi
+          was="$(gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          if [ "$was" = false ]; then echo "::error::Version $v is published already. Raise VERSION in mew/config.py for a new one."; exit 1; fi
+          if [ "$was" = true ]; then gh release delete "v$v" --repo "$GITHUB_REPOSITORY" --yes; echo "An earlier draft of $v was replaced."; fi
+          # the Windows files, and the sources of what was built for them (FFmpeg and its GStreamer plugin are LGPL: their source goes along)
+          ls -l win
+          [ -f "win/Mewsic-$v-setup.exe" ] && [ -f "win/Mewsic-$v-portable.zip" ] || { echo "::error::The Windows files of version $v are not among what was built."; exit 1; }
+          mv "win/Mewsic-$v-setup.exe" "win/Mewsic-$v-portable.zip" dist/
+          for f in win/*.tar.*; do [ -f "$f" ] && mv "$f" dist/; done
+          [ -f win/SOURCES.txt ] && mv win/SOURCES.txt dist/windows-build-sources.txt
+          (cd dist && rm -f SHA256SUMS && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS .)
           {
             echo "**Which file?**"
+            echo "- \`Mewsic-${v}-setup.exe\`: Windows 10 and 11. Open it. Windows says it does not know who made it: **More info**, then **Run anyway**. It installs for you alone and asks for no administrator rights."
+            echo "- \`Mewsic-${v}-portable.zip\`: Windows, without installing. Unpack it where it may stay and open \`Mewsic.exe\`. Everything it stores stays in that folder."
             echo "- \`mewsic-player_${v}_amd64.deb\`: Ubuntu 24.04 or newer, Pop!_OS 24.04, Linux Mint 22 or newer, Debian 13 or newer. Open it with the software center, or \`sudo apt install ./mewsic-player_${v}_amd64.deb\` in the folder it is in."
             echo "- \`mewsic-${v}.tar.xz\`: every other Linux. Unpack it where it may stay and run \`./install.sh\` inside."
-            echo "- The rest is for the curious: the source of the MilkDrop engine, and checksums."
+            echo "- The rest is for the curious: the sources of the MilkDrop engine and of the FFmpeg that is inside the Windows version, and checksums."
             echo
             echo "**What's new**"
             awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md
           } > notes.md
-          gh release create "v$v" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Mewsic $v" --notes-file notes.md
+          draft=""; [ "$DRAFT" = true ] && draft="--draft"
+          gh release create "v$v" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Mewsic $v" --notes-file notes.md $draft
+          if [ -n "$draft" ]; then echo "::notice::Mewsic $v is a draft now: Releases, the one marked Draft. Try the files, then open it, Edit, and press Publish release."; fi

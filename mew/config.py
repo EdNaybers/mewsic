@@ -113,6 +113,7 @@ DEFAULTS = {
     "composer_view": "classical",    # classical | scores | all
     "loudness_workers": 0,           # 0 = automatic
     "window": [1280, 820, False],
+    "window_at": 1.0,                # Windows: the screen scaling the window's size was noted at (uiscale.py)
 }
 
 

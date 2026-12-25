@@ -303,7 +303,9 @@ class Smtc:
             return
         try:
             it = self.core.current()
-            st = {"playing": PLAYING, "paused": PAUSED}.get(self.core.player.state, STOPPED) if it else CLOSED
+            # With a song at hand that is not playing (paused, just restored at the start, or the queue's last one after its end),
+            # Windows is told "paused": then it keeps the controls there, and the play key starts the song.
+            st = (PLAYING if self.core.player.state == "playing" else PAUSED) if it else CLOSED
             if st != self.status:
                 _check(_fn(self.ctl, C_PUT_STATUS, c_int)(self.ctl, st), "state")
                 self.status = st

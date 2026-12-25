@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, plat, themes, loudness, genres, backup
+from . import config, plat, themes, loudness, genres, backup, uiscale
 from .core import Core, SMART
 from .art import ArtStore
 from .perf import Perf
@@ -211,6 +211,11 @@ class App(Gtk.Application):
         # One Mewsic at a time: on Linux the session's message bus sees to it (that is what GTK does here unless told otherwise).
         # Windows has no such bus; there onlyone.py does it with Windows' own means, before this object exists.
         super().__init__(application_id=config.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN | (Gio.ApplicationFlags.NON_UNIQUE if plat.WIN else 0))
+        # GTK looks for a message bus all the same when the app starts. On Windows there is none to find, and none is wanted:
+        # for that one moment it is told so (and no longer afterwards, so that programs Mewsic starts later do not inherit it).
+        self._no_bus = plat.WIN and "DBUS_SESSION_BUS_ADDRESS" not in os.environ
+        if self._no_bus:
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
         self.win = None
         self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
@@ -285,6 +290,10 @@ class App(Gtk.Application):
     def do_activate(self):
         if self.win:
             return self.win.present()
+        if self._no_bus:
+            self._no_bus = False
+            os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
+        uiscale.setup()                 # Windows at 125, 150 or 175 %: see uiscale.py. Before anything is built.
         load_fonts()
         self.core = Core()
         self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")) and not plat.WIN)       # it reads what Linux tells about a process
@@ -303,7 +312,15 @@ class App(Gtk.Application):
             Gtk.Window.set_default_icon_name(config.APP_ID)     # older desktops show this one when switching windows
         self.apply_theme(self.theme)
         w, h, mx = self.core.settings.get("window")
-        self.win = Gtk.ApplicationWindow(application=self, title="Mewsic", default_width=w, default_height=h)
+        at = self.core.settings.get("window_at") or 1.0
+        if at != uiscale.F:                      # the screen's scaling is not what it was when the size was noted: the window keeps its design size
+            w, h = round(w * uiscale.F / at), round(h * uiscale.F / at)
+        if at != uiscale.F or plat.WIN:          # ... and is not larger than the screen has room for (on Linux the desktop sees to that itself)
+            room = plat.work_area()
+            if room:
+                w, h = min(w, room[0]), min(h, room[1])
+        self.win = Gtk.ApplicationWindow(application=self, title="Mewsic")
+        uiscale.open_at(self.win, w, h)
         self.win.add_css_class("mew")
         if mx:
             self.win.maximize()
@@ -474,7 +491,7 @@ class App(Gtk.Application):
     def _screen_scale():
         try:
             mons = Gdk.Display.get_default().get_monitors()
-            return max([mons.get_item(i).get_scale_factor() for i in range(mons.get_n_items())] or [1])
+            return max([mons.get_item(i).get_scale_factor() for i in range(mons.get_n_items())] or [1]) * uiscale.F
         except Exception:
             return 2
 
@@ -574,7 +591,7 @@ class App(Gtk.Application):
             st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK if dark else Gtk.InterfaceColorScheme.LIGHT)
         else:
             st.set_property("gtk-application-prefer-dark-theme", dark)
-        css = themes.css_colors(self.theme) + open(os.path.join(config.ART, "style.css"), encoding="utf-8").read() + themes.extra_css(self.theme, config.ART)
+        css = themes.css_colors(self.theme) + open(os.path.join(config.ART, "style.css"), encoding="utf-8").read() + themes.extra_css(self.theme, config.ART) + uiscale.css()
         disp = Gdk.Display.get_default()
         if self.css is not None:
             Gtk.StyleContext.remove_provider_for_display(disp, self.css)
@@ -734,7 +751,7 @@ class App(Gtk.Application):
                 if any(k == g[0] for g in themes.GROUPS) and k not in ("aurora", "daybreak"):
                     b.set_margin_top(9)               # a little air where the next base color starts
         mark()
-        h = min(640, max(260, self.win.get_height() - 150))
+        h = min(640, max(260, self.win.get_height() / uiscale.F - 150))
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, max_content_height=h, propagate_natural_height=True, propagate_natural_width=True)       # as wide as its longest line
         outer.append(sw); pop.set_child(outer)
         open_popover(pop)
@@ -1088,6 +1105,7 @@ class App(Gtk.Application):
         if not self.pages["now"].is_fullscreen():
             w, h = self.win.get_default_size()         # GTK keeps this at the size the window has when it is not filling the screen
             s.set("window", [w if w > 0 else self.win.get_width(), h if h > 0 else self.win.get_height(), self.win.is_maximized()], save=False)
+            s.set("window_at", uiscale.F, save=False)
         self.pages["now"].stop()
         self.art.close()
         self.perf.close()

@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gsk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gtk, Gdk, Gsk, Graphene, GObject, GLib, Pango, Gio
-from . import catart, themes
+from . import catart, themes, uiscale
 
 
 def spoken_time(sec):
@@ -473,7 +473,7 @@ class Cover(Gtk.Widget):
         dw, dh = tw * f, th * f
         # A small copy is made at exactly the size it is shown at, so it goes to the screen as it is. Only a picture that is being
         # shrunk a good deal needs the more careful filter, which makes the graphics chip build a set of reduced copies of it first.
-        shrink = tw / max(1.0, dw * self.get_scale_factor())
+        shrink = tw / max(1.0, dw * uiscale.sharp(self))
         snap.append_scaled_texture(self.tex, Gsk.ScalingFilter.TRILINEAR if shrink > 1.3 else Gsk.ScalingFilter.LINEAR, Graphene.Rect().init((w - dw) / 2, (h - dh) / 2, dw, dh))
         if _shade[0]:
             c = Gdk.RGBA(); c.red, c.green, c.blue, c.alpha = 0.02, 0.03, 0.028, _shade[0]       # field by field: values handed to RGBA() are ignored
@@ -523,7 +523,7 @@ def _await(cover, art, key, ask, ph, has_picture):
 
 def bind_album_cover(cover, art, album):
     """Show an album's cover in a Cover widget: at once if it is in memory, otherwise a flat tile first and the cover when it is there."""
-    small = cover.size * cover.get_scale_factor() <= LITTLE       # the little copy as long as it is sharp enough for the place
+    small = cover.size * uiscale.sharp(cover) <= LITTLE       # the little copy as long as it is sharp enough for the place
     ph = lambda: art.placeholder(f"{album.get('artist', '')}|{album.get('title', '')}", 96 if small else 176)
     return _await(cover, art, art.album_key(album, small), lambda got: art.request_album(album, got, small), ph, bool(album.get("art_src")))
 
@@ -536,7 +536,7 @@ def bind_album_cover_sized(cover, art, album, keep=False):
     cover.big = None
     if not album.get("art_src"):
         return
-    px = int(cover.size * max(1, cover.get_scale_factor()))
+    px = int(cover.size * max(1, uiscale.sharp(cover)))
     if px <= art.px:
         return
     key = art.album_key(album) + ("px", px)

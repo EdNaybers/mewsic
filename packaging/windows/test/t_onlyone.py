@@ -95,18 +95,32 @@ del got[:]
 r3 = attempt("a very large message", onlyone._hand_over, many, 10)          # straight through the pipe: 4,000 names, about 700,000 letters
 ok(r3 is True and got == [many], "4,000 names in one message arrive whole", f"{r3!r}, {len(got[0]) if got else 0} names")
 
+def raw_pipe():
+    """The pipe, opened the plain way. While Mewsic is still finishing with the start before, Windows says "busy": try again."""
+    end = time.time() + 6
+    while True:
+        try:
+            return open(onlyone.pipe_name(), "r+b", buffering=0)
+        except OSError:
+            if time.time() > end:
+                raise
+            time.sleep(0.05)
+
+
 group("starts that misbehave")
 del got[:]
 try:
-    with open(onlyone.pipe_name(), "r+b", buffering=0) as f:
+    with raw_pipe() as f:
         f.write(b"this is not what Mewsic sends")
         time.sleep(0.3)
-    ok(True, "nonsense written into the pipe is taken without harm")
+    r = result(child("--hand", json.dumps(["after the nonsense.flac"])))
+    ok(r.get("how") == "handed" and got == [["after the nonsense.flac"]], "nonsense written into the pipe does no harm: the next start is served", f"{r} {got}")
 except OSError as e:
-    ok(False, "nonsense written into the pipe is taken without harm", str(e))
+    ok(False, "nonsense written into the pipe does no harm: the next start is served", str(e))
+del got[:]
 t0 = time.time()
 try:
-    f = open(onlyone.pipe_name(), "r+b", buffering=0)       # connects and then says nothing
+    f = raw_pipe()       # connects and then says nothing
     r = result(child("--hand", json.dumps(["after the silent one.flac"])))
     f.close()
     ok(r.get("how") == "handed" and got == [["after the silent one.flac"]], "a start that connects and says nothing holds the others up for a few seconds only", f"{r} after {time.time() - t0:.1f} s")

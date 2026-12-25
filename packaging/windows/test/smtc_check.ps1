@@ -45,7 +45,10 @@ try {
         if ($p.Thumbnail) {
             $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
             $st = Await ($p.Thumbnail.OpenReadAsync()) $streamType
-            $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+            # (asked for by name: PowerShell does not see by itself that this stream can be read the ordinary way)
+            $inType = [Windows.Storage.Streams.IInputStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+            $asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod("AsStreamForRead", [Type[]]@($inType))
+            $net = $asStream.Invoke($null, @($st))
             $ms = New-Object System.IO.MemoryStream
             $net.CopyTo($ms)
             $b = $ms.ToArray()

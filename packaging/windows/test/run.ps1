@@ -206,6 +206,11 @@ Seed-Data "$work\ui-data" @{}
 $null = Run-Py "t_ui" $console "$here\t_ui.py" "" 300 $e $r
 if (Test-Path "$work\ui-data\mewsic.log") { Copy-Item "$work\ui-data\mewsic.log" "$r\mewsic.log" }
 
+# ---------------------------------------------------------------------------------------------- the very first start
+Group "the very first start on a computer: the welcome"
+$r = Join-Path $Results "first"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+$null = Run-Py "t_first" $console "$here\t_first.py" "" 240 (@{ MEWSIC_DATA = "$work\first-data" } + $sinkEnv) $r
+
 # ---------------------------------------------------------------------------------------------- looking at Mewsic from outside
 # The way a person and Windows itself see it: its window (is it there, what does its title say, is it in front), and
 # Windows' list of media sessions, which is what the keyboard's media keys and the panel beside the volume go by.
@@ -243,7 +248,8 @@ public static class MewWin {
 function Main-Window($p) {
     # Mewsic's main window: its title is "Mewsic", or "<song> . <artist> . Mewsic" while something is on. Returns @(handle, title) or $null.
     try { $p.Refresh(); if ($p.HasExited) { return $null } } catch { return $null }
-    foreach ($w in [MewWin]::Windows([uint32]$p.Id)) { $f = $w.Split([char[]]"|", 3); if ($f[2] -match "Mewsic$") { return @([IntPtr][int64]$f[0], $f[2]) } }
+    # (GTK gives tooltips and popovers windows of their own, all named after the app: only the class of real windows counts)
+    foreach ($w in [MewWin]::Windows([uint32]$p.Id)) { $f = $w.Split([char[]]"|", 3); if ($f[1] -eq "gdkSurfaceToplevel" -and $f[2] -match "Mewsic$") { return @([IntPtr][int64]$f[0], $f[2]) } }
     return $null
 }
 function Main-Title($p) { $w = Main-Window $p; if ($w) { return "$($w[1])" }; return "" }
@@ -253,6 +259,14 @@ function Wait-For($seconds, [scriptblock]$cond) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 300 }
     return [bool](& $cond)
+}
+function Say-Windows($what) {
+    # for looking into a failure: every Mewsic that runs, and the windows each has
+    Say "  ${what}: what is running"
+    foreach ($q in @(Get-CimInstance Win32_Process -Filter "Name='Mewsic.exe'" -ErrorAction SilentlyContinue)) {
+        Say "    process $($q.ProcessId): $("$($q.CommandLine)".Substring(0, [math]::Min(160, "$($q.CommandLine)".Length)))"
+        foreach ($w in [MewWin]::Windows([uint32]$q.ProcessId)) { Say "      window $w" }
+    }
 }
 function Mewsic-Count() {
     # Mewsic's own helper (it makes the small copies of covers) runs on the same program, with --helper: it is not a second Mewsic
@@ -297,7 +311,7 @@ function End-Mewsic($p, $what) {
     # close it the way a person does, and wait for it to be gone
     Close-Mewsic $p
     $gone = $p.WaitForExit(25000)
-    if (-not $gone) { Shot "did_not_close"; & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+    if (-not $gone) { Shot "did_not_close_$($p.Id)"; Say-Windows "did not close"; & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
     return $gone
 }
 
@@ -331,6 +345,7 @@ if ($up) {
     Say "  the second start was over after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
     $got = Wait-For 15 { (Main-Title $main) -match "Low Tide" }
     Check $got "the running Mewsic plays that file (its window's title names the song)" (Main-Title $main)
+    if (-not $got) { Say-Windows "after the first file" }
     if ($script:media) {
         Check (Wait-For 8 { (Now-Status) -eq "Playing" }) "Windows' own media controls show that it plays" "status '$(Now-Status)'"
         Check ((Now-Title) -eq "Low Tide") "and which song" (Now-Title)
@@ -437,6 +452,8 @@ if ($up) {
     if ($main) {
         $got = Wait-For 30 { (Main-Title $main) -match "Rise, part 1" }
         Check $got "and it plays all three in their order, from part 1" (Main-Title $main)
+        if (-not $got) { Say-Windows "three at once" }
+        if ($script:media) { Say "  Windows' media controls give as the app's name: '$(Now-App)'" }
         if ($script:media) { $null = Press "next"; Check (Wait-For 10 { (Main-Title $main) -match "Rise, part 2" }) "with part 2 after it" (Main-Title $main) }
         Shot "real_three_at_once"
         $null = End-Mewsic $main
@@ -502,26 +519,36 @@ if ($Mesa -and (Test-Path "$Mesa\opengl32.dll") -and $zip) {
     if (Test-Path "$work\mesa-data\mewsic.log") { Copy-Item "$work\mesa-data\mewsic.log" "$r\mewsic.log" }
 } else { Note "MilkDrop could not be drawn here: no software OpenGL was provided, and the machine has no graphics chip" }
 
-# ---------------------------------------------------------------------------------------------- a screen set to 150 %
-Group "on a screen set to 150 %, as most laptops and 4K screens are"
-$scaled = $false
-try {
-    $before = [MewWin]::GetDpiForSystem()
-    $scaled = [MewWin]::SystemParametersInfoW(0x009F, 2, [IntPtr]::Zero, 1)       # two steps up from what Windows recommends for this screen: 150 %
-    Start-Sleep -Seconds 4
-} catch { Say "  (the screen's scaling could not be changed: $($_.Exception.Message))" }
-Say "  asked Windows for 150 %: $scaled (programs started from now on are told so; this script still sees $before dots per inch)"
-$r = Join-Path $Results "ui150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
-Seed-Data "$work\ui150-data" @{}
-$e = @{ MEWSIC_DATA = "$work\ui150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv
-$null = Run-Py "t_ui_150" $console "$here\t_ui.py" "" 300 $e $r
+# ---------------------------------------------------------------------------------------------- screens set to 125 % and 150 %
+# Most laptops and 4K screens are set like this. GTK draws in whole steps only, so Mewsic makes up the difference itself (mew\uiscale.py).
+foreach ($scaling in @(@(150, 2), @(125, 1))) {
+    $pct = $scaling[0]
+    Group "on a screen set to $pct %"
+    $scaled = $false
+    try {
+        $scaled = [MewWin]::SystemParametersInfoW(0x009F, $scaling[1], [IntPtr]::Zero, 1)       # so many steps up from what Windows recommends for this screen
+        Start-Sleep -Seconds 4
+    } catch { Say "  (the screen's scaling could not be changed: $($_.Exception.Message))" }
+    Say "  asked Windows for $pct %: $scaled (programs started from now on are told so)"
+    $r = Join-Path $Results "ui$pct"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+    Seed-Data "$work\ui$pct-data" @{}
+    $e = @{ MEWSIC_DATA = "$work\ui$pct-data"; MEWSIC_TEST_SCALED = "$pct" } + $sinkEnv
+    $null = Run-Py "t_ui_$pct" $console "$here\t_ui.py" "" 300 $e $r
+    if (Test-Path "$work\ui$pct-data\mewsic.log") { Copy-Item "$work\ui$pct-data\mewsic.log" "$r\mewsic.log" }
+    if ($pct -eq 150) {
+        $r = Join-Path $Results "first150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+        $null = Run-Py "t_first_150" $console "$here\t_first.py" "" 240 (@{ MEWSIC_DATA = "$work\first150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
+    }
+}
 try { [void][MewWin]::SystemParametersInfoW(0x009F, 0, [IntPtr]::Zero, 1); Start-Sleep -Seconds 3 } catch {}
 
 # ---------------------------------------------------------------------------------------------- the sound output goes away
 if ($soundWorks) {
     Group "the sound output goes away in the middle of a song, and comes back"
     $r = Join-Path $Results "unplug"; New-Item -ItemType Directory -Force -Path $r | Out-Null
-    $null = Run-Py "t_player_unplug" $console "$here\t_player.py" "--real" 240 @{ MEWSIC_DATA = "$work\player-data"; MEWSIC_TEST_UNPLUG = "1" } $r
+    $devcon = Join-Path (Get-Location).Path "Scream\Install\helpers\devcon-x64.exe"
+    $null = Run-Py "t_player_unplug" $console "$here\t_player.py" "--real" 240 @{ MEWSIC_DATA = "$work\player-data"; MEWSIC_TEST_UNPLUG = "1"; MEWSIC_TEST_DEVCON = $devcon } $r
+    if (Test-Path $devcon) { & $devcon enable "*Scream" 2>&1 | Out-Null }
     try { Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -like "*Scream*" } | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue } catch {}
 }
 
