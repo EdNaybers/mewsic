@@ -51,7 +51,7 @@ SITE_PACKAGES = ["gi", "cairo", "PIL"]
 
 # Libraries that must never be taken from MSYS2, whatever asks for them.
 NEVER = {"opengl32.dll": "Windows' own OpenGL, or the graphics driver's: a copy here would switch the graphics chip off",
-         "libgallium_wgl.dll": "part of Mesa, a software OpenGL", "vulkan-1.dll": "Windows' own"}
+         "libgallium_wgl.dll": "part of Mesa, a software OpenGL"}
 
 # Stand-ins for GPL libraries. For every function that something in the bundle asks of the library, the stand-in has a
 # function of that name which does nothing and returns a fixed value ("default", unless named here). The values are chosen
@@ -93,8 +93,10 @@ REVIEWED = {
     "libffi": "MIT",
     "pcre2": "BSD-3-Clause",
     "python": "PSF-2.0",
+    "gobject-introspection-runtime": "the description files (typelibs) and the library are LGPL-2.0-or-later; the GPL in the package covers tools that are not taken",
+    "gobject-introspection": "the description files (typelibs) and the library are LGPL-2.0-or-later; the GPL in the package covers tools that are not taken",
 }
-OK_LICENSE = re.compile(r"\b(LGPL|MIT|BSD|ISC|Apache|MPL|PSF|Zlib|zlib|libpng|IJG|OFL|Unlicense|CC0|public[ -]?domain|0BSD|HPND|FTL|OpenSSL|curl|X11|Unicode|BSL|blessing|TCL|IPA|Info-ZIP|libtiff|NTP|W3C|custom)", re.I)
+OK_LICENSE = re.compile(r"\b(LGPL|MIT|BSD|ISC|Apache|MPL|PSF|Python|Zlib|zlib|libpng|IJG|OFL|Unlicense|CC0|public[ -]?domain|0BSD|HPND|FTL|OpenSSL|curl|X11|Unicode|BSL|blessing|TCL|IPA|Info-ZIP|libtiff|NTP|W3C|bzip2|custom)", re.I)
 
 problems, notes = [], []
 
@@ -373,7 +375,9 @@ class Bundle:
             problem("GTK 4's settings descriptions were not found")
         ca = next((p for p in (os.path.join(self.prefix, "etc", "ssl", "cert.pem"), os.path.join(self.prefix, "etc", "ssl", "certs", "ca-bundle.crt")) if os.path.isfile(p)), None)
         if ca:
-            self.take(ca, os.path.join(self.out, "etc", "ssl", "cert.pem"))
+            # made on the build machine by MSYS2's ca-certificates package from Mozilla's list, so it belongs to no package as a file
+            copy(ca, os.path.join(self.out, "etc", "ssl", "cert.pem"))
+            self.ca_version = run(["pacman", "-Q", PKG + "ca-certificates"], check=False).strip()
         else:
             problem("the list of certificate authorities (ca-certificates) was not found")
 
@@ -488,7 +492,7 @@ class Bundle:
         for i in range(0, len(paths), 200):
             out = run(["pacman", "-Qo", *paths[i:i + 200]], check=False, env={**os.environ, "LC_ALL": "C"})
             for line in out.splitlines():
-                m = re.match(r"(\S+) is owned by (\S+) (\S+)", line)
+                m = re.match(r"(.+?) is owned by (\S+) (\S+)\s*$", line)
                 if m:
                     owner[m.group(1)] = (m.group(2), m.group(3))
         pkgs = sorted({v[0] for v in owner.values()})
@@ -523,14 +527,39 @@ class Bundle:
                     src = os.path.join(os.path.dirname(self.prefix), line.lstrip("/").replace("/", os.sep))
                     if os.path.isfile(src):
                         copy(src, os.path.join(ldir, line.split("/share/licenses/", 1)[1].replace("/", os.sep))); got += 1
+            if not got:
+                # the package brings no license text: the standard text of the license it states, kept in packaging/windows/licenses
+                short = pkg[len(PKG):] if pkg.startswith(PKG) else pkg
+                lic = info.get(pkg, {}).get("Licenses", "")
+                name = ("libvorbis-COPYING.txt" if short == "libvorbis" else "LGPL-2.1.txt" if "LGPL-2.1" in lic else "LGPL-2.0.txt" if "LGPL-2.0" in lic or lic.strip() == "LGPL"
+                        else "MPL-2.0.txt" if short == "ca-certificates" else None)
+                if name:
+                    copy(os.path.join(HERE, "licenses", name), os.path.join(ldir, short, name))
+                    with open(os.path.join(ldir, short, "NOTE.txt"), "w", encoding="utf-8", newline="\r\n") as f:
+                        f.write(f"{short} {info.get(pkg, {}).get('Version', '')}: license as MSYS2 states it: {lic}\nThe package itself brings no license text; {name} beside this note is that license's text.\n")
+                    got = 1
+                else:
+                    problem(f"{short} ({lic}) comes without a license text, and none is kept for it in packaging/windows/licenses")
             info.setdefault(pkg, {})["license files"] = got
+        if os.path.exists(os.path.join(self.out, "etc", "ssl", "cert.pem")):
+            copy(os.path.join(HERE, "licenses", "MPL-2.0.txt"), os.path.join(ldir, "ca-certificates", "MPL-2.0.txt"))
         self.info = info
         # the gate
+        # the three parts built for Mewsic: their own license files, as build-deps.sh kept them
+        own_lic = os.path.join(self.own, "licenses")
+        for name in ("ffmpeg", "gst-libav", "projectm"):
+            d = os.path.join(own_lic, name)
+            if os.path.isdir(d) and os.listdir(d):
+                shutil.copytree(d, os.path.join(ldir, name), dirs_exist_ok=True)
+            else:
+                copy(os.path.join(HERE, "licenses", "LGPL-2.1.txt"), os.path.join(ldir, name, "LGPL-2.1.txt"))
         for pkg in sorted(self.packages):
             short = pkg[len(PKG):] if pkg.startswith(PKG) else pkg
             lic = info.get(pkg, {}).get("Licenses", "")
             words = re.sub(r"\bL?GPL", lambda m: m.group(0), lic)
             gpl = bool(re.search(r"(?<![LA])GPL|\bAGPL", words))
+            if "GCC-exception" in lic and short.startswith(("libgcc", "libstdc++", "libgomp", "libatomic", "libquadmath", "libssp", "gcc-libs", "cc-libs")):
+                REVIEWED.setdefault(short, "GCC's runtime library: GPL-3.0 with the GCC Runtime Library Exception, which allows its use in any program")
             if short == "ffmpeg":
                 problem(f"files of MSYS2's own FFmpeg (GPL) were taken: {self.packages[pkg][:6]}")
             elif gpl and short not in REVIEWED:
@@ -607,6 +636,8 @@ class Bundle:
                 w(f"    Note: {REVIEWED[short]}.")
             w(f"    {i.get('URL', '')}   source: https://packages.msys2.org/packages/{pkg}")
         w("")
+        w(f"  The list of certificate authorities for https (etc\\ssl\\cert.pem) is Mozilla's, MPL-2.0, as put together by {getattr(self, 'ca_version', 'ca-certificates') or 'ca-certificates'}.")
+        w("")
         w("If one of these links should ever be dead, ask at https://github.com/EdNaybers/mewsic/issues and the source will be provided.")
         w("")
         base = open(os.path.join(REPO, "THIRD-PARTY.txt"), encoding="utf-8").read().rstrip("\n")
@@ -631,6 +662,10 @@ class Bundle:
                     f.write(f"    {x}\n")
                 if len(fs) > 40:
                     f.write(f"    ... and {len(fs) - 40} more\n")
+            f.write("\nthe 45 largest files:\n")
+            sizes = sorted(((os.path.getsize(os.path.join(d, x)), self.rel(os.path.join(d, x))) for d, _s, fs in os.walk(self.out) for x in fs), reverse=True)
+            for n, x in sizes[:45]:
+                f.write(f"  {n / 1e6:7.1f} MB  {x}\n")
             f.write("\nlibraries in bin and what each asks for:\n")
             for n in sorted(os.listdir(self.bin)):
                 if is_pe(n):
@@ -660,7 +695,7 @@ class Bundle:
             shutil.rmtree(self.out)
         os.makedirs(self.bin); os.makedirs(self.report, exist_ok=True)
         for step in (self.app_files, self.python, self.typelibs, self.gstreamer, self.pixbuf_loaders, self.programs, self.data, self.closure, self.launcher,
-                     self.strip_own, self.compile_python, self.inventory, self.check_ffmpeg, self.final_checks, self.write_texts):
+                     self.strip_own, self.compile_python, self.inventory, self.check_ffmpeg, self.write_texts, self.final_checks, self.write_texts):
             t = time.time()
             try:
                 step()

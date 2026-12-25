@@ -29,10 +29,14 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg
           # Ubuntu 24.04 has no package of the Monkey's Audio encoder; Debian 13 has. A stand-in "mac" that runs it there, in a container:
-          docker pull -q debian:13 && docker run --name mac-box -d -v "$PWD:$PWD" -w "$PWD" debian:13 sleep 3600 \
-            && docker exec mac-box bash -c "apt-get update -q >/dev/null && apt-get install -y -q monkeys-audio >/dev/null && command -v mac" \
-            && printf '#!/bin/bash\nexec docker exec -u %s mac-box mac "$@"\n' "$(id -u):$(id -g)" | sudo tee /usr/local/bin/mac >/dev/null && sudo chmod +x /usr/local/bin/mac \
-            || echo "::notice::no Monkey's Audio encoder could be had: the .ape test file is left out"
+          docker run --name mac-box -d -v "$PWD:$PWD" -w "$PWD" debian:13 sleep 3600 >/dev/null 2>&1 || true
+          found="$(docker exec mac-box bash -c "apt-get update -q >/dev/null 2>&1; apt-get install -y -q monkeys-audio >/dev/null 2>&1; dpkg -L monkeys-audio 2>/dev/null | grep '/bin/' | sed -n 1p" 2>&1 | sed -n 1p)"
+          if [ -n "$found" ] && docker exec mac-box test -x "$found"; then
+            printf '#!/bin/bash\nexec docker exec -u %s mac-box %s "$@"\n' "$(id -u):$(id -g)" "$found" | sudo tee /usr/local/bin/mac >/dev/null && sudo chmod +x /usr/local/bin/mac
+            echo "Monkey's Audio encoder: $found (in a Debian 13 container)"
+          else
+            echo "::notice::no Monkey's Audio encoder could be had, so the .ape test file is left out ($(docker exec mac-box bash -c 'apt-cache policy monkeys-audio 2>&1 | head -3' 2>&1 | tr '\n' ' ' | cut -c1-200))"
+          fi
       - run: python3 packaging/windows/test/make_samples.py samples
       - uses: actions/upload-artifact@v7
         with:
@@ -88,16 +92,23 @@ jobs:
         id: v
         shell: msys2 {0}
         run: echo "key=$({ pacman -Q mingw-w64-ucrt-x86_64-gstreamer mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-glew; pacman -Si mingw-w64-ucrt-x86_64-ffmpeg | grep '^Version'; } | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: own
         with:
           path: _own
           key: own-${{ hashFiles('packaging/windows/build-deps.sh', 'lib/projectm-4.1.8-for-mewsic-source.tar.xz', 'lib/mewsic-projectm-4.1.8.patch') }}-${{ steps.v.outputs.key }}
       - name: FFmpeg (LGPL), its GStreamer plugin and projectM
+        id: deps
         shell: msys2 {0}
         run: |
           mkdir -p _work
           packaging/windows/build-deps.sh _own 2>&1 | tee _work/build-deps.log
           exit ${PIPESTATUS[0]}
+      - uses: actions/cache/save@v5
+        if: steps.own.outputs.cache-hit != 'true'
+        with:
+          path: _own
+          key: ${{ steps.own.outputs.cache-primary-key }}
       - name: Everything into one folder
         shell: msys2 {0}
         run: |

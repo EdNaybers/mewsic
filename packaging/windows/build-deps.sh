@@ -76,6 +76,7 @@ if [ ! -s "$OWN/bin/ffmpeg.exe" ] || [ "$(cat "$OWN/ffmpeg.version" 2>/dev/null)
     make install >>"$WORK/ffmpeg-make.log" 2>&1
     rm -f "$OWN"/bin/*.lib "$OWN"/lib/*.def
     { echo "FFmpeg $FFVER, configured for Mewsic with:"; printf '  %s\n' "${args[@]}"; } > "$OWN/ffmpeg-configure.txt"
+    mkdir -p "$OWN/licenses/ffmpeg"; cp "../ffmpeg-$FFVER/COPYING.LGPLv2.1" "../ffmpeg-$FFVER/LICENSE.md" "$OWN/licenses/ffmpeg/"
     echo "$FFVER" > "$OWN/ffmpeg.version"
     cd "$REPO"
 fi
@@ -96,6 +97,7 @@ if [ ! -s "$OWN/lib/gstreamer-1.0/libgstlibav.dll" ] || [ "$(cat "$OWN/gst-libav
     meson compile -C "$WORK/gst-libav-build" >>"$WORK/gst-libav-meson.log" 2>&1 || { tail -80 "$WORK/gst-libav-meson.log"; exit 1; }
     meson install -C "$WORK/gst-libav-build" >>"$WORK/gst-libav-meson.log" 2>&1
     rm -f "$OWN"/lib/gstreamer-1.0/*.a
+    mkdir -p "$OWN/licenses/gst-libav"; cp "$WORK/gst-libav-$GSTVER/COPYING" "$OWN/licenses/gst-libav/"
     echo "$GSTVER+$FFVER" > "$OWN/gst-libav.version"
 fi
 ls -l "$OWN/lib/gstreamer-1.0/libgstlibav.dll"
@@ -119,6 +121,7 @@ if [ ! -s "$OWN/bin/libprojectM-4.dll" ] || [ "$(cat "$OWN/projectm.version" 2>/
         -DENABLE_PLAYLIST=OFF -DENABLE_SYSTEM_PROJECTM_EVAL=OFF -DENABLE_SDL_UI=OFF -DBUILD_TESTING=OFF >"$WORK/pm-cmake.log" 2>&1 || { tail -60 "$WORK/pm-cmake.log"; exit 1; }
     cmake --build "$WORK/pm-build" >>"$WORK/pm-cmake.log" 2>&1 || { tail -80 "$WORK/pm-cmake.log"; exit 1; }
     cmake --install "$WORK/pm-build" >>"$WORK/pm-cmake.log" 2>&1
+    mkdir -p "$OWN/licenses/projectm"; cp "$PMSRC/LICENSE.txt" "$PMSRC/COPYING" "$PMSRC/AUTHORS.txt" "$OWN/licenses/projectm/"
     echo "$PMSUM" > "$OWN/projectm.version"
 fi
 ls -l "$OWN"/bin/libprojectM*.dll

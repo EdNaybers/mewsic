@@ -229,16 +229,51 @@ def trim_memory():
         pass
 
 
+_handle_note = []
+
+
 def window_handle(window):
-    """Windows: the number the system knows a GTK window by, or 0."""
+    """Windows: the number the system knows a GTK window by (its HWND), or 0 while it has none."""
     if not WIN:
         return 0
     try:
+        s = window.get_surface()
+        if s is None:
+            return 0
         import gi
         gi.require_version("GdkWin32", "4.0")
         from gi.repository import GdkWin32
-        s = window.get_surface()
-        return int(GdkWin32.Win32Surface.get_handle(s)) if s is not None else 0
+        h = GdkWin32.Win32Surface.get_handle(s)
+        if h:
+            return int(h)
+    except Exception as e:
+        if not _handle_note:
+            _handle_note.append(1); print("window handle, asked of GTK:", e)
+    # GTK would not say: ask Windows for this process's visible window with that title
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        pid, title, found = os.getpid(), window.get_title() or "", []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def each(hwnd, _l):
+            p = wintypes.DWORD()
+            u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+            if p.value == pid and u.IsWindowVisible(hwnd):
+                n = u.GetWindowTextLengthW(hwnd)
+                buf = ctypes.create_unicode_buffer(n + 1)
+                u.GetWindowTextW(hwnd, buf, n + 1)
+                if buf.value == title:
+                    found.append(hwnd)
+            return True
+        u.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
+        u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        u.IsWindowVisible.argtypes = [wintypes.HWND]
+        u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        u.GetWindowTextW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+        u.EnumWindows(each, 0)
+        return int(found[0]) if found and found[0] else 0
     except Exception as e:
         print("window handle:", e)
         return 0
