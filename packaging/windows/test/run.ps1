@@ -104,7 +104,7 @@ function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $r
     $pass = ([regex]::Matches($text, "(?m)^PASS ")).Count; $fail = ([regex]::Matches($text, "(?m)^FAIL ")).Count
     $secs = [math]::Round(((Get-Date) - $t0).TotalSeconds)
     Say "  ${name}: $pass passed, $fail failed, exit $code, $secs s"
-    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL|NOTE) .*$")) { Say "    $($m.Value.Trim())" }
+    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |drawing speed:).*$")) { Say "    $($m.Value.Trim())" }
     $script:passes += $pass
     foreach ($m in [regex]::Matches($text, "(?m)^FAIL (.*)$")) { [void]$script:fails.Add("${name}: " + $m.Groups[1].Value.Trim()) }
     foreach ($m in [regex]::Matches($text, "(?m)^NOTE (.*)$")) { [void]$script:notes.Add("${name}: " + $m.Groups[1].Value.Trim()) }
@@ -519,10 +519,10 @@ if ($Mesa -and (Test-Path "$Mesa\opengl32.dll") -and $zip) {
     if (Test-Path "$work\mesa-data\mewsic.log") { Copy-Item "$work\mesa-data\mewsic.log" "$r\mewsic.log" }
 } else { Note "MilkDrop could not be drawn here: no software OpenGL was provided, and the machine has no graphics chip" }
 
-# ---------------------------------------------------------------------------------------------- screens set to 125, 150 and 200 %
-# Most laptops and 4K screens are set like this. GTK draws in whole steps only (which 200 % is), so at 125 and 150 % Mewsic
-# makes up the difference itself (mew\uiscale.py).
-foreach ($scaling in @(@(150, 2), @(125, 1), @(200, 4))) {
+# ---------------------------------------------------------------------------------------------- screens set to 125, 150 and 175 %
+# Most laptops are set like this. GTK draws in whole steps only, so Mewsic makes up the difference itself (mew\uiscale.py).
+# (175 % is the most Windows offers on a screen of 1920 x 1080, which is what these machines have: 200 % cannot be tried here.)
+foreach ($scaling in @(@(150, 2), @(125, 1), @(175, 3))) {
     $pct = $scaling[0]
     Group "on a screen set to $pct %"
     $scaled = $false
@@ -540,11 +540,12 @@ foreach ($scaling in @(@(150, 2), @(125, 1), @(200, 4))) {
         $r = Join-Path $Results "first150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
         $null = Run-Py "t_first_150" $console "$here\t_first.py" "" 240 (@{ MEWSIC_DATA = "$work\first150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
         if (Test-Path "$work\mesa\Mewsic\mewsic-console.exe") {
-            # once more the way a computer with a graphics chip draws the window: through OpenGL (here Mesa's, in software)
-            $r = Join-Path $Results "ui150gl"; New-Item -ItemType Directory -Force -Path $r | Out-Null
-            Seed-Data "$work\ui150gl-data" @{}
-            $e = @{ MEWSIC_DATA = "$work\ui150gl-data"; MEWSIC_TEST_SCALED = "150"; MEWSIC_TEST_NEED_GL = "1"; GALLIUM_DRIVER = "llvmpipe"; GSK_RENDERER = "gl" } + $sinkEnv
-            $null = Run-Py "t_ui_150_gl" "$work\mesa\Mewsic\mewsic-console.exe" "$here\t_ui.py" "" 420 $e $r
+            # once more with OpenGL drawn in software, so that MilkDrop is seen at this size as well
+            # (the window itself is drawn by the processor on Windows either way: GTK 4.24 keeps its OpenGL drawing switched off there)
+            $r = Join-Path $Results "ui150milk"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+            Seed-Data "$work\ui150milk-data" @{}
+            $e = @{ MEWSIC_DATA = "$work\ui150milk-data"; MEWSIC_TEST_SCALED = "150"; MEWSIC_TEST_NEED_GL = "1"; GALLIUM_DRIVER = "llvmpipe" } + $sinkEnv
+            $null = Run-Py "t_ui_150_milkdrop" "$work\mesa\Mewsic\mewsic-console.exe" "$here\t_ui.py" "" 420 $e $r
         }
     }
 }

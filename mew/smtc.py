@@ -171,6 +171,7 @@ class Smtc:
         self.refs = None
         self.handler = _Handler(self._button)
         self.shown = None                # what the controls show now: (queue id, title, artist, album, cover file)
+        self._asked = None               # the album whose cover's small copy was asked for
         self.status = None
         self.error = ""
         self._tries = 0
@@ -267,7 +268,18 @@ class Smtc:
         if not a:
             return ""
         thumb = os.path.join(self.app.art.dir, f"a{a['id']}_{a.get('art_ver') or 0}.jpg")
-        return thumb if os.path.exists(thumb) else ""
+        if os.path.exists(thumb):
+            return thumb
+        # The small copy of this cover is not made yet (they are made as covers come into view). Ask for it once, and
+        # hand it to Windows when it is there.
+        key = (a["id"], a.get("art_ver") or 0)
+        if a.get("art_src") and key != self._asked:
+            self._asked = key
+            try:
+                self.app.art.request_album(a, lambda *_: GLib.idle_add(self._first))
+            except Exception as e:
+                print("media controls: cover:", e)
+        return ""
 
     def _put_text(self, obj, index, text):
         h = self.api.string(text)

@@ -263,6 +263,8 @@ if W.WIN:
         app.open_given([Gio.File.new_for_path(W.music(x["rel"])) for x in E["tracks"] if x["album"] == "Harbor Lights"])
 
     until("an album with a cover is put on for this", lambda: core().current() is not None and core().current()["t"].get("title") == "Low Tide" and core().player.state == "playing", 12000)
+    # (the cover's small copy may still be in the making when the song starts: Mewsic hands it over when it is there)
+    until("Mewsic hands Windows the song's cover as well", lambda: bool(getattr(app, "smtc", None) and app.smtc.shown and app.smtc.shown[4] and os.path.isfile(app.smtc.shown[4])), 9000)
 
     @step(600)
     def smtc_inside():
@@ -275,7 +277,6 @@ if W.WIN:
             print("read back:", rb, flush=True)
             ok(rb["status"] == 3 and rb["title"] == t.get("title") and rb["artist"] == t.get("artist") and rb["next"] == 1 and rb["updater"].endswith("DisplayUpdater"),
                "Windows holds the song's title and artist, and that it is playing", str(rb))
-        ok(bool(s.shown and s.shown[4] and os.path.isfile(s.shown[4])), "Mewsic handed Windows the song's cover as well", str(s.shown))
         core().toggle()
 
     until("pausing in Mewsic is seen by Windows", lambda: core().player.state == "paused" and app.smtc.ctl and app.smtc.read_back()["status"] == 4, 6000)
@@ -393,10 +394,18 @@ def viz():
     app._scene = first
 
 
+@step(600)
+def viz_count():
+    N().viz_rates()                  # from here on its frames are counted
+
+
 @step(2500)
 def viz_shot():
     v = N().viz
-    ok(N().viz_live(), f"the visualizer '{app._scene}' is drawing", str(N().viz_rates()) if hasattr(N(), "viz_rates") else "")
+    r = N().viz_rates()
+    ok(N().viz_live(), f"the visualizer '{app._scene}' is drawing", str(r))
+    if r[1] > 0:
+        print(f"drawing speed: {r[0]:.0f} of the {r[1]:.0f} pictures a second that were due, in a window of {app.win.get_width()} x {app.win.get_height()} dots ({type(app.win.get_renderer()).__name__})", flush=True)
     shot("visualizer")
     if N().mc is None:
         ok(False, "MilkDrop is available") if (W.WIN or NEED_GL) else print("NOTE MilkDrop is not part of this run", flush=True)

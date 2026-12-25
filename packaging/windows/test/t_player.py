@@ -161,7 +161,10 @@ else:
             top = max(loud) if loud else (None, None)
             was = max(silent) if silent else (None, None)
             ok(bool(loud) and top[0] > -50, "and the sound really arrives at the output (heard back from it)", f"while playing: {top[0]} dB; before: {was[0]} dB")
-            ok(bool(loud) and abs(top[1] - 440) < 40, "as the note that was played (440 Hz)", f"loudest at {top[1]} Hz" if loud else "")
+            # what most of the moments heard, not the single loudest one: a start can come with a thump
+            clear = sorted(f for m, f in loud if m > -50)
+            note = clear[len(clear) // 2] if clear else None
+            ok(note is not None and abs(note - 440) < 40, "as the note that was played (440 Hz)", f"heard at {note} Hz in most of {len(clear)} moments; the loudest single one at {top[1]} Hz" if loud else "")
         else:
             print("NOTE nothing could be heard back from the output (no loopback on this machine)")
         if cap is not None:
