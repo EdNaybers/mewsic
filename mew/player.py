@@ -62,8 +62,9 @@ def win_sink():
 
 
 def _win_outputs():
-    """Windows' sound outputs as its sound system lists them."""
-    shared, default, want = [], "", win_sink()
+    """Windows' sound outputs as its sound system lists them. Where the output element can take a device for itself alone
+    (GStreamer's wasapi2sink from 1.28 on), the same devices are also offered for exclusive use."""
+    shared, default, want, alone = [], "", win_sink(), False
     try:
         mon = Gst.DeviceMonitor.new()
         mon.add_filter("Audio/Sink", None)
@@ -71,15 +72,22 @@ def _win_outputs():
             el = d.create_element(None)
             if el is None or el.get_factory().get_name() != want:
                 continue
+            alone = alone or el.find_property("exclusive") is not None
             ident = el.get_property("device") or ""
             p = d.get_properties()
             is_def = bool(p and p.has_field("device.default") and p.get_value("device.default"))
+            if is_def and p.has_field("device.actual-id"):
+                # not a device but a stand-in for "whichever is the default one": that is what "Follow the system" means already
+                default = p.get_string("device.actual-id") or default
+                continue
             if ident and not any(o["name"] == ident for o in shared):
                 shared.append({"name": ident, "label": d.get_display_name() or ident, "spec": "", "default": is_def, "state": ""})
                 default = ident if is_def else default
+        for o in shared:
+            o["default"] = o["name"] == default
     except Exception as e:
         print("sound outputs:", e)
-    return {"shared": shared, "exclusive": [], "default": default}
+    return {"shared": shared, "exclusive": [{"name": o["name"], "label": o["label"]} for o in shared] if alone else [], "default": default}
 
 
 def list_outputs():
@@ -181,11 +189,17 @@ class Player(GObject.GObject):
             if not name:
                 return Gst.ElementFactory.make("autoaudiosink", "out")
             b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! {name} name=out", True)
-            if mode == "device" and dev:
-                try:
-                    b.get_by_name("out").set_property("device", dev)
-                except Exception as e:
-                    print("sound output:", e)
+            out = b.get_by_name("out")
+            try:
+                if mode in ("device", "exclusive") and dev:
+                    out.set_property("device", dev)
+                if mode == "exclusive" and dev and out.find_property("exclusive") is not None:
+                    # The device for Mewsic alone: nothing of Windows' mixer in between, and each track at its own sample rate
+                    # where the device takes that rate (the resampler in front does nothing then).
+                    out.set_property("exclusive", True)
+                    self.exclusive = True
+            except Exception as e:
+                print("sound output:", e)
             return b
         if mode == "exclusive" and dev:
             b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! alsasink device={shlex.quote(dev)}", True)

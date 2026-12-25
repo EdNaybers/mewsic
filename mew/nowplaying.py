@@ -603,7 +603,12 @@ class NowPlaying(Gtk.Box):
         p = self.app.core.player
         s = self.app.core.settings
         rate = t.get("samplerate") or 0
-        if p.exclusive:
+        if p.exclusive and plat.WIN and self.dev_rate and rate:
+            same = self.dev_rate == rate
+            text = f"Exclusive output at {self.dev_rate / 1000:g} kHz"
+            tip = ("Mewsic has this output to itself and plays the track at its own sample rate: nothing is converted. Other apps are silent while it plays." if same else
+                   f"Mewsic has this output to itself. The device does not take {rate / 1000:g} kHz, so Mewsic converts to {self.dev_rate / 1000:g} kHz with its best resampler. Other apps are silent while it plays.")
+        elif p.exclusive:
             text, tip = "Exclusive output", "Mewsic has the sound card to itself. Other apps are silent while it plays."
         elif self.dev_rate and rate:
             if self.dev_rate == rate:

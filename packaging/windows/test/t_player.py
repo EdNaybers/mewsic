@@ -168,6 +168,28 @@ else:
         if cap is not None:
             cap.set_state(Gst.State.NULL)
 
+        group("an output for Mewsic alone (exclusive)")
+        if not outs["exclusive"]:
+            print("NOTE this build's way out to Windows cannot take an output for itself alone; the choice is not offered")
+        else:
+            dev = next((o for o in outs["shared"] if o["default"]), outs["shared"][0])
+            st = Settings(output_mode="exclusive", output_device=dev["name"])
+            px = P.Player(st)
+            ev2 = []
+            px.connect("track-started", lambda _p, plan: ev2.append(("start", plan["track"]["title"])))
+            px.connect("error", lambda _p, msg, plan: ev2.append(("error", msg)))
+            ok(px.exclusive, "the output element is set to exclusive use", dev["label"])
+            for y in (x, hi):
+                del ev2[:]
+                px.play(plan(y))
+                went = wait(lambda: px.position() >= 1.5 or any(e[0] == "error" for e in ev2), 12) and not any(e[0] == "error" for e in ev2)
+                if went:
+                    ok(True, f"a {y['rate']} Hz file plays with the output held exclusively", f"the device runs at {px.sink_rate()} Hz")
+                else:
+                    print(f"NOTE this machine's sound device does not let itself be taken exclusively for a {y['rate']} Hz file: {ev2}")
+                px.stop(); wait(lambda: False, 0.3)
+            px.shutdown()
+
 pl.shutdown()
 ok(not pl.stuck, "the engine shuts down cleanly")
 W.done()

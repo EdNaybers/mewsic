@@ -140,9 +140,11 @@ def main():
     def ape(p):
         if not shutil.which("mac"):
             raise RuntimeError("the program mac (Monkey's Audio) is not installed")
-        r = subprocess.run(["mac", wav("z"), p, "-c2000"], capture_output=True, text=True)
-        if r.returncode or not os.path.exists(p):
+        plain = os.path.join(tmp, "z.ape")           # a plain name beside the WAV file: the encoder may be running inside a container
+        r = subprocess.run(["mac", wav("z"), plain, "-c2000"], capture_output=True, text=True)
+        if r.returncode or not os.path.exists(plain):
             raise RuntimeError("mac: " + (r.stdout + r.stderr)[-300:])
+        shutil.move(plain, p)
         apev2(p, t)
     add(d, f"{n:02d} Monkey's Audio tone.ape", t, ape, kind="APE", cover=False, rate=44100)
     n += 1

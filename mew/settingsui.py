@@ -147,13 +147,16 @@ class SettingsWindow(Gtk.Window):
             mode, dev = vals[d.get_selected()]
             core.set_output(mode, dev)
             if mode == "exclusive":
-                core.notify("Exclusive output: Mewsic now talks to the sound card directly. Other apps stay silent while it plays, and playing fails if another app is using the card.", "info")
+                core.notify("Exclusive output: Mewsic now talks to the sound card directly. Other apps stay silent while it plays, and playing fails if another app is using the card."
+                            if not plat.WIN else "Exclusive output: Mewsic now has this output to itself. Other apps stay silent while it plays, and playing fails if another app holds the output.", "info")
         dd.connect("notify::selected", set_out)
         if plat.WIN:
             self.row("Where the sound goes",
                      "Follow the system: plays through whatever Windows has as its default output.\n"
                      "Always use: sends Mewsic to one named output.\n"
-                     "Windows runs each output at one sample rate (Sound settings, the output's properties, Advanced). Music at another rate is converted "
+                     + ("Exclusive: Mewsic takes the output for itself, with nothing of Windows' mixer in between, and plays each track at its own sample rate where the device takes it. "
+                        "Other apps are silent meanwhile.\n" if outs["exclusive"] else "")
+                     + "Otherwise Windows runs each output at one sample rate (Sound settings, the output's properties, Advanced). Music at another rate is converted "
                      "by Mewsic with its best resampler. For CD rips without any conversion, set the output to 44100 Hz there.", dd)
         else:
             self.row("Where the sound goes",

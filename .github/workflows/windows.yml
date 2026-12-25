@@ -28,7 +28,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg
-          sudo apt-get install -y -q monkeys-audio || echo "::notice::no Monkey's Audio encoder on this system: the .ape test file is left out"
+          # Ubuntu 24.04 has no package of the Monkey's Audio encoder; Debian 13 has. A stand-in "mac" that runs it there, in a container:
+          docker pull -q debian:13 && docker run --name mac-box -d -v "$PWD:$PWD" -w "$PWD" debian:13 sleep 3600 \
+            && docker exec mac-box bash -c "apt-get update -q >/dev/null && apt-get install -y -q monkeys-audio >/dev/null && command -v mac" \
+            && printf '#!/bin/bash\nexec docker exec -u %s mac-box mac "$@"\n' "$(id -u):$(id -g)" | sudo tee /usr/local/bin/mac >/dev/null && sudo chmod +x /usr/local/bin/mac \
+            || echo "::notice::no Monkey's Audio encoder could be had: the .ape test file is left out"
       - run: python3 packaging/windows/test/make_samples.py samples
       - uses: actions/upload-artifact@v7
         with:
@@ -90,7 +94,10 @@ jobs:
           key: own-${{ hashFiles('packaging/windows/build-deps.sh', 'lib/projectm-4.1.8-for-mewsic-source.tar.xz', 'lib/mewsic-projectm-4.1.8.patch') }}-${{ steps.v.outputs.key }}
       - name: FFmpeg (LGPL), its GStreamer plugin and projectM
         shell: msys2 {0}
-        run: packaging/windows/build-deps.sh _own
+        run: |
+          mkdir -p _work
+          packaging/windows/build-deps.sh _own 2>&1 | tee _work/build-deps.log
+          exit ${PIPESTATUS[0]}
       - name: Everything into one folder
         shell: msys2 {0}
         run: |
@@ -132,6 +139,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p _results; cp -r build/report/. _results/ 2>/dev/null || true; cp _work/*.log _results/ 2>/dev/null || true
+          tail -n 400 _work/ffmpeg-build/config.log > _results/ffmpeg-config-tail.log 2>/dev/null || true
+          cp _work/gst-libav-build/meson-logs/meson-log.txt _results/gst-libav-meson-log.txt 2>/dev/null || true
           cp _own/ffmpeg-configure.txt _own/sources/SOURCES.txt _results/ 2>/dev/null || true
           cd _results && echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, $(date -u)" > RUN.txt
           git init -q . && git checkout -q -b r && git add -A . && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "build notes of run $GITHUB_RUN_ID"

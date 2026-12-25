@@ -105,12 +105,15 @@ done
 
 # ------------------------------------------------------------------ projectM
 PMTAR="$REPO/lib/projectm-4.1.8-for-mewsic-source.tar.xz"
-PMSUM="$(sha256sum "$PMTAR" | cut -d' ' -f1)"
+PMSUM="$(sha256sum "$PMTAR" | cut -d' ' -f1)-patched"
 say "projectM 4.1.8 with Mewsic's changes"
 if [ ! -s "$OWN/bin/libprojectM-4.dll" ] || [ "$(cat "$OWN/projectm.version" 2>/dev/null)" != "$PMSUM" ]; then
     rm -rf "$WORK/pm" "$WORK/pm-build"; mkdir -p "$WORK/pm"
     tar -xJf "$PMTAR" -C "$WORK/pm"
     PMSRC="$(dirname "$(find "$WORK/pm" -maxdepth 4 -name CMakeLists.txt -printf '%d %p\n' | sort -n | sed -n 1p | cut -d' ' -f2-)")"
+    # The archive holds projectM's source as its makers released it, and Mewsic's two changes as a patch beside it.
+    patch -p1 -d "$PMSRC" < "$PMSRC/mewsic-projectm-4.1.8.patch" >"$WORK/pm-patch.log" 2>&1 || { cat "$WORK/pm-patch.log"; echo "::error::Mewsic's changes could not be applied to projectM's source"; exit 1; }
+    grep "projectm_opengl_render_frame_fbo" "$PMSRC/src/api/include/projectM-4/render_opengl.h" >/dev/null || { echo "::error::Mewsic's changes are not in projectM's source after patching"; exit 1; }
     MSYS2_ARG_CONV_EXCL="-DCMAKE_INSTALL_PREFIX=" cmake -Wno-dev -GNinja -S "$PMSRC" -B "$WORK/pm-build" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$(cygpath -m "$OWN")" -DBUILD_SHARED_LIBS=ON \
         -DENABLE_PLAYLIST=OFF -DENABLE_SYSTEM_PROJECTM_EVAL=OFF -DENABLE_SDL_UI=OFF -DBUILD_TESTING=OFF >"$WORK/pm-cmake.log" 2>&1 || { tail -60 "$WORK/pm-cmake.log"; exit 1; }
@@ -119,7 +122,9 @@ if [ ! -s "$OWN/bin/libprojectM-4.dll" ] || [ "$(cat "$OWN/projectm.version" 2>/
     echo "$PMSUM" > "$OWN/projectm.version"
 fi
 ls -l "$OWN"/bin/libprojectM*.dll
-objdump -p "$OWN/bin/libprojectM-4.dll" | grep -q "projectm_opengl_render_frame_fbo" || { echo "::error::this projectM lacks projectm_opengl_render_frame_fbo (Mewsic's change is missing)"; exit 1; }
+objdump -p "$OWN/bin/libprojectM-4.dll" > "$WORK/pm-exports.txt"          # into a file first: a search that stops at the first find would cut the listing off and look like a failure
+grep "projectm_opengl_render_frame_fbo" "$WORK/pm-exports.txt" >/dev/null || { echo "::error::this projectM lacks projectm_opengl_render_frame_fbo (Mewsic's change is missing)"; exit 1; }
+grep "projectm_load_preset_data" "$WORK/pm-exports.txt" >/dev/null || { echo "::error::this projectM lacks projectm_load_preset_data"; exit 1; }
 cp "$PMTAR" "$SRC/"
 
 mv "$SRC/SOURCES.txt.new" "$SRC/SOURCES.txt"
