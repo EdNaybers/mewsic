@@ -50,12 +50,12 @@ sudo apt install ~/Downloads/mewsic-player_*_amd64.deb
 
 Download `mewsic-*.tar.xz`, unpack it where it may stay, and run `./install.sh` inside. It needs GTK 4.12, GStreamer 1.22, Python 3.10 and glibc 2.38 or newer, on a 64-bit Intel or AMD computer. The script names the packages for Fedora and Arch.
 
-To remove it: `sudo apt remove mewsic-player`, or `./uninstall.sh`.
+To update, do the same with the newer file. To remove it: `sudo apt remove mewsic-player`, or `./uninstall.sh`. Playlists, hearts and settings stay in both cases; the [guide](GUIDE.md#where-things-are) says where.
 
 ## Good to know
 
 - The package is called `mewsic-player`, because there are other programs named Mewsic. This one has nothing to do with them.
-- Tested on Ubuntu 24.04, 26.04 and 26.10, and at home on Pop!_OS 24.04. Mint and Debian are made of the same parts, but nobody has tried it there yet: [tell me how it goes](https://github.com/EdNaybers/mewsic/issues).
+- Before a release goes out, it is installed and plays a song on Ubuntu 24.04 and 26.04, Debian 13, Linux Mint 22, Fedora and Arch. On Pop!_OS 24.04 it is in daily use. If yours behaves differently, [tell me](https://github.com/EdNaybers/mewsic/issues).
 - MilkDrop wants a graphics chip. Everything else runs on anything that runs the desktop.
 - The albums in the pictures are invented, covers and all.
 
