@@ -323,7 +323,10 @@ class App(Gtk.Application):
             w, h = round(w * uiscale.F / at), round(h * uiscale.F / at)
         if at != uiscale.F or plat.WIN:          # ... and is not larger than the screen has room for (on Linux the desktop sees to that itself)
             room = plat.work_area()
-            if room:
+            if room and w >= room[0] and h >= room[1]:
+                # it would cover the whole screen anyway: then the way the desktop means that, maximized
+                mx, w, h = True, int(room[0] * 0.86), int(room[1] * 0.86)
+            elif room:
                 w, h = min(w, room[0]), min(h, room[1])
         self.win = Gtk.ApplicationWindow(application=self, title="Mewsic")
         uiscale.open_at(self.win, w, h)

@@ -102,4 +102,6 @@ Nothing, until you ask for it or switch it on. Then the names of artists, albums
 - **It will not start**: `mewsic-player --check` in a terminal says what is missing. On Windows, open a terminal in the folder Mewsic is in and run `.\mewsic-console.exe --check`.
 - **Windows says it protected your PC**: that is Windows meeting a program it has not seen often and that is not signed with a bought certificate. "More info", then "Run anyway". How the files are built is in the open, in this repository.
 - **No sound on Windows after choosing exclusive output**: another app holds that output, or the device does not let itself be taken. Settings, Sound output, back to "Follow the system".
+- **MilkDrop says it could not start, on Windows**: it needs OpenGL 3.3 from the driver of the graphics chip. A current driver from the chip's maker (Intel, AMD or NVIDIA) brings it. The 22 lighter scenes need no driver.
+- **Everything is too small or too large on Windows**: Mewsic follows the scaling in Windows' Settings under System, Display, as it was when Mewsic started. After changing it there, close Mewsic and open it again. Ctrl and + or - change the size inside Mewsic.
 - Everything else: [tell me](https://github.com/EdNaybers/mewsic/issues).

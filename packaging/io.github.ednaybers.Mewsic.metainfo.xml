@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.1" date="2026-12-25">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1</url>
+      <description>
+        <p>Mewsic for Windows. On Linux, Settings and the welcome fit low screens; nothing else changes.</p>
+      </description>
+    </release>
     <release version="2.0" date="2026-12-24">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.0</url>
       <description>

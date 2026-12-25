@@ -134,7 +134,7 @@ jobs:
           Pop-Location
           if ($LASTEXITCODE) { Write-Host "::error::the portable zip could not be made"; exit 1 }
           Copy-Item _own\sources\* dist\ -Exclude "projectm-*"
-          Get-ChildItem dist | ForEach-Object { "{0,10:N1} MB  {1}" -f ($_.Length / 1MB), $_.Name } | Tee-Object build\report\dist.txt
+          Get-ChildItem dist | ForEach-Object { "{0,10:N1} MB  {1}  sha256 {2}" -f ($_.Length / 1MB), $_.Name, (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() } | Tee-Object build\report\dist.txt
           $sizes = (Get-ChildItem dist -Filter "Mewsic-*" | ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB)) MB" }) -join ", "
           Write-Host "::notice::made: $sizes"
       - uses: actions/upload-artifact@v7

@@ -177,7 +177,8 @@ def start():
         from mew import uiscale
         if want:
             ok(round(dpi / 96 * 100) == int(want), f"this run is on a screen set to {want} %", f"{dpi} dots per inch")
-            ok(abs(uiscale.F - int(want) / 100) < 0.01, f"Mewsic shows everything {int(want) / 100:g} times as large, to make up for what GTK leaves out there", f"factor {uiscale.F}")
+            step = app.win.get_scale_factor()
+            ok(abs(step * uiscale.F - int(want) / 100) < 0.03, f"everything is shown {int(want) / 100:g} times as large: GTK's whole step ({step}) times what Mewsic adds ({uiscale.F:g})", f"{step} x {uiscale.F}")
         else:
             ok(uiscale.F == 1.0 or dpi != 96, "at 100 % nothing is made larger", f"factor {uiscale.F} at {dpi} dots per inch")
         import ctypes.wintypes as wt

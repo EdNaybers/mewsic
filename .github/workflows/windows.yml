@@ -2,6 +2,9 @@
 # (see windows-build.yml). Afterwards the notes and pictures of the run are put on branches of their own
 # (windows-results-build, windows-results-windows-2022, windows-results-windows-2025), replaced at every run,
 # so that they can be read with git as well as downloaded from the run's page.
+# A commit whose message has "[hand over]" in it also puts the installer it built on the branch
+# windows-test-files, for fetching it to a computer that is not signed in to GitHub. That branch is
+# deleted again once the file has been fetched.
 name: Windows
 on:
   push:
@@ -52,3 +55,18 @@ jobs:
           fi
           for d in got/tried-*; do [ -d "$d" ] && push "$d" "windows-results-${d#got/tried-}"; done
           exit 0
+      - uses: actions/download-artifact@v8
+        if: contains(github.event.head_commit.message, '[hand over]') && needs.windows.result == 'success'
+        with:
+          name: windows
+          path: built
+      - name: The installer, for fetching (only when the commit asks for it, and only after every check passed)
+        if: contains(github.event.head_commit.message, '[hand over]') && needs.windows.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out && cp built/Mewsic-*-setup.exe out/ && ( cd out && sha256sum Mewsic-*-setup.exe > SHA256SUMS && cat SHA256SUMS )
+          echo "run $GITHUB_RUN_ID, commit $GITHUB_SHA, $(date -u)" > out/RUN.txt
+          cd out && git init -q . && git checkout -q -b r && git add -A . \
+            && git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "installer of run $GITHUB_RUN_ID, to be fetched and deleted" \
+            && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "r:refs/heads/windows-test-files"

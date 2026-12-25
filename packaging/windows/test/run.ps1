@@ -519,9 +519,10 @@ if ($Mesa -and (Test-Path "$Mesa\opengl32.dll") -and $zip) {
     if (Test-Path "$work\mesa-data\mewsic.log") { Copy-Item "$work\mesa-data\mewsic.log" "$r\mewsic.log" }
 } else { Note "MilkDrop could not be drawn here: no software OpenGL was provided, and the machine has no graphics chip" }
 
-# ---------------------------------------------------------------------------------------------- screens set to 125 % and 150 %
-# Most laptops and 4K screens are set like this. GTK draws in whole steps only, so Mewsic makes up the difference itself (mew\uiscale.py).
-foreach ($scaling in @(@(150, 2), @(125, 1))) {
+# ---------------------------------------------------------------------------------------------- screens set to 125, 150 and 200 %
+# Most laptops and 4K screens are set like this. GTK draws in whole steps only (which 200 % is), so at 125 and 150 % Mewsic
+# makes up the difference itself (mew\uiscale.py).
+foreach ($scaling in @(@(150, 2), @(125, 1), @(200, 4))) {
     $pct = $scaling[0]
     Group "on a screen set to $pct %"
     $scaled = $false
@@ -542,7 +543,7 @@ foreach ($scaling in @(@(150, 2), @(125, 1))) {
             # once more the way a computer with a graphics chip draws the window: through OpenGL (here Mesa's, in software)
             $r = Join-Path $Results "ui150gl"; New-Item -ItemType Directory -Force -Path $r | Out-Null
             Seed-Data "$work\ui150gl-data" @{}
-            $e = @{ MEWSIC_DATA = "$work\ui150gl-data"; MEWSIC_TEST_SCALED = "150"; MEWSIC_TEST_NEED_GL = "1"; GALLIUM_DRIVER = "llvmpipe" } + $sinkEnv
+            $e = @{ MEWSIC_DATA = "$work\ui150gl-data"; MEWSIC_TEST_SCALED = "150"; MEWSIC_TEST_NEED_GL = "1"; GALLIUM_DRIVER = "llvmpipe"; GSK_RENDERER = "gl" } + $sinkEnv
             $null = Run-Py "t_ui_150_gl" "$work\mesa\Mewsic\mewsic-console.exe" "$here\t_ui.py" "" 420 $e $r
         }
     }

@@ -9,8 +9,9 @@ Mewsic for Windows.
 - The media keys work, and Windows' media panel beside the volume shows the song with its cover.
 - Music files and playlists offer Mewsic under "Open with". It never makes itself the app that opens them.
 - **Exclusive output** gives Mewsic a sound output to itself and plays each track at its own sample rate.
+- On screens set to 125, 150 or 175 %, as most laptops are, Mewsic is shown at that size, and sharp.
 - MilkDrop and its 8,700 presets, the themes, the lyrics, the loudness: all of it, the same as on Linux.
-- On Linux nothing changes.
+- On Linux: Settings, the welcome and the picture finder open lower on a low screen instead of reaching past its edge. Nothing else changes.
 
 ## 2.0 (December 24, 2026)
 
