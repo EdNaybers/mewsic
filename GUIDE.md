@@ -30,7 +30,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 Each song is measured once, in the background. "Quiet passages" in the same menu can lift the soft parts of wide-ranging recordings.
 
-- **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off.
+- **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off. On Windows there is exclusive output only: it gives Mewsic an output to itself and plays each track at its own sample rate. Without it, Windows runs each output at the one rate set in its Sound settings, and Mewsic converts to that with its best resampler.
 
 ## Playlists
 
@@ -59,7 +59,7 @@ Each song is measured once, in the background. "Quiet passages" in the same menu
 | Left, Right | Fullscreen: another scene |
 | Up, Down, R, F, M | Fullscreen with MilkDrop: previous, next, random, keep it, menu |
 
-The media keys and the desktop's sound applet work too.
+The media keys work too, and so do the desktop's sound applet on Linux and the media panel beside the volume on Windows.
 
 ## Where things are
 
@@ -71,7 +71,19 @@ The media keys and the desktop's sound applet work too.
 | Daily backups | `~/.local/share/mewsic-backups`, or where you say | the same, or `backups` in the folder |
 | Messages, for problem reports | `~/.local/share/mewsic/mewsic.log` | the same, or `data/mewsic.log` |
 
-Mewsic writes nothing beside your music, unless you switch on "Also save fetched covers into the album folder". Which app opens a music file on a double-click is changed only by the button in Settings, and the same button gives it back.
+On Windows:
+
+| | Installed | Portable zip |
+|---|---|---|
+| The program | `%LOCALAPPDATA%\Programs\Mewsic` | the folder you unpacked |
+| Index, playlists, hearts, settings, fetched covers and lyrics | `%LOCALAPPDATA%\Mewsic` | `data` in the folder |
+| Small copies of covers (safe to delete) | `%LOCALAPPDATA%\Mewsic\Cache` | `data\thumbs` |
+| Daily backups | `%LOCALAPPDATA%\Mewsic Backups`, or where you say | `backups` in the folder |
+| Messages, for problem reports | `%LOCALAPPDATA%\Mewsic\mewsic.log` | `data\mewsic.log` |
+
+Paste a line that starts with `%LOCALAPPDATA%` into File Explorer's address bar to go there.
+
+Mewsic writes nothing beside your music, unless you switch on "Also save fetched covers into the album folder". Which app opens a music file on a double-click is changed only by the button in Settings, and the same button gives it back. On Windows, Mewsic only adds itself to the "Open with" list of music files; which app opens them stays your choice, in Windows' Settings under Default apps.
 
 ## What goes online
 
@@ -83,9 +95,11 @@ Nothing, until you ask for it or switch it on. Then the names of artists, albums
 
 ## If something is wrong
 
-- **A song is skipped**: the line at the bottom says why. WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages.
+- **A song is skipped**: the line at the bottom says why. On Linux, WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages. The Windows version has all of them inside.
 - **An album has no cover**: right-click it, "Find a cover online".
 - **Songs are missing**: Settings, Music library, checks the folders again. Files whose names are written in an old encoding are left out, and Mewsic says so.
-- **It feels slow**: Settings, "If something feels slow", switches on a log of what it does.
-- **It will not start**: `mewsic-player --check` in a terminal says what is missing.
+- **It feels slow**: on Linux, Settings, "If something feels slow", switches on a log of what it does.
+- **It will not start**: `mewsic-player --check` in a terminal says what is missing. On Windows, open a terminal in the folder Mewsic is in and run `.\mewsic-console.exe --check`.
+- **Windows says it protected your PC**: that is Windows meeting a program it has not seen often and that is not signed with a bought certificate. "More info", then "Run anyway". How the files are built is in the open, in this repository.
+- **No sound on Windows after choosing exclusive output**: another app holds that output, or the device does not let itself be taken. Settings, Sound output, back to "Follow the system".
 - Everything else: [tell me](https://github.com/EdNaybers/mewsic/issues).
