@@ -125,22 +125,28 @@ else:
         heard = []
         cap = None
         try:
-            cap = Gst.parse_launch("wasapi2src loopback=true low-latency=false ! audioconvert ! level interval=100000000 post-messages=true ! fakesink sync=false")
+            # what the output plays is taken apart into its notes (the element the visualizers use): loudest note, and how loud
+            cap = Gst.parse_launch("wasapi2src loopback=true low-latency=false ! audioconvert ! spectrum name=ear bands=1024 threshold=-110 interval=100000000 post-messages=true ! fakesink sync=false")
             bus = cap.get_bus(); bus.add_signal_watch()
-            def on_level(_b, m):
+            def on_note(_b, m):
                 s = m.get_structure()
-                if s is not None and s.get_name() == "level":
-                    try:
-                        heard.append(max(s.get_value("rms")))
-                    except Exception:
-                        txt = s.to_string(); i = txt.find("rms=("); j = txt.find("}", i)
-                        vals = [float(v) for v in txt[txt.find("{", i) + 1:j].split(",")] if i >= 0 else []
-                        if vals:
-                            heard.append(max(vals))
-            bus.connect("message::element", on_level)
+                if s is None or s.get_name() != "spectrum":
+                    return
+                try:
+                    mags = list(s.get_value("magnitude"))
+                except Exception:
+                    txt = s.to_string(); i = txt.find("magnitude=(float){"); j = txt.find("}", i)
+                    mags = [float(v) for v in txt[i + 18:j].split(",")] if i >= 0 else []
+                if mags:
+                    caps = cap.get_by_name("ear").get_static_pad("sink").get_current_caps()
+                    rate = caps.get_structure(0).get_value("rate") if caps is not None else 48000
+                    k = max(range(len(mags)), key=mags.__getitem__)
+                    heard.append((mags[k], (k + 0.5) * rate / 2 / len(mags)))
+            bus.connect("message::element", on_note)
             cap.set_state(Gst.State.PLAYING)
         except Exception as e:
             print("NOTE no listener on the output:", e)
+            cap = None
         wait(lambda: False, 1.0)
         silent = list(heard); del heard[:]
         del events[:]
@@ -152,9 +158,14 @@ else:
         ok(rate > 8000, "the output says at what rate it takes the sound", f"{rate} Hz for a {x['rate']} Hz file")
         loud = list(heard)
         if cap is not None and (loud or silent):
-            ok(bool(loud) and max(loud) > -45, "and the sound really arrives at the output (heard back from it)", f"while playing: {max(loud) if loud else None:.1f} dB; before: {max(silent) if silent else float('nan'):.1f} dB")
+            top = max(loud) if loud else (None, None)
+            was = max(silent) if silent else (None, None)
+            ok(bool(loud) and top[0] > -50, "and the sound really arrives at the output (heard back from it)", f"while playing: {top[0]} dB; before: {was[0]} dB")
+            ok(bool(loud) and abs(top[1] - 440) < 40, "as the note that was played (440 Hz)", f"loudest at {top[1]} Hz" if loud else "")
         else:
             print("NOTE nothing could be heard back from the output (no loopback on this machine)")
+        if cap is not None:
+            cap.set_state(Gst.State.NULL)
         hi = next(x for x in E["tracks"] if x.get("rate") == 96000)
         del events[:]
         pl.play(plan(hi))

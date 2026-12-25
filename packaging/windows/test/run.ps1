@@ -223,7 +223,10 @@ function Wait-For($seconds, [scriptblock]$cond) {
     while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 300 }
     return [bool](& $cond)
 }
-function Mewsic-Count() { @(Get-Process -Name "Mewsic" -ErrorAction SilentlyContinue).Count }
+function Mewsic-Count() {
+    # Mewsic's own helper (it makes the small copies of covers) runs on the same program, with --helper: it is not a second Mewsic
+    @(Get-CimInstance Win32_Process -Filter "Name='Mewsic.exe'" -ErrorAction SilentlyContinue | Where-Object { "$($_.CommandLine)" -notmatch "--helper" }).Count
+}
 $idata = "$work\inst-data"
 Seed-Data $idata @{}
 $env:MEWSIC_DATA = $idata
@@ -251,17 +254,45 @@ if ($up) {
     Check $got "the running Mewsic plays that file" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
     Check ((Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Playing") "and it is playing"
     Check ((Mewsic-Count) -eq 1) "there is still only one Mewsic" "$(Mewsic-Count)"
+    # a file whose folders and name are written in Japanese: the path has to arrive whole
+    $exp = [System.IO.File]::ReadAllText((Join-Path $Samples "expected.json"), [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    $jt = @($exp.tracks | Where-Object { $_.year -eq 2018 })[0]
+    if ($jt) {
+        $jpath = Join-Path $Samples ("Music\" + ($jt.rel -replace "/", "\"))
+        $leaf = [System.Uri]::EscapeDataString((Split-Path $jpath -Leaf))
+        Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q $jpath) | Out-Null
+        $got = Wait-For 15 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match [regex]::Escape($leaf) }
+        Check ($got -and (Test-Path -LiteralPath $jpath)) "a file with a Japanese name, handed over the same way, plays" "looked for $leaf in: $((Mpris-Get 'org.mpris.MediaPlayer2.Player' 'Metadata').Trim())"
+    } else { Check $false "the test collection has its Japanese track" }
+    # a playlist file: Mewsic takes it in as one of its playlists (looked up in its index once it has closed, further down)
+    Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q (Join-Path $Samples "Playlists\mix.m3u8")) | Out-Null
+    Start-Sleep -Seconds 4
+    Shot "real_playlist_taken_in"
     # three files of one album, started as Windows does it for a selection: one start each, at the same moment, in no order
     $g = Join-Path $Samples "Music\Gapless Works\One Long Rise"
     foreach ($f in @("03 Rise part 3.flac", "01 Rise part 1.flac", "02 Rise part 2.flac")) { Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList (Q (Join-Path $g $f)) | Out-Null }
     $got = Wait-For 30 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 1" }
+    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Pause"      # the parts are five seconds long: hold it, so that the next steps find it where it is
     Check $got "three files opened at once arrive together and play in their order, from part 1" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    Start-Sleep -Seconds 2
+    Start-Sleep -Seconds 1
     $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Next"
     $got = Wait-For 10 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 2" }
     Check $got "'next' goes to part 2" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    Check ((Wait-For 10 { (Mewsic-Count) -eq 1 })) "and still only one Mewsic" "$(Mewsic-Count)"
+    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Play"
+    Check (Wait-For 5 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Playing" }) "and plays it"
     Shot "real_playing"
+    $null = Mpris-Do "org.mpris.MediaPlayer2.Player.Pause"
+    Check (Wait-For 5 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -match "Paused" }) "'pause' holds it there"
+    Check ((Wait-For 10 { (Mewsic-Count) -eq 1 })) "and still only one Mewsic" "$(Mewsic-Count)"
+    # an update started while Mewsic runs: the installer has to notice and leave everything as it is
+    if ($setup) {
+        $t0 = Get-Date
+        $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$Results\install-while-running.log`"" -PassThru; $null = $p.Handle
+        $ended = $p.WaitForExit(300000)
+        if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+        Check ($ended -and $p.ExitCode -ne 0) "the installer, started while Mewsic runs, notices that and stops" "ended: $ended, exit $($p.ExitCode), $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s"
+        Check ((Mewsic-Up) -and (Test-Path "$app\app\mewsic.py")) "and Mewsic goes on running, untouched"
+    }
     $t0 = Get-Date
     $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
     $gone = $main.WaitForExit(20000)
@@ -272,6 +303,21 @@ if ($up) {
     $left = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | ForEach-Object { $_.Name })
     Check (@($left | Where-Object { $_ -ne "gdbus" }).Count -eq 0) "nothing of Mewsic keeps running afterwards" ($left -join ", ")
     Check (Test-Path "$idata\session.json") "the queue was saved"
+    $quiet = Wait-For 20 { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" }).Count -eq 0 }
+    Check $quiet "a few seconds later nothing at all is left running from its folder" ((Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$app\*" } | ForEach-Object { $_.Name }) -join ", ")
+    $c = Run-Out $console ("--helper " + (Q "$here\t_lists.py")) 60
+    $pl = $null; try { $pl = ($c.out -split "`n" | Where-Object { $_.Trim().StartsWith("{") } | Select-Object -Last 1) | ConvertFrom-Json } catch {}
+    $mix = @($pl.playlists | Where-Object { $_.name -eq "mix" })
+    Check ($mix.Count -eq 1 -and $mix[0].tracks -eq @($exp.playlist.found).Count) "the playlist file handed over became a playlist, with the songs it names that are in the library" "$($c.out.Trim()) $($c.err.Trim())"
+    # the same installer once more, now that Mewsic is closed: this is what an update is
+    if ($setup) {
+        $t0 = Get-Date
+        $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$Results\install-again.log`"" -PassThru; $null = $p.Handle
+        $ended = $p.WaitForExit(600000)
+        if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+        Check ($ended -and $p.ExitCode -eq 0) "installing over the version that is there (an update) goes through" "ended: $ended, exit $($p.ExitCode)"
+        Say "  the update took $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s; installed now: $(@(Get-ChildItem $app -Recurse -File).Count) files"
+    }
     # again: the session comes back
     $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru; $null = $main.Handle
     $up = Wait-For 60 { Mewsic-Up }

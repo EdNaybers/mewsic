@@ -203,13 +203,7 @@ class Smtc:
                 raise OSError(f"unexpected object {name!r}")
             up = c_void_p()
             _check(_fn(ctl, C_GET_UPDATER, POINTER(c_void_p))(ctl, byref(up)), "display")
-            mu = c_void_p()
-            _check(_fn(up.value, U_GET_MUSIC, POINTER(c_void_p))(up.value, byref(mu)), "music properties")
-            self.music = _query(mu.value, IID_MUSIC)
-            self.music2 = _query(mu.value, IID_MUSIC2)
-            _release(mu.value)
-            if not self.music:
-                raise OSError("no music properties")
+            self._music_fields(up.value)
             for index in (C_PUT_ENABLED, C_PUT_PLAY, C_PUT_PAUSE, C_PUT_STOP, C_PUT_NEXT, C_PUT_PREVIOUS):
                 _check(_fn(ctl, index, c_ubyte)(ctl, 1), "enabling a button")
             token = ctypes.c_int64()
@@ -226,6 +220,20 @@ class Smtc:
             return False
         finally:
             _release(interop)
+
+    def _music_fields(self, up):
+        """Say that what is shown is music, and get the fields music has (title, artist, album). Windows hands them out only
+        while the kind is "music", and wiping the display sets the kind back: so this is done before every filling in."""
+        _check(_fn(up, U_PUT_TYPE, c_int)(up, MUSIC), "kind")
+        mu = c_void_p()
+        _check(_fn(up, U_GET_MUSIC, POINTER(c_void_p))(up, byref(mu)), "music fields")
+        music, music2 = _query(mu.value, IID_MUSIC), _query(mu.value, IID_MUSIC2)
+        _release(mu.value)
+        if not music:
+            _release(music2)
+            raise OSError("no music fields")
+        _release(self.music); _release(self.music2)
+        self.music, self.music2 = music, music2
 
     # ------------------------------------------------------------------ Windows -> Mewsic
     def _button(self, button):
@@ -310,7 +318,7 @@ class Smtc:
             if now == self.shown:
                 return
             up = self.updater
-            _check(_fn(up, U_PUT_TYPE, c_int)(up, MUSIC), "kind")
+            self._music_fields(up)
             self._put_text(self.music, M_PUT_TITLE, now[1])
             self._put_text(self.music, M_PUT_ARTIST, now[2])
             self._put_text(self.music, M_PUT_ALBUM_ARTIST, t.get("albumartist") or now[2])

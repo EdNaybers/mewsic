@@ -21,7 +21,7 @@ try {
     exit 0
 }
 try {
-    $sessions = $mgr.GetSessions()
+    $sessions = @($mgr.GetSessions())
     Log "SESSIONS=$($sessions.Count)"
     $mine = $null
     foreach ($s in $sessions) {

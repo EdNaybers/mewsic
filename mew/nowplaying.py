@@ -446,11 +446,16 @@ class NowPlaying(Gtk.Box):
             return
         first = getattr(self, "_milk_why", None)
         why = why if not first else f"With desktop OpenGL: {first}\nWith OpenGL ES: {why}"
+        short = why.replace("\n", "; ")
+        if plat.WIN:
+            short = "the driver of the graphics chip does not offer OpenGL 3.3 here."
+            why = ("It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.\nA current driver from the chip's "
+                   f"maker usually helps. Remote desktop sessions and virtual machines often have none.\n(Windows said: {why})")
         self._milk_err = why
         self.milk_msg.set_label("MilkDrop could not start on this graphics setup.\n" + why + "\n\nEvery other scene still works: pick one from the list above.")
         self.vstack.set_visible_child_name("msg")
         self._sync_tools()
-        self.app.core.notify("MilkDrop could not start: " + why.replace("\n", "; "), "warn")
+        self.app.core.notify("MilkDrop could not start: " + short, "warn")
         if self.scene_id == FAVS:            # the MilkDrop favorites cannot be shown: carry on with the built-in ones, if any
             self._favs_changed()
 

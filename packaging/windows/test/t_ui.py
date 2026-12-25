@@ -146,6 +146,14 @@ def start():
     print("display", type(d).__name__, "| renderer", type(r).__name__ if r else None, "| GTK", f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}",
           "| window", app.win.get_width(), "x", app.win.get_height(), "| scale", app.win.get_scale_factor(), flush=True)
     ok(app.win.get_visible() and app.win.get_width() > 600, "the window is up")
+    if W.WIN:
+        import ctypes
+        aw = ctypes.c_int(-1)
+        try:
+            ctypes.windll.shcore.GetProcessDpiAwareness(None, ctypes.byref(aw))
+        except Exception as e:
+            print("dpi awareness:", e, flush=True)
+        ok(aw.value == 2, "Windows draws Mewsic sharp on every screen, whatever its scaling (per-monitor DPI aware)", f"{aw.value} (0 not at all, 1 one scale for all screens, 2 each screen its own)")
     ok(getattr(app, "welcome", None) is None, "no first-start setup, since settings were there")
 
 
@@ -312,7 +320,7 @@ for name in ["winterbirch", "synthwave", "serotonin", "deepwood", "parchment"]:
     def make(name=name):
         def apply():
             app.nav("albums") if "albums" in app.pages and name in ("winterbirch", "deepwood") else None
-            app.apply_theme(name)
+            app.pick_theme(name)                 # as the palette button does it: the theme of the person, which stays when the song changes
         apply.__name__ = "theme_" + name
         def picture():
             ok(themes.canonical(app.theme) == name, f"theme {name} is on")
@@ -326,7 +334,7 @@ for name in ["winterbirch", "synthwave", "serotonin", "deepwood", "parchment"]:
 @step(300)
 def viz():
     group("visualizers")
-    app.apply_theme("aurora")
+    app.pick_theme("aurora")
     app.nav("now", tab="viz")
     first = next(s[0] for s in N().scenes if s[0] not in ("favs", "milk"))
     N()._set_scene(first)
@@ -410,6 +418,59 @@ def settings_shot():
         w.close()
 
 
+def own_dialogs():
+    """Windows' own dialog windows that belong to this process and can be seen (the folder chooser is one)."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(hwnd, _l):
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == os.getpid() and u.IsWindowVisible(hwnd):
+            cls = ctypes.create_unicode_buffer(64); u.GetClassNameW(hwnd, cls, 64)
+            if cls.value == "#32770":
+                n = u.GetWindowTextLengthW(hwnd); t = ctypes.create_unicode_buffer(n + 1); u.GetWindowTextW(hwnd, t, n + 1)
+                found.append((int(hwnd), t.value))
+        return True
+    u.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    u.IsWindowVisible.argtypes = [wintypes.HWND]; u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+    u.GetWindowTextLengthW.argtypes = [wintypes.HWND]; u.GetWindowTextW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+    u.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
+    u.EnumWindows(each, 0)
+    return found
+
+
+if W.WIN:
+    @step(600)
+    def chooser():
+        group("Windows' own folder chooser")
+        app._picked = []
+        app._folders_before = list(core().settings.get("library_dirs") or [])
+        app.choose_folder(lambda p: app._picked.append(p), "Choose your music folder")
+
+    until("asking for a music folder opens Windows' folder chooser", lambda: bool(own_dialogs()), 10000)
+
+    @step(1200)
+    def chooser_shot():
+        import ctypes
+        from ctypes import wintypes
+        d = own_dialogs()
+        print("chooser:", d, flush=True)
+        shot("folder_chooser")
+        ctypes.windll.user32.PostMessageW.argtypes = [wintypes.HWND, ctypes.c_uint, wintypes.WPARAM, wintypes.LPARAM]
+        for hwnd, _t in d:
+            ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)          # WM_CLOSE: as if its Cancel had been pressed
+
+    until("closed without a choice, it goes away", lambda: not own_dialogs(), 8000)
+
+    @step(500)
+    def chooser_after():
+        ok(app._picked == [] and list(core().settings.get("library_dirs") or []) == app._folders_before and app.win.get_visible(), "and nothing has changed: Mewsic carries on", str(app._picked))
+
+
 @step(600)
 def search():
     group("search")
@@ -432,6 +493,12 @@ def last():
     group("closing")
     shot("opened_file")
     bad = [n for n in notes if n[0] == "warn"]
+    if not NEED_GL and N()._milk_err is not None:
+        # a machine without a graphics chip: that MilkDrop cannot start there is said once, and that is as it should be
+        said = [n for n in bad if n[1].startswith("MilkDrop could not start")]
+        ok(len(said) == 1 and "\n" not in said[0][1] and (not W.WIN or "OpenGL 3.3" in said[0][1]), "without a graphics chip, Mewsic says once and plainly why MilkDrop stays off", str(said))
+        print("the page says:", (N().milk_msg.get_label() or "").replace("\n", " | "), flush=True)
+        bad = [n for n in bad if n not in said]
     ok(not bad, "Mewsic had nothing to complain about along the way", str(bad[:3]))
 
 

@@ -229,7 +229,6 @@ def trim_memory():
         pass
 
 
-_handle_note = []
 
 
 def window_handle(window):
@@ -243,13 +242,15 @@ def window_handle(window):
         import gi
         gi.require_version("GdkWin32", "4.0")
         from gi.repository import GdkWin32
-        h = GdkWin32.Win32Surface.get_handle(s)
-        if h:
-            return int(h)
-    except Exception as e:
-        if not _handle_note:
-            _handle_note.append(1); print("window handle, asked of GTK:", e)
-    # GTK would not say: ask Windows for this process's visible window with that title
+        for owner, name in ((GdkWin32, "win32_surface_get_handle"), (getattr(GdkWin32, "Win32Surface", None), "get_handle"), (GdkWin32, "win32_surface_get_impl_hwnd")):
+            fn = getattr(owner, name, None)
+            if fn is not None:
+                h = fn(s)
+                if h:
+                    return int(h)
+    except Exception:
+        pass
+    # GTK does not say, in the form Python gets it: ask Windows for this process's visible window with that title
     try:
         import ctypes
         from ctypes import wintypes

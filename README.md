@@ -42,7 +42,7 @@ Every theme has its own picture at the foot of the menu. One click changes every
 - **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything. Shuffle is there too, for songs.
 - **Classical is at home**: composers with one name each, and their pieces gathered into works.
 - **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB.
-- **Keyboard, media keys and screen readers**: every button has a name.
+- **Keyboard, media keys and screen readers**: every button has a name. (Screen readers: on Linux so far.)
 - **Quiet**: no account, no statistics, no updates behind your back, nothing left running when you close it.
 
 ## Install
@@ -82,6 +82,8 @@ Mewsic is free: no ads, no account, nothing locked away. If it becomes your play
 
 - The package is called `mewsic-player`, because there are other programs named Mewsic. This one has nothing to do with them.
 - Before a release goes out, it is installed and plays a song on Ubuntu 24.04 and 26.04, Debian 13, Fedora and Arch. On Pop!_OS 24.04 it is in daily use. Linux Mint 22 is made of the same parts as Ubuntu 24.04. If yours behaves differently, [tell me](https://github.com/EdNaybers/mewsic/issues).
+- The Windows version has its own GTK, GStreamer and FFmpeg inside, which is why it is a 40 MB download and needs nothing else. Before a release goes out, the installer and the zip are installed, played through and removed again on Windows Server 2022 and 2025, which are made of the same parts as Windows 10 and 11.
+- Screen readers work with Mewsic on Linux. On Windows they do not yet: GTK, which draws the window, does not talk to them there.
 - MilkDrop wants a graphics chip. Everything else runs on anything that runs the desktop.
 - The albums in the pictures are invented, covers and all.
 
