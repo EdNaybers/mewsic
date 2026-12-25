@@ -59,6 +59,28 @@ def _log_to_file():
         pass
 
 
+def _could_not_start():
+    """Windows: a window program that fails before it has a window would simply not appear. Say so, and where the details are."""
+    import traceback
+    text = traceback.format_exc()
+    try:
+        print(text, file=sys.stderr, flush=True)             # into mewsic.log
+    except Exception:
+        pass
+    if os.environ.get("MEWSIC_QUIET_FAILURE"):               # tests: no window that waits for a click
+        return 1
+    try:
+        import ctypes
+        from mew import config
+        last = text.strip().splitlines()[-1][:300]
+        ctypes.windll.user32.MessageBoxW(None, f"Mewsic could not start.\n\n{last}\n\nThe whole message is in:\n{config.data_path('mewsic.log')}\n\n"
+                                         "Installing Mewsic again repairs most of this. If it does not, please report it:\n"
+                                         "https://github.com/EdNaybers/mewsic/issues", "Mewsic", 0x10)
+    except Exception:
+        pass
+    return 1
+
+
 USAGE = """Mewsic, a music player.
 
   mewsic-player                     open it
@@ -116,6 +138,14 @@ def check():
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] in ("--version", "-v", "--help", "-h", "--check"):
+        if os.name == "nt" and sys.stdout is None:
+            # Mewsic.exe is a window program and has no output of its own. Asked from a terminal, it has joined that terminal
+            # (the launcher did), and the answer is written there. Without a terminal there is nowhere to answer.
+            try:
+                sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+                print()
+            except OSError:
+                sys.exit(0)
         if sys.argv[1] == "--check":
             sys.exit(check())
         from mew import config
@@ -135,8 +165,14 @@ if __name__ == "__main__":
             pass
         del sys.argv[i:i + 2]
     _log_to_file()
-    from mew import config
-    from gi.repository import GLib
-    GLib.set_prgname(config.APP_ID); GLib.set_application_name("Mewsic")     # before GTK: taskbars, sound mixers and screen readers go by these
-    from mew.app import main
-    sys.exit(main())
+    try:
+        from mew import config
+        from gi.repository import GLib
+        GLib.set_prgname(config.APP_ID); GLib.set_application_name("Mewsic")     # before GTK: taskbars, sound mixers and screen readers go by these
+        from mew.app import main
+        rc = main()
+    except Exception:
+        if os.name != "nt":
+            raise
+        rc = _could_not_start()
+    sys.exit(rc)

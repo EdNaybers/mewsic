@@ -57,6 +57,15 @@ static int starts(const wchar_t *s, const wchar_t *prefix)
     return _wcsnicmp(s, prefix, wcslen(prefix)) == 0;
 }
 
+/* Sets a setting of this process, or takes it away (value NULL). There are two lists of them: Windows' own, which GTK and
+   GStreamer read and which programs started from here inherit, and the copy of it that the C library made when this program
+   started, which is the one Python reads. A change has to reach both, or Python goes on seeing what was there before. */
+static void put(const wchar_t *name, const wchar_t *value)
+{
+    _wputenv_s(name, value ? value : L"");
+    SetEnvironmentVariableW(name, value);
+}
+
 /* Settings that tell some other Python, GStreamer or GTK on this computer where its parts are would send Mewsic's
    own ones looking in the wrong place. They are taken out of this process (and of nothing else). MSYSTEM is among them:
    set by an MSYS2 terminal, it makes the Python inside write paths with forward slashes. */
@@ -84,7 +93,7 @@ static void forget_foreign_settings(void)
             }
     }
     FreeEnvironmentStringsW(block);
-    for (i = 0; i < n; i++) { SetEnvironmentVariableW(names[i], NULL); free(names[i]); }
+    for (i = 0; i < n; i++) { put(names[i], NULL); free(names[i]); }
     free(names);
 }
 
@@ -99,7 +108,7 @@ static void prepend_path(const wchar_t *dir)
         wcscat(v, L";");
         GetEnvironmentVariableW(L"PATH", v + wcslen(v), n);
     }
-    SetEnvironmentVariableW(L"PATH", v);
+    put(L"PATH", v);
     free(v);
 }
 
@@ -109,13 +118,19 @@ static int has_env(const wchar_t *name)
 }
 
 #ifndef CONSOLE
-/* A window program started from a terminal with --version, --help or --check: let the answer appear in that terminal. */
+static int has_output(DWORD which)
+{
+    HANDLE h = GetStdHandle(which);
+    return h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN;
+}
+
+/* A window program has no output of its own. Asked --version, --help or --check from a terminal, it joins that terminal, and
+   app\mewsic.py, finding no output, writes its answer there. If the answer is being sent into a file or to another program,
+   it goes there as it is and nothing is changed. */
 static void use_parent_console(void)
 {
-    if (AttachConsole(ATTACH_PARENT_PROCESS)) {
-        freopen("CONOUT$", "w", stdout);
-        freopen("CONOUT$", "w", stderr);
-    }
+    if (has_output(STD_OUTPUT_HANDLE)) return;
+    AttachConsole(ATTACH_PARENT_PROCESS);
 }
 #endif
 
@@ -143,21 +158,21 @@ int wmain(int argc, wchar_t **argv)
         if (add_dir) add_dir(bin);
     }
     prepend_path(bin);                          /* ... and so are the helper programs (ffmpeg, ffprobe) */
-    SetEnvironmentVariableW(L"MEWSIC_EXE", exe);
-    SetEnvironmentVariableW(L"MEWSIC_HOME", root);
-    SetEnvironmentVariableW(L"PYTHONHOME", root);
-    SetEnvironmentVariableW(L"PYTHONUTF8", L"1");
-    SetEnvironmentVariableW(L"PYTHONDONTWRITEBYTECODE", L"1");
-    SetEnvironmentVariableW(L"PYTHONNOUSERSITE", L"1");
-    SetEnvironmentVariableW(L"GST_PLUGIN_SYSTEM_PATH_1_0", join(root, L"lib\\gstreamer-1.0"));
-    SetEnvironmentVariableW(L"GI_TYPELIB_PATH", join(root, L"lib\\girepository-1.0"));
+    put(L"MEWSIC_EXE", exe);
+    put(L"MEWSIC_HOME", root);
+    put(L"PYTHONHOME", root);
+    put(L"PYTHONUTF8", L"1");
+    put(L"PYTHONDONTWRITEBYTECODE", L"1");
+    put(L"PYTHONNOUSERSITE", L"1");
+    put(L"GST_PLUGIN_SYSTEM_PATH_1_0", join(root, L"lib\\gstreamer-1.0"));
+    put(L"GI_TYPELIB_PATH", join(root, L"lib\\girepository-1.0"));
 
     /* Where Mewsic keeps what it stores. A folder "data" beside this program makes it the portable kind: everything stays in
        its own folder. Otherwise: the place Windows means for an app's data (mew\plat.py knows the same rule). */
     data = join(root, L"data");
     if (!has_env(L"MEWSIC_DATA") && is_dir(data)) {
-        SetEnvironmentVariableW(L"MEWSIC_DATA", data);
-        if (!has_env(L"MEWSIC_BACKUPS")) SetEnvironmentVariableW(L"MEWSIC_BACKUPS", join(root, L"backups"));
+        put(L"MEWSIC_DATA", data);
+        if (!has_env(L"MEWSIC_BACKUPS")) put(L"MEWSIC_BACKUPS", join(root, L"backups"));
     }
     if (GetEnvironmentVariableW(L"MEWSIC_DATA", local, MAXP) > 0) {
         cache = _wcsdup(local);
@@ -168,7 +183,7 @@ int wmain(int argc, wchar_t **argv)
         cache = join(cache, L"Cache");
     }
     CreateDirectoryW(cache, NULL);
-    SetEnvironmentVariableW(L"GST_REGISTRY_1_0", join(cache, L"gstreamer-registry.bin"));     /* GStreamer's list of its parts: Mewsic's own, not shared with other programs */
+    put(L"GST_REGISTRY_1_0", join(cache, L"gstreamer-registry.bin"));     /* GStreamer's list of its parts: Mewsic's own, not shared with other programs */
 
     if (argc >= 3 && wcscmp(argv[1], L"--helper") == 0) {
         helper = 1;

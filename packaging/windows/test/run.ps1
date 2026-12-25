@@ -40,6 +40,18 @@ function Check($cond, $text, $detail = "") {
 }
 function Note($s) { [void]$script:notes.Add($s); Say "NOTE $s" }
 function Q($s) { '"' + $s + '"' }
+function Run-Out($exe, $argline, $timeoutSec = 120) {
+    # runs a program and returns what it wrote and how it ended: @{ code; out; err }. Nothing of it reaches PowerShell's own error stream.
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $exe; $psi.Arguments = $argline; $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+    try { $p = [System.Diagnostics.Process]::Start($psi) } catch { return @{ code = "not started"; out = ""; err = "$($_.Exception.Message)" } }
+    $so = $p.StandardOutput.ReadToEndAsync(); $se = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($timeoutSec * 1000)) { try { $p.Kill() } catch {}; return @{ code = "timeout"; out = ""; err = "no answer within $timeoutSec s" } }
+    $p.WaitForExit()
+    return @{ code = $p.ExitCode; out = "$($so.Result)"; err = "$($se.Result)" }
+}
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing -ErrorAction SilentlyContinue
 function Shot($name) {
@@ -67,6 +79,7 @@ $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\W
 $env:PYTHONHOME = "C:\no-such-python"; $env:PYTHONPATH = "C:\no-such-python\lib"; $env:MSYSTEM = "UCRT64"
 $env:GST_PLUGIN_PATH = "C:\no-such-gstreamer"; $env:GST_PLUGIN_SYSTEM_PATH_1_0 = "C:\no-such-gstreamer"; $env:GI_TYPELIB_PATH = "C:\no-such-typelibs"
 $env:MEWSIC_TEST_SAMPLES = $Samples
+$env:MEWSIC_QUIET_FAILURE = "1"        # a start that fails writes to its log and ends, instead of showing a window that waits for a click
 $env:MEWSIC_TEST_WINDOW = "$([math]::Min(1380, $screen.Width - 40))x$([math]::Min(880, $screen.Height - 80))"
 $setup = @(Get-ChildItem $Dist -Filter "Mewsic-*-setup.exe")[0]
 $zip = @(Get-ChildItem $Dist -Filter "Mewsic-*-portable.zip")[0]
@@ -150,13 +163,22 @@ $console = "$app\mewsic-console.exe"
 Group "does Mewsic have everything it needs? (mewsic-console.exe --check)"
 $chk = ""
 if (Test-Path $console) {
-    $chk = (& $console --check 2>&1 | Out-String)
-    $code = $LASTEXITCODE
-    $chk -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { Say "  $($_.TrimEnd())" }
-    Check ($code -eq 0 -and $chk -notmatch "MISSING") "everything needed is there" "exit $code"
-    Check ($chk -notmatch "(?m)^absent") "and nothing optional is absent either"
-    $ver = (& $console --version 2>&1 | Out-String).Trim()
-    Check ($ver -match "^Mewsic \d") "--version answers" $ver
+    $c = Run-Out $console "--check" 180
+    $chk = $c.out; $code = $c.code
+    ($chk + "`n" + $c.err) -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 80 | ForEach-Object { Say "  $($_.TrimEnd())" }
+    Check ("$code" -eq "0" -and $chk -match "(?m)^Mewsic \d" -and $chk -notmatch "MISSING") "everything needed is there" "exit $code"
+    Check ($chk -notmatch "(?m)^\s*absent") "and nothing optional is absent either"
+    $v = Run-Out $console "--version" 60
+    $ver = $v.out.Trim()
+    Check ("$($v.code)" -eq "0" -and $ver -match "^Mewsic \d") "--version answers" "exit $($v.code): $ver $($v.err.Trim())"
+    # the window program answers too: into a file or another program when asked that way ...
+    $v2 = Run-Out "$env:SystemRoot\System32\cmd.exe" ("/c " + (Q ((Q "$app\Mewsic.exe") + " --version"))) 60
+    Check ("$($v2.code)" -eq "0" -and $v2.out.Trim() -eq $ver -and $ver) "Mewsic.exe --version answers as well when its answer is collected" "exit $($v2.code): '$($v2.out.Trim())' $($v2.err.Trim())"
+    # ... and in the terminal window when asked from one (the picture terminal_version.jpg shows it)
+    $cw = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList ("/k " + (Q ((Q "$app\Mewsic.exe") + " --version"))) -PassThru
+    Start-Sleep -Seconds 6
+    Shot "terminal_version"
+    & taskkill /PID $cw.Id /T /F 2>&1 | Out-Null
 }
 
 # ---------------------------------------------------------------------------------------------- the parts without a window
@@ -186,8 +208,16 @@ if (Test-Path "$work\ui-data\mewsic.log") { Copy-Item "$work\ui-data\mewsic.log"
 # ---------------------------------------------------------------------------------------------- started the way a person starts it
 Group "started the way a person starts it (Mewsic.exe), with files handed to it by a second start"
 $gdbus = "$app\bin\gdbus.exe"
-function Mpris-Get($iface, $prop) { (& $gdbus call --session --dest org.mpris.MediaPlayer2.mewsic --object-path /org/mpris/MediaPlayer2 --method org.freedesktop.DBus.Properties.Get $iface $prop 2>&1 | Out-String) }
-function Mpris-Do($method) { (& $gdbus call --session --dest org.mpris.MediaPlayer2.mewsic --object-path /org/mpris/MediaPlayer2 --method $method 2>&1 | Out-String) }
+$script:busError = ""
+function Mpris-Call($rest) {
+    # what Mewsic answers over the media-key interface, or "" if nothing answers (the reason is kept in $script:busError)
+    $c = Run-Out $gdbus "call --session --timeout 8 --dest org.mpris.MediaPlayer2.mewsic --object-path /org/mpris/MediaPlayer2 --method $rest" 20
+    if ("$($c.code)" -ne "0") { $script:busError = "exit $($c.code): $($c.err.Trim())"; return "" }
+    return $c.out
+}
+function Mpris-Get($iface, $prop) { Mpris-Call "org.freedesktop.DBus.Properties.Get $iface $prop" }
+function Mpris-Do($method) { Mpris-Call $method }
+function Mewsic-Up() { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -cmatch "'Mewsic'" }
 function Wait-For($seconds, [scriptblock]$cond) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 300 }
@@ -201,10 +231,15 @@ foreach ($k in $sinkEnv.Keys) { Set-Item "Env:$k" $sinkEnv[$k] }
 $t0 = Get-Date
 $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru
 $null = $main.Handle
-$up = Wait-For 60 { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -match "Mewsic" }
-Check $up "Mewsic.exe starts and answers" "$([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s until it answered"
+$up = Wait-For 60 { Mewsic-Up }
+Check $up "Mewsic.exe starts and answers" "$([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; $($script:busError); running: $(-not $main.HasExited)$(if ($main.HasExited) { ', ended with ' + $main.ExitCode })"
+Say "  it answered after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s"
 Start-Sleep -Seconds 3
 Shot "real_start"
+if (-not $up) {
+    if (-not $main.HasExited) { & taskkill /PID $main.Id /T /F 2>&1 | Out-Null }
+    if (Test-Path "$idata\mewsic.log") { Say "  the end of its log:"; Get-Content "$idata\mewsic.log" -Tail 30 | ForEach-Object { Say "    $_" } }
+}
 if ($up) {
     $flac = Join-Path $Samples "Music\Ada Quill\Harbor Lights (2019)\01 Low Tide.flac"
     $t0 = Get-Date
@@ -239,10 +274,11 @@ if ($up) {
     Check (Test-Path "$idata\session.json") "the queue was saved"
     # again: the session comes back
     $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru; $null = $main.Handle
-    $up = Wait-For 60 { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -match "Mewsic" }
+    $up = Wait-For 60 { Mewsic-Up }
     $back = Wait-For 10 { (Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata") -match "Rise, part 2" }
     Check ($up -and $back) "started again, it is where it was (part 2 of the album)" ((Mpris-Get "org.mpris.MediaPlayer2.Player" "Metadata").Trim())
-    Check ((Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus") -notmatch "Playing") "and waits for Play, as the setting says"
+    $st = Mpris-Get "org.mpris.MediaPlayer2.Player" "PlaybackStatus"
+    Check ($st -match "Paused|Stopped") "and waits for Play, as the setting says" $st.Trim()
     $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
     if (-not $main.WaitForExit(20000)) { & taskkill /PID $main.Id /T /F | Out-Null }
     # the restart after a restore: a start that waits for another process to end first
@@ -250,8 +286,8 @@ if ($up) {
     $t0 = Get-Date
     $main = Start-Process -FilePath "$app\Mewsic.exe" -ArgumentList "--after $($dummy.Id)" -PassThru; $null = $main.Handle
     Start-Sleep -Seconds 2
-    $early = (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -match "Mewsic"
-    $up = Wait-For 60 { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -match "Mewsic" }
+    $early = Mewsic-Up
+    $up = Wait-For 60 { Mewsic-Up }
     Check ((-not $early) -and $up) "a start that is told to wait for another program does wait, and then starts" "answered after $([math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s; early: $early"
     $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
     if (-not $main.WaitForExit(20000)) { & taskkill /PID $main.Id /T /F | Out-Null }
@@ -279,7 +315,8 @@ if ($zip) {
     Say "unpacked in $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s to $proot"
     Check ((Test-Path "$proot\Mewsic.exe") -and (Test-Path "$proot\data")) "the zip holds Mewsic.exe and its own data folder"
     $before = Test-Path $dataHome
-    $w = (& "$proot\mewsic-console.exe" --helper "$here\t_where.py" 2>&1 | Out-String)
+    $c = Run-Out "$proot\mewsic-console.exe" ("--helper " + (Q "$here\t_where.py")) 120
+    $w = $c.out + $c.err
     $j = $null; try { $j = ($w -split "`n" | Where-Object { $_.Trim().StartsWith("{") } | Select-Object -Last 1) | ConvertFrom-Json } catch {}
     Check ($j -ne $null -and $j.portable -and $j.data -eq "$proot\data" -and $j.backups -eq "$proot\backups") "it keeps everything in its own folder" "$($w.Trim())"
     $r = Join-Path $Results "portable"; New-Item -ItemType Directory -Force -Path $r | Out-Null
@@ -288,8 +325,8 @@ if ($zip) {
     Seed-Data "$proot\data" @{}
     foreach ($k in $sinkEnv.Keys) { Set-Item "Env:$k" $sinkEnv[$k] }
     $main = Start-Process -FilePath "$proot\Mewsic.exe" -PassThru; $null = $main.Handle
-    $up = Wait-For 60 { (Mpris-Get "org.mpris.MediaPlayer2" "Identity") -match "Mewsic" }
-    Check $up "Mewsic.exe starts from there"
+    $up = Wait-For 60 { Mewsic-Up }
+    Check $up "Mewsic.exe starts from there" $script:busError
     Start-Sleep -Seconds 6
     Shot "portable"
     $null = Mpris-Do "org.mpris.MediaPlayer2.Quit"
