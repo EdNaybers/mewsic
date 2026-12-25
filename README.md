@@ -1,9 +1,21 @@
 <p align="center"><img src="art/icon.svg" width="112" alt="Mew, a white cat with headphones"></p>
 <h1 align="center">Mewsic</h1>
-<p align="center"><b>A music player for people who own their music.</b><br>For Linux. Free. Built around cover art, good manners, and a cat.</p>
+<p align="center"><b>The music player that puts on whole albums at random.</b><br>For people who own their music. For Linux. Free. Built around cover art, good manners, and a cat.</p>
 <p align="center"><a href="https://github.com/EdNaybers/mewsic/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a> &nbsp;·&nbsp; <a href="https://github.com/EdNaybers/mewsic/issues">Problems and wishes</a> &nbsp;·&nbsp; <a href="https://ko-fi.com/illegallydysabled">Tip jar</a></p>
 
 ![A wall of album covers in Mewsic, with a song playing](docs/albums.webp)
+
+## Random albums
+
+**One button, and Mewsic picks a handful of your albums at random and plays each of them whole, from its first song to its last.** That one wish is why Mewsic exists.
+
+- From the whole library, or only from what the wall shows: one genre, one decade, your hearts.
+- Five albums at a time, or any number from 1 to 30.
+- "When the queue ends: add a random album" keeps the music going all day, album after album.
+- An artist's page plays that artist's albums in random order, and the queue can reshuffle its albums. Neither breaks an album up.
+- **Random albums** is an auto playlist as well, and you can make your own: random Classical albums, or random albums of anything but Christmas music.
+
+![The queue after pressing Random albums: five whole albums in a row](docs/random.webp)
 
 ## Twenty-five looks
 
@@ -27,7 +39,7 @@ Every theme has its own picture at the foot of the menu. One click changes every
 - **Plays what you have**: FLAC, MP3, AAC and ALAC (M4A), Ogg, Opus, WAV, AIFF, WavPack, Monkey's Audio, WMA, DSF, Matroska. Without gaps between songs.
 - **Leaves your files alone**: they are only read. Hearts, genres, playlists and covers live in Mewsic's own index, which backs itself up once a day.
 - **Evens out the loudness** of songs or whole albums, so you can leave the volume where it is. Measured by the broadcast standard, EBU R128.
-- **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything.
+- **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything. Shuffle is there too, for songs.
 - **Classical is at home**: composers with one name each, and their pieces gathered into works.
 - **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB.
 - **Keyboard, media keys and screen readers**: every button has a name.

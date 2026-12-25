@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.ednaybers.Mewsic</id>
   <name>Mewsic</name>
-  <summary>Play the music you own</summary>
+  <summary>Whole albums at random, from the music you own</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
   <developer id="io.github.ednaybers">
@@ -11,8 +11,10 @@
   <launchable type="desktop-id">io.github.ednaybers.Mewsic.desktop</launchable>
   <icon type="stock">io.github.ednaybers.Mewsic</icon>
   <description>
-    <p>Mewsic plays the music files on your own disks: FLAC, MP3, AAC, ALAC, Ogg, Opus, WAV and more, without gaps. It is built around cover art, and around leaving your files alone: they are only ever read.</p>
+    <p>One button, and Mewsic picks a handful of your albums at random and plays each of them whole, from its first song to its last. That wish is why it exists.</p>
+    <p>It plays the music files on your own disks: FLAC, MP3, AAC, ALAC, Ogg, Opus, WAV and more, without gaps. It is built around cover art, and around leaving your files alone: they are only ever read.</p>
     <ul>
+      <li>Random albums from the whole library, from one genre or decade, or without end</li>
       <li>Walls of covers for albums, artists and composers</li>
       <li>Even loudness for songs or whole albums, measured once in the background</li>
       <li>Playlists by hand and by rule, hearts, genres in families and styles</li>
