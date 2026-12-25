@@ -3,7 +3,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import config, themes, loudness, backup, welcome, player as P
+from . import config, plat, themes, loudness, backup, welcome, player as P
 from .edges import Edges, SIDE
 from .widgets import named, named_choice, described, label, button, clear, fmt_long
 
@@ -65,6 +65,14 @@ class SettingsWindow(Gtk.Window):
     # ---- opening files
     def _open_with_text(self):
         from . import defaultapp
+        if plat.WIN:
+            self.open_text.set_label("Windows decides which app opens a music file on a double-click, and only you can change that there. "
+                                     + ("Right-click a music file and choose 'Open with' to find Mewsic. " if not config.PORTABLE else
+                                        "This is the portable Mewsic, which leaves Windows' lists alone: right-click a music file, choose 'Open with', then 'Choose another app', and point it at Mewsic.exe. ")
+                                     + "A file opened with Mewsic starts playing at once, and your queue goes on after it. It is not added to the library.")
+            self.open_btn.set_visible(not config.PORTABLE)
+            self.open_btn.get_child().get_last_child().set_label("Open Windows' settings for default apps")
+            return
         name, mine = defaultapp.current()[1], defaultapp.is_mewsic()
         self.open_text.set_label("Double-clicking a FLAC file opens it " + ("in Mewsic. " if mine else (f"in {name} now. " if name else "in no app yet. "))
                                  + "A file opened with Mewsic starts playing at once, and your queue goes on after it. It is not added to the library. "
@@ -81,6 +89,8 @@ class SettingsWindow(Gtk.Window):
 
     def _open_with(self):
         from . import defaultapp
+        if plat.WIN:
+            return self.app.open_uri("ms-settings:defaultapps")
         back = defaultapp.is_mewsic()
         err = (defaultapp.give_back if back else defaultapp.take)(self.s)
         now = defaultapp.current()[1]
@@ -119,7 +129,7 @@ class SettingsWindow(Gtk.Window):
         row.append(button("folder", "Choose another folder", tip="Keep the backups somewhere else, ideally on another drive than Mewsic's own folder", cb=lambda: app.choose_folder(self._set_backup_dir, "Choose a folder for Mewsic's backups")))
         self.bk_default = button("refresh", "Back to Mewsic's own folder", tip="Keep the backups inside Mewsic's folder again", cb=lambda: self._set_backup_dir(""))
         row.append(self.bk_default)
-        row.append(button("folder", "Open", tip="Show the backup folder in the file manager", cb=self._open_backups))
+        row.append(button("folder", "Open", tip=f"Show the backup folder in {plat.FILES}", cb=self._open_backups))
         self.box.append(row)
         self.bk_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); self.bk_list.set_margin_top(6); self.box.append(self.bk_list)
         self._backups()
@@ -139,14 +149,21 @@ class SettingsWindow(Gtk.Window):
             if mode == "exclusive":
                 core.notify("Exclusive output: Mewsic now talks to the sound card directly. Other apps stay silent while it plays, and playing fails if another app is using the card.", "info")
         dd.connect("notify::selected", set_out)
-        self.row("Where the sound goes",
-                 "Follow the system: plays through the normal sound system, alongside other apps. If EasyEffects is running, the sound passes through it.\n"
-                 "Always use: sends Mewsic to one named output. If EasyEffects is set to process all apps it may still pull Mewsic in; exclude Mewsic inside EasyEffects to bypass it.\n"
-                 "Exclusive: straight to the sound card, bit for bit, skipping the sound system and EasyEffects. Other apps are silent meanwhile.", dd)
-        self.switch("native_rate", "Follow each track's sample rate",
-                    "The sound system normally runs at 48 kHz, so 44.1 kHz music (CD rips) is resampled on the way out. With this on, Mewsic asks the sound system to run at each track's own rate while it plays, and hands it back when playback stops.\n"
-                    "It changes the whole sound system, not only Mewsic: other apps are resampled meanwhile, and when a track with a different rate follows, everything hiccups for a moment while the rate switches. Not needed in Exclusive mode. The chip on the Now Playing page shows the rate really in use.")
-        self.row("EasyEffects and leveling", "If EasyEffects has Autogain switched on, it and Mewsic's leveling will both try to set the volume. Use one or the other for music.")
+        if plat.WIN:
+            self.row("Where the sound goes",
+                     "Follow the system: plays through whatever Windows has as its default output.\n"
+                     "Always use: sends Mewsic to one named output.\n"
+                     "Windows runs each output at one sample rate (Sound settings, the output's properties, Advanced). Music at another rate is converted "
+                     "by Mewsic with its best resampler. For CD rips without any conversion, set the output to 44100 Hz there.", dd)
+        else:
+            self.row("Where the sound goes",
+                     "Follow the system: plays through the normal sound system, alongside other apps. If EasyEffects is running, the sound passes through it.\n"
+                     "Always use: sends Mewsic to one named output. If EasyEffects is set to process all apps it may still pull Mewsic in; exclude Mewsic inside EasyEffects to bypass it.\n"
+                     "Exclusive: straight to the sound card, bit for bit, skipping the sound system and EasyEffects. Other apps are silent meanwhile.", dd)
+            self.switch("native_rate", "Follow each track's sample rate",
+                        "The sound system normally runs at 48 kHz, so 44.1 kHz music (CD rips) is resampled on the way out. With this on, Mewsic asks the sound system to run at each track's own rate while it plays, and hands it back when playback stops.\n"
+                        "It changes the whole sound system, not only Mewsic: other apps are resampled meanwhile, and when a track with a different rate follows, everything hiccups for a moment while the rate switches. Not needed in Exclusive mode. The chip on the Now Playing page shows the rate really in use.")
+            self.row("EasyEffects and leveling", "If EasyEffects has Autogain switched on, it and Mewsic's leveling will both try to set the volume. Use one or the other for music.")
 
         self.section("Leveling")
         self.choice("leveling_mode", "Leveling", "Off: original volume, samples untouched. Track: every track equally loud. Album: albums matched, balance inside an album kept (right for classical works). Auto: album balance when an album plays in order, track by track otherwise.",
@@ -201,7 +218,7 @@ class SettingsWindow(Gtk.Window):
         self.choice("viz_colors", "Visualizer colors", "Take colors from the playing album's cover, or from the theme. MilkDrop presets bring their own colors.", [("cover", "From the cover"), ("theme", "From the theme")], on_change=lambda: setattr(app, "_viz_pal", None))
         from . import milkdrop as MD
         if MD.available():
-            self.row("MilkDrop", f"Choose MilkDrop in the visualizer's scene list, then use the Presets button beside it: search, favorites, and whether the preset changes every song or every album. The heart beside the list keeps what is showing, and ♥ Favorites at the top of the list plays only what you kept. Presets of your own: put .milk files into {MD.OWN.rstrip('/')} and restart Mewsic; they are listed as {MD.MINE}.")
+            self.row("MilkDrop", f"Choose MilkDrop in the visualizer's scene list, then use the Presets button beside it: search, favorites, and whether the preset changes every song or every album. The heart beside the list keeps what is showing, and ♥ Favorites at the top of the list plays only what you kept. Presets of your own: put .milk files into {MD.OWN.rstrip(chr(47) + chr(92))} and restart Mewsic; they are listed as {MD.MINE}.")
             left_out = len(s.get("milk_bad") or [])
             retry = button("refresh", "Try MilkDrop again", tip="Clears MilkDrop's trouble list: presets it left out and, if it switched itself off, that too", cb=lambda: (s.set("milk_bad", []), app.pages["now"].milk_retry(), app.core.notify("MilkDrop's trouble list is cleared. It will try everything again.", "ok")))
             self.row("MilkDrop trouble list", (f"{left_out} preset{'s' if left_out != 1 else ''} left out of random picks because {'they' if left_out != 1 else 'it'} failed here. " if left_out else "Nothing is left out. ") +
@@ -242,7 +259,7 @@ class SettingsWindow(Gtk.Window):
 
         self.section("Opening music files")
         self.open_text = label("", css="desc", wrap=True)
-        r = self.row("Double-click in the file manager", None)
+        r = self.row(f"Double-click in {plat.FILES}", None)
         r.get_first_child().append(self.open_text)
         self.open_btn = button("play", "", cb=self._open_with); self.open_btn.set_valign(Gtk.Align.CENTER); r.append(self.open_btn)
         self._open_with_text()
@@ -251,10 +268,11 @@ class SettingsWindow(Gtk.Window):
         self.section("Keys")
         self.row("Keyboard", "Space: play or pause. Ctrl with + and -: larger or smaller text and pictures in the main area, Ctrl+0: back to 100%. Ctrl+Right and Ctrl+Left: next and previous track. Ctrl+F: search. Alt+Left: back. F11: fullscreen visualizer (Escape leaves it, Left and Right change the scene; with MilkDrop, Up and Down step through presets, R picks a random one, F marks a favorite, M opens the menu). Double-click a track to play it; right-click almost anything for more. The keyboard's media keys work too.")
 
-        self.section("If something feels slow")
-        self.switch("perf_log", "Keep a performance log", "Once a second, while Mewsic is doing something, one line goes into " + app.perf.path + ": frames drawn, how long the window took "
-                    "to answer, processor use, and how busy the graphics chip was and how much of that was Mewsic. It costs next to nothing and is what a complaint about "
-                    "stutter can be checked against. It never grows past about 3 MB.\nThis machine: " + app.perf.describe_gpu() + ".")
+        if not plat.WIN:              # the log reads what Linux tells about a process
+            self.section("If something feels slow")
+            self.switch("perf_log", "Keep a performance log", "Once a second, while Mewsic is doing something, one line goes into " + app.perf.path + ": frames drawn, how long the window took "
+                        "to answer, processor use, and how busy the graphics chip was and how much of that was Mewsic. It costs next to nothing and is what a complaint about "
+                        "stutter can be checked against. It never grows past about 3 MB.\nThis machine: " + app.perf.describe_gpu() + ".")
         self.section("About")
         def web(icon_, text, tip, url):
             return button(icon_, text, tip=f"{tip}\nOpens {url} in the web browser", cb=lambda: app.open_uri(url))
@@ -308,10 +326,9 @@ class SettingsWindow(Gtk.Window):
         self.app.core.notify(f"Backups now go to {self.app.core.backup_folder()}. Earlier backups stay where they are.", "ok")
 
     def _open_backups(self):
-        from gi.repository import Gio
         d = self.app.core.backup_folder()
         os.makedirs(d, exist_ok=True)
-        Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(d), None)
+        self.app.open_folder(d)
 
     def _backups(self):
         if not hasattr(self, "bk_list"):

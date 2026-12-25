@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, themes, loudness, genres, backup
+from . import config, plat, themes, loudness, genres, backup
 from .core import Core, SMART
 from .art import ArtStore
 from .perf import Perf
@@ -22,13 +22,7 @@ Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
 
 def load_fonts():
     """Make the bundled fonts available to this app only (nothing is installed system-wide)."""
-    try:
-        fc = ctypes.CDLL(ctypes.util.find_library("fontconfig") or "libfontconfig.so.1")
-        fc.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        for f in glob.glob(os.path.join(config.ART, "fonts", "*.ttf")):
-            fc.FcConfigAppFontAddFile(None, f.encode())
-    except Exception as e:
-        print("fonts:", e)
+    plat.load_fonts(sorted(glob.glob(os.path.join(config.ART, "fonts", "*.ttf"))))
 
 
 class PlayerBar(Gtk.Box):
@@ -229,7 +223,20 @@ class App(Gtk.Application):
     def do_open(self, files, _n=0, _hint=""):
         """Music files, folders or playlist files opened with Mewsic, whether it was running already or not."""
         self.activate()
+        if plat.WIN:
+            # Windows starts Mewsic once for every file of a selection, so they arrive one by one, a moment apart.
+            # They are collected until none has come for a good half second, and then opened together, in their order.
+            self._open_wait = getattr(self, "_open_wait", []) + list(files)
+            if getattr(self, "_open_timer", 0):
+                GLib.source_remove(self._open_timer)
+            self._open_timer = GLib.timeout_add(600, self._open_collected)
+            return
         self.open_given(files)
+
+    def _open_collected(self):
+        files, self._open_wait, self._open_timer = self._open_wait, [], 0
+        self.open_given(files)
+        return False
 
     def open_given(self, files, play=True):
         paths = [p for p in (f.get_path() for f in files) if p]
@@ -266,7 +273,7 @@ class App(Gtk.Application):
             return self.win.present()
         load_fonts()
         self.core = Core()
-        self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")))
+        self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")) and not plat.WIN)       # it reads what Linux tells about a process
         self.core.perf = self.perf
         self.gov = Governor(enabled=bool(self.core.settings.get("viz_yield")), on_change=self._on_governor)
         self.apply_animations()
@@ -322,6 +329,12 @@ class App(Gtk.Application):
             self.mpris = Mpris(self)
         except Exception as e:
             print("media keys unavailable:", e)
+        if plat.WIN:                  # Windows' own media controls: the keys, the panel beside the volume, the lock screen
+            try:
+                from .smtc import Smtc
+                self.smtc = Smtc(self)
+            except Exception as e:
+                print("Windows media controls unavailable:", e)
         if self.core.current() and self.core.settings.get("resume_play"):
             self.core.toggle()
 
@@ -889,17 +902,20 @@ class App(Gtk.Application):
             GLib.timeout_add_seconds(6, lambda: asks.default_player(self) and False)
         if it:
             self.win.set_title(f"{it['t'].get('title', '')} · {it['t'].get('artist', '')} · Mewsic")
-        mp = getattr(self, "mpris", None)
-        if mp:
-            mp.changed()
+        self._remotes_changed()
+
+    def _remotes_changed(self):
+        """Tell the desktop's media controls what plays now."""
+        for name in ("mpris", "smtc"):
+            r = getattr(self, name, None)
+            if r:
+                r.changed()
 
     def _on_state(self, _c, st):
         self.bar.set_state(st)
         self.cat.set_playing(st == "playing")
         self.pages["now"].set_state(st)
-        mp = getattr(self, "mpris", None)
-        if mp:
-            mp.changed()
+        self._remotes_changed()
 
     def _on_library(self, *_):
         self._albums.clear()
@@ -1030,6 +1046,12 @@ class App(Gtk.Application):
             d = {Gdk.KEY_plus: 1, Gdk.KEY_equal: 1, Gdk.KEY_KP_Add: 1, Gdk.KEY_minus: -1, Gdk.KEY_underscore: -1, Gdk.KEY_KP_Subtract: -1, Gdk.KEY_0: 0, Gdk.KEY_KP_0: 0}.get(keyval)
             if d is not None:
                 self.zoom("main", d); return True
+        if plat.WIN and not (getattr(self, "smtc", None) and self.smtc.ctl):
+            # Windows' media controls could not be had: the media keys still work while Mewsic's window is the one in front
+            act = {Gdk.KEY_AudioPlay: self.core.toggle, Gdk.KEY_AudioPause: self.core.toggle, Gdk.KEY_AudioNext: self.core.next,
+                   Gdk.KEY_AudioPrev: self.core.prev, Gdk.KEY_AudioStop: self.core.stop}.get(keyval)
+            if act:
+                act(); return True
         if editing:
             return False
         if keyval == Gdk.KEY_space:
@@ -1163,7 +1185,7 @@ class App(Gtk.Application):
         e += self._playlist_entries(ids) + [None, ("Remove the heart" if loved else "Give this album a heart", "heart", lambda: core.set_loved("album", a["id"], not loved)),
               ("Set the genre...", "genre", lambda: self.genre_dialog("album", core.db.album(a["id"]) or a)),
               ("Find a cover online...", "image", lambda: self.fetch_album_art(a)),
-              ("Open the album's folder", "folder", lambda: Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(a["dir"]), None))]
+              ("Open the album's folder", "folder", lambda: self.open_folder(a["dir"]))]
         if not on_page:
             e.insert(3, ("Open artist", "artist", lambda: self.nav("artist", name=a["artist"])))
         Menu(widget, e, x, y)
@@ -1207,9 +1229,7 @@ class App(Gtk.Application):
 
     def restart(self):
         """Close properly and start again (used after a restore was prepared). The new Mewsic waits until this one has gone."""
-        me = os.path.join(config.ROOT, "mewsic.py")
-        subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2" "$3"', "sh", str(os.getpid()), sys.executable, me],
-                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        plat.restart_after(os.getpid())
         self.win.close()
 
     def menu_tracks(self, widget, tracks, x, y, extra=(), queue=True):
@@ -1219,7 +1239,7 @@ class App(Gtk.Application):
         heart = []
         outside = bool(t.get("outside"))
         if outside:
-            heart = [("Open the folder this file is in", "folder", lambda: Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(t["dir"]), None))]
+            heart = [("Open the folder this file is in", "folder", lambda: self.open_folder(t["path"], reveal=True))]
         elif len(tracks) == 1 and t.get("id") is not None:
             loved = core.is_loved("track", t["id"])
             heart = [("Remove the heart" if loved else "Give this track a heart", "heart", lambda: core.set_loved("track", t["id"], not loved))]
@@ -1408,6 +1428,11 @@ class App(Gtk.Application):
 
     def open_uri(self, uri):
         """A web page or a file, in the app the desktop uses for it."""
+        if plat.WIN:
+            try:
+                return os.startfile(GLib.filename_from_uri(uri)[0] if uri.startswith("file:") else uri)
+            except (OSError, GLib.Error) as e:
+                return self.core.notify(f"That could not be opened: {uri} ({e})", "warn")
         def done(l, res):
             try:
                 l.launch_finish(res)
@@ -1415,9 +1440,15 @@ class App(Gtk.Application):
                 self.core.notify(f"That could not be opened: {uri}" + (f" ({e.message})" if e.message else ""), "warn")
         Gtk.UriLauncher(uri=uri).launch(self.win, None, done)
 
+    def open_folder(self, path, reveal=False):
+        """A folder in the file manager; reveal: the folder a file is in."""
+        err = plat.open_path(path, reveal)
+        if err:
+            self.core.notify(f"That folder could not be opened: {path} ({err})", "warn")
+
     def open_text(self, name):
         """One of the texts that come with Mewsic."""
-        for p in (os.path.join(config.ROOT, name), os.path.join("/usr/share/doc", config.PACKAGE, name)):
+        for p in (os.path.join(config.ROOT, name), os.path.join(config.ROOT, name + ".txt"), os.path.join("/usr/share/doc", config.PACKAGE, name)):
             if os.path.isfile(p):
                 return self.open_uri(GLib.filename_to_uri(p))
         self.core.notify(f"{name} was not found. It is also on {config.HOMEPAGE}", "warn")
@@ -1509,8 +1540,10 @@ def main():
         else:
             app.quit()
         return False
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, bye)
+    if not plat.WIN:
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, bye)
+    plat.mark_running(); plat.app_identity(config.APP_ID)
     rc = app.run(sys.argv)
     if app.core is not None:
         scan = app.core.scanner.thread

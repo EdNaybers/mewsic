@@ -9,14 +9,15 @@ from ctypes import c_void_p, c_char_p, c_int, c_uint, c_int32, c_uint32, c_size_
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import config
+from . import config, plat
 
 REST_AFTER = 2.0     # seconds without music before the picture slows down ...
 REST_GAP = 0.5       # ... to one frame every this many seconds (the same figures as the hand-drawn scenes use)
 
-LIB = "libprojectM-4.so"
+LIB = "libprojectM-4.dll" if plat.WIN else "libprojectM-4.so"
 LIBDIR = next((d for d in [os.path.join(config.ROOT, "lib")] + sorted(glob.glob("/usr/lib/*/mewsic-player")) if os.path.isfile(os.path.join(d, LIB))), os.path.join(config.ROOT, "lib"))
 PRESET_ROOT = os.path.join(config.ROOT, "presets", "milkdrop")
+PACK = os.path.join(config.ROOT, "presets", "milkdrop.zip")     # Windows: all presets in one file. Some of their names are too long for a folder there, and thousands of small files make an installer slow.
 TEXTURES = os.path.join(config.ROOT, "presets", "textures")
 OWN = config.data_path("milkdrop", "")          # the user's own presets, beside those that came with Mewsic; also with a program folder nobody can write to
 
@@ -25,7 +26,58 @@ MINE = "My presets"
 
 
 def path_of(rel):
-    return os.path.join(OWN, rel[len(MINE) + 1:]) if rel.startswith(MINE + "/") else os.path.join(PRESET_ROOT, rel)
+    return os.path.join(OWN, *rel[len(MINE) + 1:].split("/")) if rel.startswith(MINE + "/") else os.path.join(PRESET_ROOT, *rel.split("/"))
+
+
+_pack = []
+
+
+def pack():
+    """The file of presets, opened once, or None where the presets are a folder."""
+    if not _pack:
+        zf = None
+        if os.path.isfile(PACK):
+            try:
+                import zipfile
+                zf = zipfile.ZipFile(PACK)
+            except Exception as e:
+                print("milkdrop presets:", e)
+        _pack.append(zf)
+    return _pack[0]
+
+
+def preset_text(rel):
+    """A preset's own text when it is to be handed to the engine as text (from the file of presets, and on Windows always:
+    the engine there cannot open every path), else None: the engine reads the file itself."""
+    mine = rel.startswith(MINE + "/")
+    zf = None if mine else pack()
+    if zf is not None:
+        return zf.read(rel)
+    if plat.WIN:
+        with open(path_of(rel), "rb") as f:
+            return f.read()
+    return None
+
+
+def have_presets():
+    return os.path.isdir(PRESET_ROOT) or os.path.isfile(PACK)
+
+
+class _WinGL:
+    """OpenGL as Windows has it: the oldest functions are in opengl32.dll, everything newer has to be asked for by name
+    while a drawing context is current."""
+    def __init__(self):
+        self._dll = ctypes.WinDLL("opengl32")
+        self._ask = self._dll.wglGetProcAddress
+        self._ask.restype = c_void_p; self._ask.argtypes = [c_char_p]
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        addr = self._ask(name.encode())
+        fn = CFUNCTYPE(None)(addr) if addr and 3 < addr < 0xFFFFFFFFFFFFFFFF else getattr(self._dll, name)
+        setattr(self, name, fn)
+        return fn
 
 
 def _first():
@@ -49,17 +101,29 @@ FAILCB = CFUNCTYPE(None, c_char_p, c_char_p, c_void_p)
 
 def available():
     """True when the engine library and at least one preset are installed."""
-    return os.path.isfile(os.path.join(LIBDIR, LIB)) and os.path.isdir(PRESET_ROOT)
+    return os.path.isfile(os.path.join(LIBDIR, LIB)) and have_presets()
 
 
 class Engine:
     """Thin ctypes layer over libprojectM's C interface. Every call needs the OpenGL context of the view to be current."""
     def __init__(self, gles=False):
         self.gles = gles
+        if plat.WIN:
+            # On Windows the engine reaches OpenGL through a library called GLEW, which the program has to wake up once.
+            # It is loaded first and by its full path, so that the engine finds exactly this one.
+            glew = ctypes.CDLL(os.path.join(plat.BIN, "glew32.dll"))
         L = self.lib = ctypes.CDLL(os.path.join(LIBDIR, "libprojectM-4-gles.so" if gles else LIB))
-        G = self.gl = ctypes.CDLL("libGLESv2.so.2" if gles else "libGL.so.1")
+        if plat.WIN:
+            G = self.gl = _WinGL()
+            ctypes.c_ubyte.in_dll(glew, "glewExperimental").value = 1
+            glew.glewInit.restype = c_uint
+            err = glew.glewInit()
+            if err:
+                raise RuntimeError(f"OpenGL could not be set up for MilkDrop (GLEW says {err})")
+        else:
+            G = self.gl = ctypes.CDLL("libGLESv2.so.2" if gles else "libGL.so.1")
         L.projectm_create.restype = c_void_p
-        for name, args in (("projectm_destroy", [c_void_p]), ("projectm_load_preset_file", [c_void_p, c_char_p, c_bool]),
+        for name, args in (("projectm_destroy", [c_void_p]), ("projectm_load_preset_file", [c_void_p, c_char_p, c_bool]), ("projectm_load_preset_data", [c_void_p, c_char_p, c_bool]),
                            ("projectm_set_window_size", [c_void_p, c_size_t, c_size_t]), ("projectm_opengl_render_frame_fbo", [c_void_p, c_uint32]),
                            ("projectm_pcm_add_float", [c_void_p, POINTER(c_float), c_uint, c_int]), ("projectm_pcm_add_int16", [c_void_p, POINTER(c_int16), c_uint, c_int]),
                            ("projectm_set_fps", [c_void_p, c_int32]), ("projectm_set_mesh_size", [c_void_p, c_size_t, c_size_t]),
@@ -107,7 +171,7 @@ class Engine:
         L.projectm_set_aspect_correction(pm, True)
         L.projectm_set_preset_locked(pm, True)
         if os.path.isdir(TEXTURES):
-            arr = (c_char_p * 1)(TEXTURES.encode())
+            arr = (c_char_p * 1)(TEXTURES.encode("utf-8", "surrogateescape"))
             L.projectm_set_texture_search_paths(pm, arr, 1)
         self.max_samples = int(L.projectm_pcm_get_max_samples()) or 576
 
@@ -117,6 +181,13 @@ class Engine:
     def load(self, path, smooth=True):
         self.failed = None
         self.lib.projectm_load_preset_file(self.pm, path.encode("utf-8", "surrogateescape"), bool(smooth))
+        self._drain = 2
+        return self.failed is None
+
+    def load_text(self, text, smooth=True):
+        """The same from a preset's text instead of its file."""
+        self.failed = None
+        self.lib.projectm_load_preset_data(self.pm, bytes(text).replace(b"\0", b""), bool(smooth))
         self._drain = 2
         return self.failed is None
 
@@ -209,13 +280,18 @@ class Library:
         if self.items is not None:
             return self.items
         out = []
-        for root, group in ((PRESET_ROOT, None), (OWN, MINE)):
+        zf = pack()
+        for name in (zf.namelist() if zf is not None else ()):           # one file of presets: its names are the paths inside the preset folder
+            if name[-5:].lower() == ".milk":
+                parts = name.split("/")
+                out.append((parts[-1][:-5], parts[0] if len(parts) > 1 else "", " / ".join(parts[1:-1]), name))
+        for root, group in (((PRESET_ROOT, None),) if zf is None else ()) + ((OWN, MINE),):
             for dp, _dn, fn in os.walk(root):
                 rel = os.path.relpath(dp, root)
                 parts = ([group] if group else []) + ([] if rel == "." else rel.split(os.sep))
                 for f in fn:
                     if f[-5:].lower() == ".milk":
-                        out.append((f[:-5], parts[0] if parts else "", " / ".join(parts[1:]), os.path.join(*parts, f)))
+                        out.append((f[:-5], parts[0] if parts else "", " / ".join(parts[1:]), "/".join(parts + [f])))
         out.sort(key=lambda e: e[0].lower())
         self.items = out
         self.by_rel = {e[3]: e for e in out}
@@ -542,7 +618,11 @@ class MilkView(Gtk.GLArea):
             (rel, smooth), self.want = self.want, None
             self.control.mark(rel); self._since = 0
             print("milkdrop preset:", rel, flush=True)
-            if e.load(path_of(rel), smooth):
+            try:
+                text = preset_text(rel)
+            except (OSError, KeyError) as err:
+                text = None; print("milkdrop preset:", err)
+            if (e.load_text(text, smooth) if text is not None else e.load(path_of(rel), smooth)):
                 self.loaded = rel
                 self.control.loaded(rel)
             else:

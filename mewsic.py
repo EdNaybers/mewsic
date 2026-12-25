@@ -18,15 +18,43 @@ def _log_to_file():
     try:
         from mew import config
         path = config.data_path("mewsic.log")
-        if os.path.exists(path) and os.path.getsize(path) > 2_000_000:
-            os.replace(path, path + ".old")
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-        os.dup2(fd, 1); os.dup2(fd, 2)
-        sys.stdout = os.fdopen(1, "w", buffering=1); sys.stderr = os.fdopen(2, "w", buffering=1)
+        try:
+            if os.path.exists(path) and os.path.getsize(path) > 2_000_000:
+                os.replace(path, path + ".old")
+        except OSError:
+            pass                    # held by a Mewsic that is running: it goes on being written to
+        if os.name == "nt":
+            # A window program on Windows has no output at all. Its own messages and those of GTK and GStreamer (which write through
+            # the C library, not through Python) are both pointed at the log.
+            import ctypes
+            crt = ctypes.CDLL("ucrtbase")
+            crt.__acrt_iob_func.restype = ctypes.c_void_p; crt.__acrt_iob_func.argtypes = [ctypes.c_uint]
+            crt._wfreopen.restype = ctypes.c_void_p; crt._wfreopen.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_void_p]
+            crt._fileno.argtypes = [ctypes.c_void_p]; crt.setvbuf.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_size_t]
+            fds = []
+            for n in (1, 2):
+                f = crt.__acrt_iob_func(n)
+                if not crt._wfreopen(path, "a", f):
+                    return
+                crt.setvbuf(f, None, 4, 0)            # _IONBF: every message reaches the file at once
+                fds.append(crt._fileno(f))
+            try:                                      # the helper programs Mewsic starts write their messages there as well
+                import msvcrt
+                k = ctypes.windll.kernel32
+                k.SetStdHandle.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+                k.SetStdHandle(0xFFFFFFF5, msvcrt.get_osfhandle(fds[0])); k.SetStdHandle(0xFFFFFFF4, msvcrt.get_osfhandle(fds[1]))
+            except Exception:
+                pass
+            sys.stdout = os.fdopen(fds[0], "w", buffering=1, encoding="utf-8", errors="replace", newline="\n", closefd=False)
+            sys.stderr = os.fdopen(fds[1], "w", buffering=1, encoding="utf-8", errors="replace", newline="\n", closefd=False)
+        else:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+            os.dup2(fd, 1); os.dup2(fd, 2)
+            sys.stdout = os.fdopen(1, "w", buffering=1); sys.stderr = os.fdopen(2, "w", buffering=1)
         import time
         print(f"\n--- Mewsic started {time.strftime('%Y-%m-%d %I:%M %p')} ---")
         import faulthandler
-        faulthandler.enable(2)          # should Mewsic ever go down hard, the log says where it was
+        faulthandler.enable(sys.stderr)          # should Mewsic ever go down hard, the log says where it was
     except Exception:
         pass
 
@@ -44,7 +72,11 @@ def check():
     """What Mewsic needs from the system, one line each. The exit code is 0 when it can run."""
     import platform, shutil, ctypes
     from mew import config
-    print(f"Mewsic {config.VERSION}  |  Python {platform.python_version()}  |  {platform.freedesktop_os_release().get('PRETTY_NAME', '') if hasattr(platform, 'freedesktop_os_release') else ''}")
+    try:
+        system = platform.freedesktop_os_release().get("PRETTY_NAME", "")
+    except (OSError, AttributeError):
+        system = platform.platform()
+    print(f"Mewsic {config.VERSION}  |  Python {platform.python_version()}  |  {system}")
     good = True
     def say(ok, what, needed=True):
         nonlocal good
@@ -63,17 +95,20 @@ def check():
         for e in ("playbin3", "flacdec", "spectrum", "volume", "audioconvert"):
             if not Gst.ElementFactory.find(e):
                 say(False, f"GStreamer's {e}")
-        say(bool(Gst.ElementFactory.find("pulsesink")), "sound output through PipeWire or PulseAudio", False)
-        for ext in (".mp3", ".m4a", ".aac", ".ape", ".aiff", ".wma"):
+        if os.name == "nt":
+            say(bool(player.win_sink()), "sound output through Windows' sound system" + (f" ({player.win_sink()})" if player.win_sink() else ""))
+        else:
+            say(bool(Gst.ElementFactory.find("pulsesink")), "sound output through PipeWire or PulseAudio", False)
+        for ext in (".mp3", ".m4a", ".aac", ".ape", ".aiff", ".wma") + ((".ogg", ".opus", ".wav", ".wv", ".dsf", ".mka") if os.name == "nt" else ()):
             lack = player.lacking({"track": {"path": "x" + ext}})
-            say(not lack, f"{ext[1:].upper()} files" + (f": package {player._READERS[ext][1]}" if lack else ""), False)
+            say(not lack, f"{ext[1:].upper()} files" + (f": package {player._READERS[ext][1]}" if lack and os.name != "nt" else ""), os.name == "nt")
     except Exception as e:
         say(False, f"GTK 4 and GStreamer for Python: {type(e).__name__}: {e}")
     say(bool(shutil.which("ffmpeg")), "ffmpeg (measures loudness)", False)
     try:
         from mew import milkdrop
         ctypes.CDLL(os.path.join(milkdrop.LIBDIR, milkdrop.LIB))
-        say(os.path.isdir(milkdrop.PRESET_ROOT), "MilkDrop engine and presets", False)
+        say(milkdrop.have_presets(), "MilkDrop engine and presets", False)
     except Exception as e:
         say(False, f"MilkDrop: {e}", False)
     return 0 if good else 1
@@ -86,6 +121,19 @@ if __name__ == "__main__":
         from mew import config
         print(f"Mewsic {config.VERSION}" if sys.argv[1] in ("--version", "-v") else USAGE, end="\n" if "v" in sys.argv[1] else "")
         sys.exit(0)
+    if os.name == "nt":
+        # Mewsic.exe told the Python inside it where its own files are. Programs Mewsic starts later (a browser for a link, an
+        # editor for a text) must not inherit that: with it, another program written in Python would look for its files here.
+        for name in [k for k in os.environ if k.upper().startswith("PYTHON")]:
+            os.environ.pop(name, None)
+    if "--after" in sys.argv[1:-1]:          # started by a Mewsic that is closing (after a restore): wait until it has gone
+        i = sys.argv.index("--after")
+        from mew import plat
+        try:
+            plat.wait_gone(int(sys.argv[i + 1]))
+        except ValueError:
+            pass
+        del sys.argv[i:i + 2]
     _log_to_file()
     from mew import config
     from gi.repository import GLib

@@ -12,7 +12,7 @@ Mewsic runs, so no day's changes go without a copy for longer than that.
 Kept: the last 7 days, then one a week for 4 more weeks, plus the three newest made before an upgrade or a restore.
 """
 import os, io, json, time, shutil, sqlite3, tarfile, threading, datetime
-from . import config
+from . import config, plat
 
 PREFIX, SUFFIX = "mewsic-backup-", ".tar.gz"
 FILES = ("settings.json", "session.json", "position.json")
@@ -162,7 +162,7 @@ def make(d, label="", data_dir=None):
                 names = tar.getnames()
                 if "library.db" not in names or tar.getmember("library.db").size != os.path.getsize(os.path.join(tmp, "library.db")):
                     raise RuntimeError("the backup file did not read back correctly")
-            os.replace(part, os.path.join(d, name))
+            plat.replace(part, os.path.join(d, name))
             kept = 0
             for sub in ("art", "lyrics"):
                 if os.path.isdir(os.path.join(data_dir, sub)):
@@ -287,7 +287,7 @@ def prepare_restore(path, data_dir=None, with_settings=False):
             json.dump({"from": os.path.basename(path), "when": _when(os.path.basename(path)), "with_settings": bool(with_settings), "tracks": meta["tracks"]}, f)
         final = os.path.join(data_dir, PENDING)
         shutil.rmtree(final, ignore_errors=True)
-        os.replace(stage, final)
+        plat.replace(stage, final)
         return meta
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
@@ -314,7 +314,7 @@ def apply_pending(data_dir=None, d=None):
             if os.path.exists(cur):
                 shutil.move(cur, os.path.join(aside, f))
         for f in moving:
-            os.replace(os.path.join(pend, f), os.path.join(data_dir, f))
+            plat.replace(os.path.join(pend, f), os.path.join(data_dir, f))
         mirror = os.path.join(d, "covers-and-lyrics")
         for sub in ("art", "lyrics"):                            # fetched covers and lyrics that have gone missing come back too
             if os.path.isdir(os.path.join(mirror, sub)):
@@ -328,7 +328,7 @@ def apply_pending(data_dir=None, d=None):
         olds = sorted(x for x in os.listdir(d) if x.startswith("replaced-"))
         for x in olds[:-2]:                                      # keep the two newest "replaced" folders
             shutil.rmtree(os.path.join(d, x), ignore_errors=True)
-        when = time.strftime("%b %-d, %-I:%M %p", time.localtime(note["when"])) if note.get("when") else note.get("from", "")
+        when = plat.strftime("%b %-d, %-I:%M %p", time.localtime(note["when"])) if note.get("when") else note.get("from", "")
         return f"Restored the backup from {when}: {note.get('tracks', '?')} tracks" + (", with its settings" if note.get("with_settings") else "") + \
                f". What it replaced is kept in {aside}."
     except Exception as e:
@@ -345,9 +345,9 @@ def fmt_when(ts, now=None):
     """'today 9:02 AM', 'yesterday 3:00 AM', 'Tue Dec 15, 3:00 AM'."""
     now = now or time.time()
     day = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))
-    clock = time.strftime("%-I:%M %p", time.localtime(ts))
+    clock = plat.strftime("%-I:%M %p", time.localtime(ts))
     if day(ts) == day(now):
         return f"today {clock}"
     if day(ts) == day(now - 86400):
         return f"yesterday {clock}"
-    return time.strftime("%a %b %-d", time.localtime(ts)) + f", {clock}"
+    return plat.strftime("%a %b %-d", time.localtime(ts)) + f", {clock}"

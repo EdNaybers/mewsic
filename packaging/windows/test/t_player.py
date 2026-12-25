@@ -1,0 +1,173 @@
+"""The sound engine without a window: every kind of file starts, runs and ends; one track follows another without a gap;
+the visualizers' ear (the spectrum) hears the right note. On Windows also: the real way out through Windows' sound
+system, when the machine has a sound device (the test machines get a virtual one)."""
+import os, sys, time, math
+import wintest as W
+from wintest import ok, group, attempt
+
+REAL = "--real" in sys.argv
+if not REAL:
+    os.environ["MEWSIC_TEST_SINK"] = "fakesink sync=true"
+else:
+    os.environ.pop("MEWSIC_TEST_SINK", None)
+import gi
+gi.require_version("Gst", "1.0"); gi.require_version("GstController", "1.0")
+from gi.repository import Gst, GLib
+Gst.init(None)
+from mew import player as P, tags, plat
+
+ctx = GLib.MainContext.default()
+
+
+def wait(cond, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        while ctx.pending():
+            ctx.iteration(False)
+        if cond():
+            return True
+        time.sleep(0.01)
+    return bool(cond())
+
+
+class Settings(dict):
+    def get(self, k, default=None):
+        return dict.get(self, k, {"output_mode": "system", "output_device": "", "volume": 0.9, "native_rate": False}.get(k, default))
+
+
+E = W.expected()
+print("GStreamer", Gst.version_string(), "| sink for this run:", os.environ.get("MEWSIC_TEST_SINK") or (P.win_sink() if W.WIN else "the sound system"))
+events = []
+pl = P.Player(Settings())
+pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+pl.connect("ended", lambda _p: events.append(("end", "")))
+pl.connect("error", lambda _p, msg, plan: events.append(("error", f"{msg} [{(plan or {}).get('track', {}).get('title')}]")))
+pl.connect("want-next", lambda _p: events.append(("want-next", "")))
+
+
+def plan(x, n=[0]):
+    p = W.music(x["rel"])
+    t = tags.read_tags(p); t["path"] = p; n[0] += 1; t["id"] = n[0]
+    return {"uri": Gst.filename_to_uri(p), "qid": n[0], "track": t, "gain_db": 0.0}
+
+
+def has(kind, text=None):
+    return any(e[0] == kind and (text is None or e[1] == text) for e in events)
+
+
+if not REAL:
+    group("every kind of file plays from its start to its end")
+    for x in E["tracks"]:
+        if x["artist"] not in ("The Format Zoo", "Björk Ünïcode Ensemble", "Hi-Res Trio", "日本語アーティスト") and x["trackno"] != 1:
+            continue
+        lack = P.lacking({"track": {"path": W.music(x["rel"])}})
+        if not ok(lack is None, f"{x['kind']}: a reader for it is there", str(lack)):
+            continue
+        del events[:]
+        pp = plan(x)
+        pl.play(pp)
+        started = wait(lambda: has("start") or has("error"), 12)
+        moved = started and wait(lambda: pl.position() >= 1.0 or has("error"), 6)
+        dur = pl.duration()
+        ok(started and moved and not has("error"), f"{x['kind']}: starts and runs", f"{[e for e in events if e[0] != 'want-next']} position {pl.position():.2f} of {dur:.2f}")
+        if started and not has("error"):
+            pl.seek(max(0.0, x["seconds"] - 0.8))
+            ended = wait(lambda: has("end") or has("error"), 8)
+            ok(ended and not has("error"), f"{x['kind']}: a jump near the end, and it ends by itself", f"{events[-2:]}")
+        pl.stop()
+        wait(lambda: False, 0.15)
+
+    group("one track after another without a gap")
+    parts = [x for x in E["tracks"] if x["artist"] == "Gapless Works"]
+    del events[:]
+    plans = [plan(x) for x in parts]
+    pl.play(plans[0]); pl.set_upcoming(plans[1:])
+    ok(wait(lambda: has("start", parts[0]["title"]), 10), "part 1 starts")
+    t0 = time.time()
+    got2 = wait(lambda: has("start", parts[1]["title"]) or has("error") or has("end"), 12)
+    t2 = time.time() - t0
+    ok(got2 and has("start", parts[1]["title"]) and not has("end"), "part 2 follows without the player stopping in between", f"{t2:.1f} s after part 1 began; {events}")
+    pl.set_upcoming(plans[2:])
+    got3 = wait(lambda: has("start", parts[2]["title"]) or has("error") or has("end"), 12)
+    ok(got3 and has("start", parts[2]["title"]) and not has("end"), "and part 3 after it")
+    ok(wait(lambda: has("end"), 12), "after the last part it ends", str(events[-3:]))
+    ok(has("want-next"), "the player asked for the next track ahead of time")
+    pl.stop()
+
+    group("what the visualizers hear")
+    x = next(x for x in E["tracks"] if x.get("hz") == 440)
+    del events[:]
+    pl.want_spectrum("test", 30)
+    pl.play(plan(x))
+    wait(lambda: pl.position() > 1.2 or has("error"), 10)
+    wait(lambda: pl.spectrum_raw is not None, 3)
+    raw = pl.spectrum_raw
+    if ok(raw is not None and len(raw) > 100, "the engine reports what frequencies are sounding", f"{None if raw is None else len(raw)} values"):
+        peak = max(range(len(raw)), key=lambda i: raw[i])
+        hz = (peak + 0.5) * (x["rate"] / 2) / len(raw)
+        ok(abs(hz - 440) < 60, "a 440 Hz tone shows at 440 Hz", f"strongest at {hz:.0f} Hz, {raw[peak]:.1f} dB")
+    ok(pl.bass() >= 0.0, "the header cat's bass reading works", f"{pl.bass():.2f}")
+    pl.want_spectrum("test", 0)
+    pl.stop()
+else:
+    group("Windows' sound outputs")
+    outs = P.list_outputs()
+    print("sink element:", P.win_sink(), "| outputs:", [(o["label"], o["default"]) for o in outs["shared"]], "| default:", outs["default"])
+    ok(bool(P.win_sink()), "a way out to Windows' sound system exists in this build", P.win_sink())
+    need = bool(os.environ.get("MEWSIC_TEST_NEED_SOUND"))
+    if not outs["shared"] and not need:
+        print("NOTE this machine has no sound output: the real way out could not be tried here")
+    else:
+        ok(bool(outs["shared"]), "Windows lists at least one sound output")
+        ok(any(o["default"] for o in outs["shared"]), "and one of them is the default one")
+        x = next(x for x in E["tracks"] if x.get("hz") == 440)
+        # a listener on what the default output plays ("loopback"), to prove that sound really arrives there
+        heard = []
+        cap = None
+        try:
+            cap = Gst.parse_launch("wasapi2src loopback=true low-latency=false ! audioconvert ! level interval=100000000 post-messages=true ! fakesink sync=false")
+            bus = cap.get_bus(); bus.add_signal_watch()
+            def on_level(_b, m):
+                s = m.get_structure()
+                if s is not None and s.get_name() == "level":
+                    try:
+                        heard.append(max(s.get_value("rms")))
+                    except Exception:
+                        txt = s.to_string(); i = txt.find("rms=("); j = txt.find("}", i)
+                        vals = [float(v) for v in txt[txt.find("{", i) + 1:j].split(",")] if i >= 0 else []
+                        if vals:
+                            heard.append(max(vals))
+            bus.connect("message::element", on_level)
+            cap.set_state(Gst.State.PLAYING)
+        except Exception as e:
+            print("NOTE no listener on the output:", e)
+        wait(lambda: False, 1.0)
+        silent = list(heard); del heard[:]
+        del events[:]
+        pl.play(plan(x))
+        started = wait(lambda: has("start") or has("error"), 12)
+        moved = started and wait(lambda: pl.position() >= 2.5 or has("error"), 8)
+        ok(started and moved and not has("error"), "a tone plays through Windows' sound system", f"{events} position {pl.position():.2f}, output lost: {pl.output_lost}")
+        rate = pl.sink_rate()
+        ok(rate > 8000, "the output says at what rate it takes the sound", f"{rate} Hz for a {x['rate']} Hz file")
+        loud = list(heard)
+        if cap is not None and (loud or silent):
+            ok(bool(loud) and max(loud) > -45, "and the sound really arrives at the output (heard back from it)", f"while playing: {max(loud) if loud else None:.1f} dB; before: {max(silent) if silent else float('nan'):.1f} dB")
+        else:
+            print("NOTE nothing could be heard back from the output (no loopback on this machine)")
+        hi = next(x for x in E["tracks"] if x.get("rate") == 96000)
+        del events[:]
+        pl.play(plan(hi))
+        ok(wait(lambda: pl.position() >= 1.5 or has("error"), 12) and not has("error"), "a 96 kHz, 24 bit file plays through it as well (converted to the output's rate if need be)", f"{events} at {pl.sink_rate()} Hz")
+        pl.pause(); wait(lambda: pl.state == "paused", 3)
+        p0 = pl.position(); wait(lambda: False, 0.6)
+        ok(pl.state == "paused" and abs(pl.position() - p0) < 0.05, "pause holds")
+        pl.resume()
+        ok(wait(lambda: pl.state == "playing" and pl.position() > p0 + 0.3, 4), "and playing goes on")
+        pl.stop()
+        if cap is not None:
+            cap.set_state(Gst.State.NULL)
+
+pl.shutdown()
+ok(not pl.stuck, "the engine shuts down cleanly")
+W.done()

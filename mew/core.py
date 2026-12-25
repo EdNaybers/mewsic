@@ -3,7 +3,7 @@ import os, json, random, time, itertools, threading
 import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GObject, GLib, Gst
-from . import config, loudness, backup, genres, opened
+from . import config, plat, loudness, backup, genres, opened
 from .db import Database, SCHEMA_VER
 from .scanner import Scanner
 from .player import Player
@@ -77,7 +77,7 @@ class Core(GObject.GObject):
         self.player.connect("state", lambda _p, st: self.emit("state", st))
         self.settings.on_change(self._on_setting)
         self._load_session()
-        if self.settings.get("native_rate"):   # in case an earlier run ended without releasing the sound system's rate
+        if self.settings.get("native_rate") and not plat.WIN:   # in case an earlier run ended without releasing the sound system's rate
             import threading, subprocess
             threading.Thread(target=lambda: subprocess.run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"], capture_output=True), daemon=True).start()
         GLib.timeout_add_seconds(10, self._tick)
@@ -433,7 +433,7 @@ class Core(GObject.GObject):
 
     def _on_error(self, _p, message, plan):
         if self.player.output_lost and not self.player.exclusive:
-            return self.notify(f"Nothing can play right now: the sound system (PipeWire or PulseAudio) does not take the sound ({message.rstrip('. ')}). Press Play again when it is back, or pick another output in Settings.", "warn")
+            return self.notify(f"Nothing can play right now: {'Windows sound' if plat.WIN else 'the sound system (PipeWire or PulseAudio)'} does not take the sound ({message.rstrip('. ')}). Press Play again when it is back, or pick another output in Settings.", "warn")
         name = (plan or {}).get("track", {}).get("title", "this track")
         hint = " Exclusive output needs the sound card to itself: is another app playing sound? You can switch the output back in Settings." if self.player.exclusive else ""
         self.notify(f"Could not play {name}: {message}{hint}", "warn")
@@ -973,7 +973,7 @@ class Core(GObject.GObject):
                     elif s.get("odd") and (not quiet or s["added"]):
                         k = len(s["odd"]); print("names that are not valid text, left out:", *s["odd"][:200], sep="\n  ")
                         self.notify(f"{k} file{'s' if k != 1 else ''} or folder{'s' if k != 1 else ''} left out, because the name is not valid text (it was written in an old encoding), for example "
-                                    f"{os.path.basename(s['odd'][0])}. Rename {'them' if k != 1 else 'it'} in the file manager and Mewsic finds {'them' if k != 1 else 'it'} at the next check.", "warn")
+                                    f"{os.path.basename(s['odd'][0])}. Rename {'them' if k != 1 else 'it'} in {plat.FILES} and Mewsic finds {'them' if k != 1 else 'it'} at the next check.", "warn")
                     elif s.get("unread"):
                         if not quiet or s["closed"] != self.db.meta("closed_told", []):          # said once, not at every start
                             self.db.set_meta("closed_told", s["closed"])
@@ -1006,11 +1006,7 @@ class Core(GObject.GObject):
     def _tick(self):
         self._ticks = getattr(self, "_ticks", 0) + 1
         if self._ticks % 6 == 0:       # once a minute: hand memory that was freed back to the system
-            try:
-                import ctypes
-                ctypes.CDLL("libc.so.6").malloc_trim(0)
-            except Exception:
-                pass
+            plat.trim_memory()
         if self._session_dirty:
             self._session_dirty = False
             self.save_session()
@@ -1040,7 +1036,7 @@ class Core(GObject.GObject):
         p = config.data_path(name)
         with open(p + ".tmp", "w") as f:
             json.dump(data, f)
-        os.replace(p + ".tmp", p)
+        plat.replace(p + ".tmp", p)
 
     def _load_session(self):
         try:

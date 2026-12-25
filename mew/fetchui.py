@@ -3,7 +3,7 @@ import os, hashlib, threading, urllib.error
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
-from . import config, online
+from . import config, online, plat
 from .art import pixbuf_from_bytes
 from .widgets import named, label, button, Cover, clear
 
@@ -63,7 +63,7 @@ def _save_image(data, base, tidy=True):
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as f:
         f.write(payload)
-    os.replace(tmp, path)
+    plat.replace(tmp, path)
     if tidy:
         for other in (".jpg", ".png", ".webp"):
             if other != ext:

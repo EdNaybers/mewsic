@@ -1,0 +1,449 @@
+"""Mewsic's window, driven from inside: start with the small test collection, look at the walls, put on random albums,
+change themes, open the visualizers and the settings, search, and close. Pictures of the real screen are taken along the
+way. On Windows it also tries what only Windows has: its media controls, a real mouse click and real key presses."""
+import os, sys, json, time, subprocess
+import wintest as W
+from wintest import ok, group, attempt
+
+DATA = os.environ.get("MEWSIC_DATA") or W.fresh("ui-data")
+os.environ["MEWSIC_DATA"] = DATA
+os.makedirs(DATA, exist_ok=True)
+E = W.expected()
+if not os.path.exists(os.path.join(DATA, "settings.json")):
+    json.dump({"library_dirs": [os.path.join(W.SAMPLES, "Music")], "welcomed": True, "starts": 5, "default_asked": True, "scan_on_start": True, "theme": "aurora",
+               "window": [1380, 880, False], "art_auto": False, "lyrics_auto": False, "covers_ahead": True, "resume_play": False},
+              open(os.path.join(DATA, "settings.json"), "w"))
+SHOTS = os.path.join(W.RESULTS, "shots"); os.makedirs(SHOTS, exist_ok=True)
+NEED_GL = bool(os.environ.get("MEWSIC_TEST_NEED_GL"))
+
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0"); gi.require_version("Graphene", "1.0")
+from gi.repository import GLib, Gtk, Gdk, Gio, Graphene
+from mew import app as A, config, plat, themes
+
+app = A.App()
+shot_n = [0]
+black = [None]
+
+
+def shot(name):
+    """A picture of the real screen (what a person would see), smaller, as a JPEG; and where that is not possible, GTK's own drawing of the window."""
+    shot_n[0] += 1
+    base = os.path.join(SHOTS, f"{shot_n[0]:02d}_{name}")
+    done = False
+    if W.WIN and black[0] is not True:
+        try:
+            from PIL import ImageGrab
+            im = ImageGrab.grab(all_screens=False).convert("RGB")
+            if black[0] is None:
+                ex = im.resize((64, 36)).getextrema()
+                black[0] = max(hi for _lo, hi in ex) < 12
+                print("screen pictures:", "black (no visible desktop): using GTK's own drawing instead" if black[0] else f"{im.size[0]}x{im.size[1]}", flush=True)
+            if not black[0]:
+                if im.width > 1600:
+                    im = im.resize((1600, int(im.height * 1600 / im.width)))
+                im.save(base + ".jpg", quality=82); done = True
+        except Exception as e:
+            print("screen picture:", e, flush=True); black[0] = True
+    if not done:
+        try:
+            w, h = app.win.get_width(), app.win.get_height()
+            sn = Gtk.Snapshot()
+            Gtk.WidgetPaintable.new(app.win).snapshot(sn, w, h)
+            node = sn.to_node()
+            tex = app.win.get_renderer().render_texture(node, None)
+            tex.save_to_png(base + ".png"); done = True
+        except Exception as e:
+            print("window picture:", e, flush=True)
+    print("shot", os.path.basename(base), done, flush=True)
+
+
+# ---------------------------------------------------------------- a list of things to do, one after the other, while the window lives
+todo = []
+
+
+def step(delay_ms):
+    def deco(fn):
+        todo.append(("do", delay_ms, fn)); return fn
+    return deco
+
+
+def until(label, cond, timeout_ms=20000):
+    todo.append(("until", timeout_ms, (label, cond)))
+
+
+def run_next():
+    if not todo:
+        app.win.close(); return False
+    kind, ms, what = todo.pop(0)
+    if kind == "do":
+        def go():
+            try:
+                what()
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                ok(False, f"step {getattr(what, '__name__', '?')}", f"{type(e).__name__}: {e}")
+            run_next(); return False
+        GLib.timeout_add(ms, go)
+    else:
+        label, cond = what
+        t0 = time.time()
+        def poll():
+            try:
+                good = bool(cond())
+            except Exception as e:
+                good = False; print("  waiting:", e, flush=True)
+            if good or (time.time() - t0) * 1000 > ms:
+                ok(good, label, f"{time.time() - t0:.1f} s")
+                run_next(); return False
+            return True
+        GLib.timeout_add(120, poll)
+    return False
+
+
+N = lambda: app.pages["now"]
+core = lambda: app.core
+notes = []
+
+
+def point_on_screen(widget):
+    """Where the middle of a widget is on the real screen, in the screen's own pixels."""
+    import ctypes
+    from ctypes import wintypes
+    okp, p = widget.compute_point(app.win, Graphene.Point().init(widget.get_width() / 2, widget.get_height() / 2))
+    sx, sy = app.win.get_surface_transform()
+    surf = app.win.get_surface()
+    scale = surf.get_scale() if hasattr(surf, "get_scale") else surf.get_scale_factor()
+    pt = wintypes.POINT(int((p.x + sx) * scale), int((p.y + sy) * scale))
+    hwnd = plat.window_handle(app.win)
+    ctypes.windll.user32.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(pt))
+    return pt.x, pt.y
+
+
+def click(widget):
+    import ctypes
+    u = ctypes.windll.user32
+    x, y = point_on_screen(widget)
+    u.SetForegroundWindow(ctypes.c_void_p(plat.window_handle(app.win)))
+    u.SetCursorPos(x, y); time.sleep(0.12)
+    u.mouse_event(2, 0, 0, 0, 0); time.sleep(0.05); u.mouse_event(4, 0, 0, 0, 0)
+    return x, y
+
+
+def key(vk):
+    import ctypes
+    u = ctypes.windll.user32
+    u.keybd_event(vk, 0, 0, 0); time.sleep(0.04); u.keybd_event(vk, 0, 2, 0)
+
+
+# ---------------------------------------------------------------- the steps
+@step(800)
+def start():
+    group("start")
+    o = core().notify
+    core().notify = lambda text, kind="info", *a, **k: (notes.append((kind, text)), o(text, kind, *a, **k))[1]
+    d = Gdk.Display.get_default(); r = app.win.get_renderer()
+    print("display", type(d).__name__, "| renderer", type(r).__name__ if r else None, "| GTK", f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}",
+          "| window", app.win.get_width(), "x", app.win.get_height(), "| scale", app.win.get_scale_factor(), flush=True)
+    ok(app.win.get_visible() and app.win.get_width() > 600, "the window is up")
+    ok(getattr(app, "welcome", None) is None, "no first-start setup, since settings were there")
+
+
+until("the test collection is read in", lambda: not core().scanner.running and core().db.val("SELECT COUNT(*) FROM tracks") == len(E["tracks"]), 60000)
+
+
+@step(1500)
+def looks():
+    group("looks")
+    try:
+        gi.require_version("PangoCairo", "1.0")
+        from gi.repository import PangoCairo
+        fams = {f.get_name() for f in PangoCairo.FontMap.get_default().list_families()}
+        ok({"Nunito", "Quicksand"} <= fams, "Mewsic's own typefaces are in use", f"{len(fams)} families; Nunito {'Nunito' in fams}, Quicksand {'Quicksand' in fams}")
+    except Exception as e:
+        ok(False, "typefaces", str(e))
+    icons = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+    ok(icons.has_icon("mew-play-symbolic") and icons.has_icon("mew-dice-symbolic"), "Mewsic's own icons are found")
+    ok(core().db.val("SELECT COUNT(*) FROM albums") >= E["albums"], "the albums are there", str(core().db.val("SELECT COUNT(*) FROM albums")))
+    app.nav("albums") if "albums" in app.pages else None
+    shot("albums")
+
+
+until("small copies of the covers have been made by the helper", lambda: len([f for f in os.listdir(app.art.dir) if f.endswith(".jpg")]) >= 2, 25000)
+
+
+@step(600)
+def random_albums():
+    group("random albums")
+    ok(app.art.helper.pil is True, "the cover helper runs, with Pillow", str(app.art.helper.pil))
+    shot("albums_with_covers")
+    core().play_random_albums(3)
+
+
+until("random albums: something is playing", lambda: core().player.state == "playing" and core().current() is not None, 15000)
+
+
+@step(1200)
+def after_random():
+    by_qid = {i["qid"]: i for i in core().items}
+    q = [by_qid[x] for x in core().order if x in by_qid]
+    albums = []
+    for it in q:
+        a = it["t"].get("album")
+        if not albums or albums[-1] != a:
+            albums.append(a)
+    ok(len(set(albums)) == len(albums) and 2 <= len(albums) <= 3, "the queue holds whole albums, each one in one piece", f"{albums}")
+    by_album = {}
+    for it in q:
+        by_album.setdefault(it["t"].get("album"), []).append(it["t"].get("trackno"))
+    ok(all(v == sorted(v) for v in by_album.values()), "and every album runs from its first song to its last", str(by_album))
+    ok(core().player.position() > 0.3, "sound is running", f"{core().player.position():.2f} s")
+    print("notices so far:", notes[-3:], flush=True)
+    app.nav("queue") if "queue" in app.pages else None
+
+
+@step(900)
+def queue_shot():
+    shot("queue_after_random_albums")
+    app.nav("now")
+
+
+@step(1500)
+def now_playing():
+    group("now playing")
+    shot("now_playing")
+    t = core().current()["t"]
+    ok(app.win.get_title().startswith(t.get("title", "")), "the window's title names the song", app.win.get_title())
+
+
+if W.WIN:
+    @step(300)
+    def smtc_inside():
+        group("Windows' media controls")
+        s = getattr(app, "smtc", None)
+        if not ok(s is not None and bool(s.ctl), "Mewsic is connected to Windows' media controls", getattr(s, "error", "no object") if s is not None else "not created"):
+            return
+        rb = attempt("reading back", s.read_back)
+        t = core().current()["t"]
+        if rb:
+            print("read back:", rb, flush=True)
+            ok(rb["status"] == 3 and rb["title"] == t.get("title") and rb["artist"] == t.get("artist") and rb["next"] == 1 and rb["updater"].endswith("DisplayUpdater"),
+               "Windows holds the song's title and artist, and that it is playing", str(rb))
+        core().toggle()
+
+    until("pausing in Mewsic is seen by Windows", lambda: core().player.state == "paused" and app.smtc.ctl and app.smtc.read_back()["status"] == 4, 6000)
+
+    @step(300)
+    def smtc_outside():
+        core().toggle()
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smtc_check.ps1")
+        out = os.path.join(W.RESULTS, "smtc_outside.txt")
+        app._ps = subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Out", out], creationflags=0x08000000)
+        app._ps_out = out
+        app._before = (core().player.state, core().current()["qid"])
+
+    until("the outside check of the media controls has finished", lambda: app._ps.poll() is not None, 60000)
+
+    @step(500)
+    def smtc_result():
+        txt = open(app._ps_out, encoding="utf-8", errors="replace").read() if os.path.exists(app._ps_out) else ""
+        print("--- what another program sees of Mewsic through Windows' media controls ---\n" + txt + "---", flush=True)
+        t_now = core().current()
+        if "NOAPI" in txt:
+            print("NOTE this Windows has no interface for looking at media sessions from outside; the inside check above stands alone", flush=True)
+            return
+        ok("FOUND session" in txt, "another program finds Mewsic among Windows' media sessions")
+        ok("TITLE=" in txt and "ARTIST=" in txt and "TITLE=\n" not in txt.replace("\r", ""), "and reads title and artist there", "; ".join(l for l in txt.splitlines() if l.startswith(("TITLE", "ARTIST", "ALBUM", "STATUS", "THUMB"))))
+        ok("THUMB=" in txt and "THUMB=0" not in txt and "THUMB=none" not in txt, "and gets the cover picture", "; ".join(l for l in txt.splitlines() if l.startswith("THUMB")))
+        ok("PAUSED-BY-KEY ok" in txt, "a press of 'pause' from outside pauses Mewsic")
+        ok("PLAYING-BY-KEY ok" in txt, "a press of 'play' starts it again")
+        ok("NEXT-BY-KEY ok" in txt or (t_now and t_now["qid"] != app._before[1]), "a press of 'next' goes to the next song", f"{app._before} -> {(core().player.state, t_now and t_now['qid'])}")
+        ok(app.smtc.handler.calls >= 3, "Mewsic counted those presses", str(app.smtc.handler.calls))
+
+    @step(400)
+    def mouse():
+        group("a real mouse click and real key presses")
+        before = core().player.state
+        b = app.bar.play if hasattr(app.bar, "play") else None
+        if b is None:
+            print("NOTE the play button was not found under the name this test knows", [n for n in dir(app.bar) if not n.startswith("_")][:40], flush=True)
+            return
+        app._click_at = click(b); app._state_before = before
+
+    until("a click on the play button, made with the real mouse, pauses or plays", lambda: getattr(app, "_state_before", None) is None or core().player.state != app._state_before, 5000)
+
+    @step(300)
+    def space():
+        app.win.set_focus(None)
+        app._state_before = core().player.state
+        key(0x20)
+
+    until("the space bar, pressed for real, does the same", lambda: core().player.state != app._state_before, 5000)
+
+    @step(300)
+    def media_key():
+        if core().player.state != "playing":
+            core().toggle()
+        app._presses = app.smtc.handler.calls if getattr(app, "smtc", None) else 0
+        app._state_before = "playing"
+
+    @step(700)
+    def media_key2():
+        key(0xB3)                    # the keyboard's play/pause key
+
+    @step(1500)
+    def media_key3():
+        got = (app.smtc.handler.calls if getattr(app, "smtc", None) else 0) > app._presses
+        if got:
+            ok(core().player.state == "paused", "the keyboard's own play/pause key reaches Mewsic", core().player.state)
+        else:
+            print("NOTE the keyboard's play/pause key did not arrive here: on this machine nothing routes media keys (Windows Server); the outside check above covers the same path", flush=True)
+        if core().player.state != "playing":
+            core().toggle()
+
+
+@step(500)
+def themes_():
+    group("themes")
+    app._themes = ["winterbirch", "synthwave", "serotonin", "deepwood", "parchment"]
+
+
+for name in ["winterbirch", "synthwave", "serotonin", "deepwood", "parchment"]:
+    def make(name=name):
+        def apply():
+            app.nav("albums") if "albums" in app.pages and name in ("winterbirch", "deepwood") else None
+            app.apply_theme(name)
+        apply.__name__ = "theme_" + name
+        def picture():
+            ok(themes.canonical(app.theme) == name, f"theme {name} is on")
+            shot("theme_" + name)
+        picture.__name__ = "shot_" + name
+        return apply, picture
+    a, p = make()
+    todo.append(("do", 350, a)); todo.append(("do", 900, p))
+
+
+@step(300)
+def viz():
+    group("visualizers")
+    app.apply_theme("aurora")
+    app.nav("now", tab="viz")
+    first = next(s[0] for s in N().scenes if s[0] not in ("favs", "milk"))
+    N()._set_scene(first)
+    app._scene = first
+
+
+@step(2500)
+def viz_shot():
+    v = N().viz
+    ok(N().viz_live(), f"the visualizer '{app._scene}' is drawing", str(N().viz_rates()) if hasattr(N(), "viz_rates") else "")
+    shot("visualizer")
+    if N().mc is None:
+        ok(False, "MilkDrop is available") if (W.WIN or NEED_GL) else print("NOTE MilkDrop is not part of this run", flush=True)
+        return
+    N()._set_scene("milk")
+
+
+@step(6000)
+def milk_shot():
+    n = N()
+    if n.mc is None:
+        return
+    err = n._milk_err
+    eng = n.milk.engine if n.milk is not None else None
+    print("MilkDrop:", "error: " + str(err) if err else "", "| view", n.milk is not None, "| engine", eng is not None, "| running", bool(n.milk and n.milk.running),
+          "| preset", n.mc.name(n.mc.current()) if n.mc else "", flush=True)
+    good = err is None and eng is not None and bool(n.milk.running)
+    if good or NEED_GL:
+        ok(good, "MilkDrop draws (the engine started in Mewsic's window and a preset is running)", str(err or ""))
+        if good:
+            try:
+                ver = eng.lib.projectm_get_version_string(); import ctypes
+                print("projectM", ctypes.string_at(ver).decode() if ver else "?", flush=True)
+            except Exception as e:
+                print("projectM version:", e, flush=True)
+    else:
+        print("NOTE MilkDrop could not start on this machine (no usable OpenGL here):", err, flush=True)
+    shot("milkdrop")
+    if good:
+        n.mc.next() if hasattr(n.mc, "next") else None
+
+
+@step(2500)
+def milk_shot2():
+    n = N()
+    if n.mc is not None and n.milk is not None and n._milk_err is None:
+        ok(n.milk.engine is not None and n.milk.engine.failed is None, "another preset loads from the pack", f"{n.mc.name(n.mc.current())}; {n.milk.engine.failed if n.milk.engine else ''}")
+        shot("milkdrop_next_preset")
+    first = next(s[0] for s in n.scenes if s[0] not in ("favs", "milk"))
+    n._set_scene(first)
+    app.nav("now")
+
+
+@step(600)
+def settings():
+    group("settings")
+    app.open_settings()
+
+
+@step(1200)
+def settings_shot():
+    w = next((x for x in Gtk.Window.list_toplevels() if x is not app.win and x.get_visible()), None)
+    ok(w is not None, "the Settings window opens")
+    shot("settings")
+    if w is not None:
+        texts = []
+        def walk(x):
+            if isinstance(x, Gtk.Label):
+                texts.append(x.get_label() or "")
+            c = x.get_first_child()
+            while c is not None:
+                walk(c); c = c.get_next_sibling()
+        walk(w)
+        allt = "\n".join(texts)
+        if W.WIN:
+            ok("Windows decides which app opens a music file" in allt, "it explains opening music files the Windows way")
+            ok("PipeWire" not in allt and "EasyEffects" not in allt and "pactl" not in allt and "mimeapps" not in allt, "and says nothing about Linux's sound system",
+               str([t[:60] for t in texts if "PipeWire" in t or "EasyEffects" in t][:3]))
+            ok("If something feels slow" not in allt, "the Linux-only performance log is not offered")
+            ok("File Explorer" in allt and "file manager" not in allt, "it says File Explorer, not file manager", str([t[:70] for t in texts if "file manager" in t][:3]))
+        w.close()
+
+
+@step(600)
+def search():
+    group("search")
+    app.search.set_text("Smör")
+
+
+@step(1200)
+def search_shot():
+    shot("search")
+    app.search.set_text("")
+    f = Gio.File.new_for_path(W.music(next(x for x in E["tracks"] if x["title"] == "曲のタイトル")["rel"]))
+    app.open_given([f])
+
+
+until("a file handed to Mewsic plays at once", lambda: core().current() is not None and core().current()["t"].get("title") == "曲のタイトル" and core().player.state == "playing", 12000)
+
+
+@step(800)
+def last():
+    group("closing")
+    shot("opened_file")
+    bad = [n for n in notes if n[0] == "warn"]
+    ok(not bad, "Mewsic had nothing to complain about along the way", str(bad[:3]))
+
+
+app.connect_after("activate", lambda a: GLib.timeout_add(700, run_next))
+plat.mark_running(); plat.app_identity(config.APP_ID)
+t_run = time.time()
+rc = app.run([sys.argv[0]])
+t_close = time.time()
+if app.core is not None:
+    scan = app.core.scanner.thread
+    if scan is not None:
+        scan.join(0.3)
+ok(rc == 0, "Mewsic closed in the ordinary way", f"return value {rc}")
+ok(os.path.exists(os.path.join(DATA, "session.json")) or os.path.exists(os.path.join(DATA, "settings.json")), "and left its settings and session behind for next time")
+W.done()

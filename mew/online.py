@@ -6,6 +6,7 @@ or the matching automatic option is switched on in Settings.
 import os, re, json, time, threading, urllib.request, urllib.parse, urllib.error, difflib
 from .db import norm
 from .config import VERSION, HOMEPAGE
+from . import plat
 
 UA = f"Mewsic/{VERSION} ( {HOMEPAGE} )"          # the form MusicBrainz and LRCLIB ask for: who is asking, and where to complain
 _TEST_GAP = float(os.environ.get("MEWSIC_MB_GAP") or 1.1)     # for the test rig's stand-in server only; the real one always gets 1.1 s
@@ -26,9 +27,33 @@ class Stopped(Exception):
     """The user asked to stop while a request was waiting its turn."""
 
 
+_tls = []
+
+
+def _context():
+    """Whom to trust for https. Linux: what the system trusts (None means exactly that). Windows: what Windows trusts,
+    together with the list of certificate authorities that comes with Mewsic there, because the Python Mewsic runs on
+    cannot always read Windows' own list."""
+    if not _tls:
+        ctx = None
+        if plat.WIN:
+            try:
+                import ssl
+                ctx = ssl.create_default_context()
+                for p in (os.path.join(plat.HOME, "etc", "ssl", "cert.pem"), os.path.join(plat.HOME, "etc", "ssl", "certs", "ca-bundle.crt")):
+                    if plat.HOME and os.path.isfile(p):
+                        ctx.load_verify_locations(cafile=p)
+                        break
+            except Exception as e:
+                print("https:", e)
+                ctx = None
+        _tls.append(ctx)
+    return _tls[0]
+
+
 def http(url, timeout=15, accept_json=False):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json" if accept_json else "*/*"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=_context()) as r:
         return r.read()
 
 

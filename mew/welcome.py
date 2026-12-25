@@ -4,7 +4,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Gsk, Gio, GLib, GdkPixbuf, Graphene
-from . import config, themes, defaultapp
+from . import config, plat, themes, defaultapp
 from .scanner import walk
 from .widgets import label, button, clear, named, described, mark_on
 
@@ -154,7 +154,7 @@ class Welcome(Gtk.Window):
         self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); p.append(self.rows)
         b = button("plus", "Add a folder", tip="Pick a folder that holds music. Folders inside it are included.", cb=lambda: self._pick()); b.set_halign(Gtk.Align.START); p.append(b)
         p.append(label("Mewsic only reads your music. It never changes, renames or moves a file. What it keeps (its index, playlists, hearts and settings) is in "
-                       + config.DATA.replace(os.path.expanduser("~"), "~", 1) + ".", css=("dim", "small"), wrap=True))
+                       + plat.short_home(config.DATA) + ".", css=("dim", "small"), wrap=True))
         self._folders()
         return p
 
@@ -206,7 +206,7 @@ class Welcome(Gtk.Window):
         if not path:
             return
         path = os.path.normpath(path)
-        inside = lambda a, b: a == b or a.startswith(b.rstrip("/") + "/")
+        inside = plat.inside
         if any(inside(path, d) for d in self.dirs):
             return
         self.dirs = [d for d in self.dirs if not inside(d, path)] + [path]

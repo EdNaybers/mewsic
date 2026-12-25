@@ -5,7 +5,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gtk, Gdk, GLib, Graphene
-from . import lyrics as L, online, player as P
+from . import lyrics as L, online, plat, player as P
 from .widgets import mark_on, set_heart, add_button, allow_add, named_choice, PairLayout, zpx, wrap_row, label, button, icon, Cover, bind_album_cover, bind_album_cover_sized, unbind_cover, fmt_format, clear
 from .viz import VizWidget, SCENES, SCENE_IDS
 from . import milkdrop as MD
@@ -609,7 +609,7 @@ class NowPlaying(Gtk.Box):
             if self.dev_rate == rate:
                 text, tip = f"Sound system at {rate / 1000:g} kHz", "The sound system runs at this track's own sample rate: no resampling."
             else:
-                text, tip = f"Resampled to {self.dev_rate / 1000:g} kHz", f"The track is {rate / 1000:g} kHz, the sound system is running at {self.dev_rate / 1000:g} kHz, so it converts.\nTurn on 'Follow each track's sample rate' in Settings to avoid that."
+                text, tip = f"Resampled to {self.dev_rate / 1000:g} kHz", f"The track is {rate / 1000:g} kHz, the sound system is running at {self.dev_rate / 1000:g} kHz, so it converts.\n" + ("Windows runs each output at one rate: Sound settings, the output's properties, Advanced." if plat.WIN else "Turn on 'Follow each track's sample rate' in Settings to avoid that.")
         else:
             text, tip = "", ""
         if text:
@@ -622,7 +622,8 @@ class NowPlaying(Gtk.Box):
     def _probe_output(self, tid):
         time.sleep(1.5)
         try:
-            rate = P.device_rate(self.app.core.settings.get("output_device") if self.app.core.settings.get("output_mode") == "device" else None)
+            rate = (self.app.core.player.sink_rate() if plat.WIN else
+                    P.device_rate(self.app.core.settings.get("output_device") if self.app.core.settings.get("output_mode") == "device" else None))
         except Exception:
             rate = 0
         def upd():

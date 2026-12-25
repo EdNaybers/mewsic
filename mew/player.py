@@ -12,7 +12,7 @@ import gi
 gi.require_version("Gst", "1.0")
 gi.require_version("GstController", "1.0")
 from gi.repository import Gst, GstController, GObject, GLib
-from . import config
+from . import config, plat
 
 Gst.init(None)
 SEC = Gst.SECOND
@@ -37,6 +37,7 @@ def lacking(plan):
     if ext not in _readable:
         els, pkg = _READERS.get(ext, ((), ""))
         _readable[ext] = None if not els or any(Gst.ElementFactory.find(e) for e in els) else (
+            f"this Mewsic cannot read {ext[1:].upper()} files." if plat.WIN else
             f"nothing on this computer reads {ext[1:].upper()} files yet. On Ubuntu, Pop!_OS, Mint and Debian the package {pkg} brings that; start Mewsic again after installing it.")
     return _readable[ext]
 
@@ -52,8 +53,39 @@ def _run(cmd, timeout=3):
         return ""
 
 
+WIN_SINKS = ("wasapi2sink", "wasapisink", "directsoundsink")        # Windows: the newest way to the sound system first
+
+
+def win_sink():
+    """Name of the output element this Windows build has, or ''."""
+    return next((n for n in WIN_SINKS if Gst.ElementFactory.find(n)), "")
+
+
+def _win_outputs():
+    """Windows' sound outputs as its sound system lists them."""
+    shared, default, want = [], "", win_sink()
+    try:
+        mon = Gst.DeviceMonitor.new()
+        mon.add_filter("Audio/Sink", None)
+        for d in mon.get_devices() or []:
+            el = d.create_element(None)
+            if el is None or el.get_factory().get_name() != want:
+                continue
+            ident = el.get_property("device") or ""
+            p = d.get_properties()
+            is_def = bool(p and p.has_field("device.default") and p.get_value("device.default"))
+            if ident and not any(o["name"] == ident for o in shared):
+                shared.append({"name": ident, "label": d.get_display_name() or ident, "spec": "", "default": is_def, "state": ""})
+                default = ident if is_def else default
+    except Exception as e:
+        print("sound outputs:", e)
+    return {"shared": shared, "exclusive": [], "default": default}
+
+
 def list_outputs():
     """Sound outputs: sound-system sinks (shared) and raw ALSA devices (exclusive)."""
+    if plat.WIN:
+        return _win_outputs()
     shared, exclusive, default = [], [], ""
     try:
         default = _run(["pactl", "get-default-sink"]).strip()
@@ -142,6 +174,19 @@ class Player(GObject.GObject):
         self.exclusive = False
         if test:
             return Gst.parse_bin_from_description(test, True)
+        if plat.WIN:
+            # Windows' sound system takes one sample rate per output (the one chosen in its sound settings), so music at another rate
+            # is converted here, with the resampler at its best setting, rather than by whatever stands in the way.
+            name = win_sink()
+            if not name:
+                return Gst.ElementFactory.make("autoaudiosink", "out")
+            b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! {name} name=out", True)
+            if mode == "device" and dev:
+                try:
+                    b.get_by_name("out").set_property("device", dev)
+                except Exception as e:
+                    print("sound output:", e)
+            return b
         if mode == "exclusive" and dev:
             b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! alsasink device={shlex.quote(dev)}", True)
             self.exclusive = True
@@ -454,8 +499,19 @@ class Player(GObject.GObject):
             self.emit("state", st)
 
     # ---- sound system sample rate
+    def sink_rate(self):
+        """The sample rate the output is being fed right now, or 0 (Windows: the rate its sound system runs that output at)."""
+        try:
+            el = self.sink.get_by_name("out") if isinstance(self.sink, Gst.Bin) else self.sink
+            caps = el.get_static_pad("sink").get_current_caps() if el is not None else None
+            return int(caps.get_structure(0).get_value("rate")) if caps is not None and caps.get_size() else 0
+        except Exception:
+            return 0
+
     def _want_rate(self, plan):
         """The rate to ask the sound system for with this track, or 0 to leave it alone."""
+        if plat.WIN:
+            return 0                  # asking the sound system for a rate is a thing of PipeWire's
         rate = (plan.get("track") or {}).get("samplerate") or 0
         return rate if self.settings.get("native_rate") and not self.exclusive and rate in (44100, 48000, 88200, 96000, 176400, 192000) else 0
 

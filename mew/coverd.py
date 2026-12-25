@@ -29,14 +29,8 @@ except Exception:
 
 
 def lowest_priority():
-    try:
-        os.nice(19)
-    except OSError:
-        pass
-    try:                # "batch": never preferred over anything interactive
-        os.sched_setscheduler(0, os.SCHED_BATCH, os.sched_param(0))
-    except (OSError, AttributeError):
-        pass
+    from mew import plat
+    plat.lowest_priority()
 
 
 def source_bytes(kind, path):
@@ -52,7 +46,8 @@ def write_atomic(path, data):
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as f:
         f.write(data)
-    os.replace(tmp, path)
+    from mew import plat
+    plat.replace(tmp, path)
 
 
 def make_pil(data, outs, q):
@@ -121,11 +116,12 @@ def do(job):
 
 def watch_parent(every=5.0):
     """End when Mewsic is gone, even if the input should somehow stay open or a job hang: nothing of Mewsic outlives its window."""
+    from mew import plat
     parent = os.getppid()
     def loop():
         while True:
             time.sleep(every)
-            if os.getppid() != parent:
+            if os.getppid() != parent or (plat.WIN and not plat.alive(parent)):       # Windows keeps the number of a parent that has gone
                 os._exit(0)
     threading.Thread(target=loop, name="parent-watch", daemon=True).start()
 

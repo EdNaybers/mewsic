@@ -1,0 +1,9 @@
+# The same line endings on every system: the build on Windows runs shell scripts from this repository.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.xz binary
+*.so binary
+*.ttf binary

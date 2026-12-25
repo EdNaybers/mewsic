@@ -1,0 +1,254 @@
+"""What differs between Linux and Windows, kept in one place. The rest of Mewsic asks here and is the same program on both.
+
+Nothing in here needs GTK, so the helpers and the tests can use it as well."""
+import os, sys, time, subprocess
+
+WIN = os.name == "nt"
+SYSTEM = "Windows" if WIN else "Linux"
+FILES = "File Explorer" if WIN else "the file manager"        # as said in sentences on screen
+EXE = os.environ.get("MEWSIC_EXE") or ""        # set by Mewsic.exe, the Windows launcher: its own path
+HOME = os.environ.get("MEWSIC_HOME") or ""      # ... and the folder it is in (bin, lib, share and app are beside it)
+BIN = os.path.join(HOME, "bin") if HOME else os.path.dirname(sys.executable)
+
+if WIN:
+    # A window program has no console. Without this, every helper program it starts (ffmpeg, ffprobe) would flash one up.
+    _popen = subprocess.Popen.__init__
+
+    def _quiet(self, *a, **k):
+        k.setdefault("creationflags", subprocess.CREATE_NO_WINDOW)
+        _popen(self, *a, **k)
+    subprocess.Popen.__init__ = _quiet
+    try:
+        os.add_dll_directory(BIN)                # libraries Mewsic loads by path (MilkDrop's engine) find what they need there
+    except (OSError, AttributeError):
+        pass
+
+
+def places(root, env):
+    """(data, cache, backups, portable) when nothing else says where Mewsic keeps its things: the places the system means for that."""
+    if WIN:
+        base = env.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+        data = os.path.join(base, "Mewsic")
+        return data, os.path.join(data, "Cache"), env.get("MEWSIC_BACKUPS") or os.path.join(base, "Mewsic Backups"), False
+
+    def xdg(var, default):                # the rules say: only absolute paths count
+        d = env.get(var) or ""
+        return d if os.path.isabs(d) else os.path.expanduser(default)
+    data = os.path.join(xdg("XDG_DATA_HOME", "~/.local/share"), "mewsic")
+    return data, os.path.join(xdg("XDG_CACHE_HOME", "~/.cache"), "mewsic"), env.get("MEWSIC_BACKUPS") or data + "-backups", False
+
+
+def inside(path, folder):
+    """Is path the folder itself or something in it? Windows does not tell A from a and has two kinds of slashes."""
+    a, b = os.path.normcase(os.path.normpath(path)), os.path.normcase(os.path.normpath(folder))
+    return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
+
+
+def short_home(path):
+    """A path as people write it: ~ for the home folder on Linux, the full path on Windows."""
+    home = os.path.expanduser("~")
+    return path if WIN or not path.startswith(home) else "~" + path[len(home):]
+
+
+def strftime(fmt, when=None):
+    """time.strftime that understands %-d and %-I (no leading zero) on Windows as well, where the same is written %#d."""
+    return time.strftime(fmt.replace("%-", "%#") if WIN else fmt, *(() if when is None else (when,)))
+
+
+def replace(src, dst):
+    """os.replace, patient on Windows: there a file cannot be replaced during the moment a virus scanner or a reader holds it."""
+    if not WIN:
+        return os.replace(src, dst)
+    for i in range(40):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if i == 39:
+                raise
+            time.sleep(0.025 + 0.005 * i)
+
+
+# ---------------------------------------------------------------- other programs
+def app_command():
+    """How to start Mewsic itself once more."""
+    return [EXE] if EXE else [sys.executable, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mewsic.py")]
+
+
+def helper_command(script):
+    """How to run one of Mewsic's helper scripts with the Python Mewsic runs on."""
+    return [EXE, "--helper", script] if EXE else [sys.executable, script]
+
+
+def low_priority(cmd):
+    """(cmd, extra arguments for Popen) to run a program without it getting in anybody's way."""
+    if WIN:
+        return cmd, {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    import shutil
+    return (["nice", "-n", "15"] + cmd if shutil.which("nice") else cmd), {}
+
+
+def lowest_priority():
+    """This process steps back behind everything else on the computer."""
+    if WIN:
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.GetCurrentProcess.restype = ctypes.c_void_p
+            k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x00000040)         # IDLE_PRIORITY_CLASS
+        except Exception:
+            pass
+        return
+    try:
+        os.nice(19)
+    except OSError:
+        pass
+    try:                # "batch": never preferred over anything interactive
+        os.sched_setscheduler(0, os.SCHED_BATCH, os.sched_param(0))
+    except (OSError, AttributeError):
+        pass
+
+
+def alive(pid):
+    """Is there still a process with this number?"""
+    if not WIN:
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except OSError:
+            return True
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenProcess(0x00100000, 0, int(pid))        # SYNCHRONIZE
+    if not h:
+        return False
+    try:
+        return k.WaitForSingleObject(h, 0) == 0x102   # WAIT_TIMEOUT: it has not ended
+    finally:
+        k.CloseHandle(h)
+
+
+def wait_gone(pid, limit=30.0):
+    """Wait until the process with this number has ended (Mewsic starting again after a restore waits for the old one)."""
+    end = time.time() + limit
+    while alive(pid) and time.time() < end:
+        time.sleep(0.2)
+
+
+def restart_after(pid):
+    """Start Mewsic again as soon as the process with this number has gone. Returns at once."""
+    if WIN:
+        subprocess.Popen(app_command() + ["--after", str(pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                         creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    else:
+        cmd = app_command()
+        subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"', "sh", str(pid)] + cmd,
+                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+_mutex = None
+
+
+def mark_running():
+    """Windows: a sign the installer looks for, so that it can ask for Mewsic to be closed before it replaces its files."""
+    global _mutex
+    if WIN and _mutex is None:
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.CreateMutexW.restype = ctypes.c_void_p
+            k.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
+            _mutex = k.CreateMutexW(None, 0, "MewsicPlayerIsRunning")
+        except Exception:
+            pass
+
+
+def open_path(path, reveal=False):
+    """Show a folder or open a file in the desktop's own way. reveal: open the folder a file is in, with the file marked. '' or an error text."""
+    try:
+        if WIN:
+            if reveal and os.path.exists(path) and not os.path.isdir(path):
+                subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+            else:
+                os.startfile(os.path.normpath(os.path.dirname(path) if reveal and not os.path.isdir(path) else path))
+            return ""
+        from gi.repository import Gio, GLib
+        Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(os.path.dirname(path) if reveal and not os.path.isdir(path) else path), None)
+        return ""
+    except Exception as e:
+        return str(getattr(e, "message", "") or e)
+
+
+# ---------------------------------------------------------------- inside the process
+def load_fonts(files):
+    """Make font files available to this program only (nothing is installed on the system)."""
+    if WIN:
+        try:
+            import ctypes
+            add = ctypes.windll.gdi32.AddFontResourceExW
+            add.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_void_p]
+            for f in files:
+                add(f, 0x10, None)               # FR_PRIVATE
+        except Exception as e:
+            print("fonts:", e)
+        try:
+            import gi
+            gi.require_version("PangoCairo", "1.0")
+            from gi.repository import PangoCairo
+            fm = PangoCairo.FontMap.get_default()
+            if hasattr(fm, "add_font_file"):
+                for f in files:
+                    fm.add_font_file(f)
+        except Exception as e:
+            print("fonts:", e)
+        return
+    import ctypes, ctypes.util
+    try:
+        fc = ctypes.CDLL(ctypes.util.find_library("fontconfig") or "libfontconfig.so.1")
+        fc.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        for f in files:
+            fc.FcConfigAppFontAddFile(None, f.encode())
+    except Exception as e:
+        print("fonts:", e)
+
+
+def trim_memory():
+    """Hand memory that was freed back to the system (Linux keeps it otherwise; Windows does this by itself)."""
+    if WIN:
+        return
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+def window_handle(window):
+    """Windows: the number the system knows a GTK window by, or 0."""
+    if not WIN:
+        return 0
+    try:
+        import gi
+        gi.require_version("GdkWin32", "4.0")
+        from gi.repository import GdkWin32
+        s = window.get_surface()
+        return int(GdkWin32.Win32Surface.get_handle(s)) if s is not None else 0
+    except Exception as e:
+        print("window handle:", e)
+        return 0
+
+
+def app_identity(app_id):
+    """Windows: tell the taskbar that this process is Mewsic (its own button, its own pin), whatever program file runs it."""
+    if WIN:
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(app_id))
+        except Exception:
+            pass

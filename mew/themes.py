@@ -31,7 +31,7 @@ THEMES = {
                  "extra": """
 window.mew { background-image: radial-gradient(ellipse at 14% -6%, alpha(@mew_accent, 0.10), transparent 46%), radial-gradient(ellipse at 96% 108%, alpha(@mew_accent3, 0.10), transparent 42%); }
 headerbar.top { background: transparent; }
-.sidebar { background-image: url("file://{ART}/themes/deepwood-treeline.svg"); background-repeat: no-repeat; background-position: bottom center; background-size: 100% auto; }
+.sidebar { background-image: url("{ART}/themes/deepwood-treeline.svg"); background-repeat: no-repeat; background-position: bottom center; background-size: 100% auto; }
 .sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent3, 0.38); }
 .chip.alt, button.chipbtn.alt { background: alpha(@mew_accent3, 0.30); color: @mew_accent2; }
 button.chipbtn.alt:hover { background: alpha(@mew_accent3, 0.5); }
@@ -319,7 +319,7 @@ def css_colors(name):
     return out + "@define-color mew_knob " + ("mix(@mew_text, @mew_fill2, 0.38)" if t["dark"] else "@mew_fill") + ";\n"
 
 
-SCENE = """.sidebar { background-image: url("file://{ART}/themes/%s.svg"); background-repeat: no-repeat; background-position: bottom center; background-size: 100%% auto; }
+SCENE = """.sidebar { background-image: url("{ART}/themes/%s.svg"); background-repeat: no-repeat; background-position: bottom center; background-size: 100%% auto; }
 """
 
 
@@ -327,7 +327,8 @@ def extra_css(name, art_dir):
     """The theme's still picture along the foot of the side panel and its own few rules, with the art folder filled in."""
     t = get(name)
     css = (SCENE % t["scene"] if t.get("scene") else "") + (OUTLINE if t.get("outline") else "") + t.get("extra", "")
-    return css.replace("{ART}", art_dir.replace("\\", "/").replace('"', "%22").replace(" ", "%20"))
+    import os, pathlib
+    return css.replace("{ART}", pathlib.Path(os.path.abspath(art_dir)).as_uri().replace('"', "%22"))          # file:///home/..., file:///C:/...
 
 
 def short(name):

@@ -3,7 +3,7 @@ played as the library's own track. Any other file is played as it is, without be
 its tags and cover are read from the file itself, and it lives in the queue only. The files are only read."""
 import os, re, hashlib, itertools
 from urllib.parse import urlparse, unquote
-from . import tags
+from . import tags, plat
 from .scanner import walk, ART_NAMES
 
 LIST_EXT = {".m3u", ".m3u8", ".pls", ".xspf"}
@@ -23,9 +23,14 @@ def local_path(uri):
     """The path of a file:// address or plain path; None for anything that is not on this computer's disks."""
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]+://", uri):
         u = urlparse(uri)
-        if u.scheme.lower() != "file" or u.netloc not in ("", "localhost"):
+        if u.scheme.lower() != "file":
             return None
-        return unquote(uri.split("://", 1)[1][len(u.netloc):]) or None           # not u.path: a '#' or '?' in a file name belongs to it
+        p = unquote(uri.split("://", 1)[1][len(u.netloc):])           # not u.path: a '#' or '?' in a file name belongs to it
+        if plat.WIN:
+            if u.netloc not in ("", "localhost"):                     # a folder shared by another computer: \\name\folder
+                return os.path.normpath("//" + u.netloc + p) if p else None
+            return os.path.normpath(re.sub(r"^/+(?=[a-zA-Z]:)", "", p)) if p else None       # file:///C:/Music -> C:\Music
+        return (p or None) if u.netloc in ("", "localhost") else None
     return uri
 
 
@@ -57,7 +62,7 @@ def library_track(db, path, roots=()):
             t = db.track_by_path(real)
         for d in roots if t is None else ():
             r = os.path.realpath(d)
-            if real.startswith(r.rstrip("/") + "/"):
+            if plat.inside(real, r) and real != r:
                 t = db.track_by_path(os.path.join(d, os.path.relpath(real, r)))
                 if t:
                     break

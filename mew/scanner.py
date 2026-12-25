@@ -2,7 +2,7 @@
 import os, stat, hashlib, re, time, threading
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from . import tags
+from . import tags, plat
 from .db import norm
 
 DISC_DIR = re.compile(r"^(cd|disc|disk|vol|volume|side)[ ._-]*\d{1,2}\b.*$", re.I)
@@ -19,9 +19,16 @@ def skip(name):
     return name.startswith(".") or name.lower() in NOT_MUSIC
 
 
+def _changed(then, now):
+    """Has a file's date moved? On Windows, drives in the FAT formats (most USB sticks) keep local time, so every date on them jumps
+    by an hour, or half of one, when the clocks change. That is not a changed file."""
+    d = abs(then - now)
+    return d > 1 and not (plat.WIN and (abs(d - 3600) <= 2 or abs(d - 1800) <= 2))
+
+
 def _above(a, b):
     """Is folder a the same as b, or somewhere above it?"""
-    return (b.rstrip("/") + "/").startswith(a.rstrip("/") + "/")
+    return plat.inside(b, a)
 
 
 def walk(dirs, stop=None, odd=None, count=False):
@@ -53,7 +60,7 @@ def walk(dirs, stop=None, odd=None, count=False):
                                 odd.append(e.path)
                             continue
                         if e.is_dir(follow_symlinks=True):
-                            if not e.is_symlink():
+                            if not e.is_symlink() and not (plat.WIN and e.is_junction()):
                                 stack.append((e.path, os.path.join(real, name), chain))
                                 continue
                             # A link that leads back to where we came from would be walked round and round (a game's z: drive is one, to /),
@@ -185,7 +192,7 @@ class Scanner:
             have = self.db.existing_files()
             files = [f for f in files if f[2] > 0 or f[0] in have]         # an empty file is not music (yet)
             first_scan = not self.db.meta("first_scan_done", False)
-            todo = [(p, m, s) for p, m, s in files if p not in have or abs(have[p][1] - m) > 1 or have[p][2] != s]
+            todo = [(p, m, s) for p, m, s in files if p not in have or _changed(have[p][1], m) or have[p][2] != s]
             fresh = {p for p, _, _ in todo}
             if have and int(self.db.meta("tags_ver", 1) or 1) < tags.VER:          # since 2.0 covers inside MP3, M4A, Ogg and other files are seen as well
                 todo += [f for f in files if f[0] not in fresh and not f[0].lower().endswith(".flac")]

@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from .db import norm
 from .opened import local_path
+from . import plat
 
 MAX_SIZE = 30_000_000
 _scheme = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]+://")
@@ -130,7 +131,9 @@ def full_path(entry, base):
         if not p:
             return None
     if re.match(r"^/?[a-zA-Z]:[\\/]", p):
-        return None
+        if not plat.WIN:
+            return None                       # a drive letter means nothing here
+        p = p.lstrip("/")
     if "\\" in p and "/" not in p:
         p = p.replace("\\", "/")
     return os.path.normpath(os.path.join(base, os.path.expanduser(p)))

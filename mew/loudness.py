@@ -7,6 +7,7 @@ Stored per track: integrated loudness, true peak, loudness range, a histogram of
 """
 import os, re, zlib, math, struct, array, subprocess, threading, time, shutil
 from collections import deque
+from . import plat
 
 SCAN_VER = 2
 CEILING = -1.0          # dBTP that leveling never pushes peaks above
@@ -31,13 +32,14 @@ def measure(path, stop=None, nice=True):
     if not FFMPEG:
         return None
     cmd = [FFMPEG, "-hide_banner", "-nostats", "-nostdin", "-i", path, "-map", "0:a:0", "-vn", "-sn", "-dn", "-af", "ebur128=peak=true", "-f", "null", "-"]
-    if nice and shutil.which("nice"):
-        cmd = ["nice", "-n", "15"] + cmd
+    extra = {}
+    if nice:
+        cmd, extra = plat.low_priority(cmd)
     hist = [0] * HBINS
     s_prof, p_prof = bytearray(), bytearray()
     out = {}
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace", **extra)
     except OSError:
         return None
     half, pk_acc, in_summary = 0, -120.0, False

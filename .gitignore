@@ -7,3 +7,9 @@ __pycache__/
 /presets/textures/
 /presets/.unpacked
 /*.desktop
+/_own/
+/_work/
+/build/
+/samples/
+/_results/
+/results/

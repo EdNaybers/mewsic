@@ -1,5 +1,6 @@
 """Paths and settings. Settings are only ever written by the app (atomic write, one backup kept)."""
 import os, json, threading, copy
+from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
@@ -20,15 +21,11 @@ def _places():
     a package of the system: the program is read-only, and what it stores goes where the desktop's rules put it, in the user's home."""
     env = os.environ.get("MEWSIC_DATA")
     if env:
-        return env, env, os.environ.get("MEWSIC_BACKUPS") or env.rstrip("/") + "-backups", True
+        return env, env, os.environ.get("MEWSIC_BACKUPS") or env.rstrip("/\\") + "-backups", True
     own = os.path.join(ROOT, "data")
     if os.path.isdir(own) and os.access(own, os.W_OK):
         return own, own, os.environ.get("MEWSIC_BACKUPS") or os.path.join(ROOT, "backups"), True
-    def xdg(var, default):                # the rules say: only absolute paths count
-        d = os.environ.get(var) or ""
-        return d if os.path.isabs(d) else os.path.expanduser(default)
-    data = os.path.join(xdg("XDG_DATA_HOME", "~/.local/share"), "mewsic")
-    return data, os.path.join(xdg("XDG_CACHE_HOME", "~/.cache"), "mewsic"), os.environ.get("MEWSIC_BACKUPS") or data + "-backups", False
+    return plat.places(ROOT, os.environ)
 
 
 DATA, CACHE, BACKUPS, PORTABLE = _places()
@@ -54,7 +51,7 @@ def default_library():
         d = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_MUSIC)
     except Exception:
         d = None
-    d = d or os.path.expanduser("~/Music")
+    d = d or os.path.join(os.path.expanduser("~"), "Music")
     return [d] if os.path.isdir(d) and os.path.realpath(d) != os.path.realpath(os.path.expanduser("~")) else []
 
 
@@ -175,7 +172,7 @@ class Settings:
             json.load(open(tmp, encoding="utf-8"))  # verify it parses before replacing
             if os.path.exists(self.path):
                 try:
-                    os.replace(self.path, self.path + ".bak")
+                    plat.replace(self.path, self.path + ".bak")
                 except OSError:
                     pass
-            os.replace(tmp, self.path)
+            plat.replace(tmp, self.path)

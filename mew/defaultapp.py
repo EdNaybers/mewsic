@@ -28,6 +28,8 @@ def _app(entry):
         return Gio.DesktopAppInfo.new(entry) if entry else None
     except TypeError:                   # that is how PyGObject says 'no such entry'
         return None
+    except AttributeError:              # Windows has no launcher entries: there the installer puts Mewsic into 'Open with', and Windows keeps the choice to the user
+        return None
 
 
 def installed():

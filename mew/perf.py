@@ -12,14 +12,14 @@ figure four times a minute. The window's own thread only counts frames. Nothing 
 The same readings feed the visualizer's governor (governor.py), which backs off when the graphics chip is saturated.
 """
 import os, time, threading, glob, json
-from . import config
+from . import config, plat
 
 MAX_BYTES = 1_500_000
 COMPOSITORS = ("cosmic-comp", "gnome-shell", "kwin_wayland", "kwin_x11", "sway", "Hyprland", "labwc", "weston", "river", "niri", "mutter")
 TICK = 0.2            # the sampling thread wakes five times a second; a line is written once a second
 try:
     HZ = os.sysconf("SC_CLK_TCK") or 100
-except (ValueError, OSError):
+except (ValueError, OSError, AttributeError):
     HZ = 100
 
 
@@ -259,6 +259,8 @@ class Perf:
                     "processor core for all of Mewsic, its window thread, the cover helper | top: busiest other thread | rss MB | gb graphics chip busy % | me Mewsic's share % | "
                     "cp the compositor's share % (only when started with MEWSIC_PERF_COMPOSITOR=1) | gm Mewsic's graphics memory MB | vr, gt: the chip's own and borrowed memory in use, MB | "
                     "cov covers shown/made | viz scene@frames/lines(level)")
+        if plat.WIN:
+            return                    # the readings come from /proc and /sys: without them the visualizer goes by whether its frames arrive in time
         self.thread = threading.Thread(target=self._run, name="perf", daemon=True)
         self.thread.start()
 
@@ -463,6 +465,8 @@ class Perf:
 
     def describe_gpu(self):
         """One line for the log header and Settings: which chip draws Mewsic, and whether it reports its load."""
+        if plat.WIN:
+            return "no load reading on Windows"
         self.me._scan()
         card = card_for(self.me.pdev)
         if not self.me.pdev:

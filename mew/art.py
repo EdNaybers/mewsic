@@ -13,7 +13,7 @@ import gi
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib
-from . import config, tags, catart
+from . import config, plat, tags, catart
 
 SMALL = 112      # edge of the little copies used in lists
 THUMB = 352      # default edge of a wall copy in pixels; the app sets the real value from cover size x screen scale
@@ -93,7 +93,7 @@ class Helper:
         self.starts += 1
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coverd.py")
         try:
-            self.proc = subprocess.Popen([sys.executable, script], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, close_fds=True)
+            self.proc = subprocess.Popen(plat.helper_command(script), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1, close_fds=True)
         except OSError as e:
             print("cover helper did not start:", e)
             self.proc = None

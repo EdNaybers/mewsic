@@ -49,12 +49,12 @@ cat > "$HERE/$APPID.desktop" <<DESK
 Type=Application
 Name=Mewsic
 GenericName=Music Player
-Comment=Play the music you own, with big covers, even loudness, lyrics and visualizers
+Comment=Put on whole albums at random, with big covers, even loudness, lyrics and visualizers
 Exec=$PY "$HERE/mewsic.py" %U
 Icon=$HERE/art/icon.svg
 Terminal=false
 Categories=AudioVideo;Audio;Player;Music;GTK;
-Keywords=music;player;audio;flac;mp3;album;playlist;visualizer;milkdrop;lyrics;
+Keywords=music;player;audio;flac;mp3;album;random;shuffle;playlist;visualizer;milkdrop;lyrics;
 StartupWMClass=$APPID
 MimeType=audio/flac;audio/x-flac;audio/mpeg;audio/mp3;audio/x-mp3;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/opus;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/vnd.wave;audio/aiff;audio/x-aiff;audio/x-wavpack;audio/x-ape;audio/x-ms-wma;audio/x-dsf;audio/x-matroska;audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;audio/x-scpls;application/xspf+xml;
 StartupNotify=true
