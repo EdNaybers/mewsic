@@ -1,10 +1,15 @@
-# A version tag (v2.0, v2.1 ...) builds the packages from the files in this repository, tries them on several Linux systems and, if that went
-# well, publishes them as a release. Started by hand (Actions, Release, Run workflow) it does the same but publishes nothing.
+# Builds the packages from the files in this repository and tries them on several Linux systems. Started by hand: Actions, Release, Run workflow.
+# With "Publish" ticked, and if all went well, it publishes them as a release named after VERSION in mew/config.py. A version tag does that too.
 name: Release
 on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish this version as a release if all goes well"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -44,7 +49,7 @@ jobs:
 
   publish:
     needs: [build, try]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -58,7 +63,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' mew/config.py)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then echo "::error::The tag says $GITHUB_REF_NAME, mew/config.py says $v."; exit 1; fi
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::Version $v is published already. Raise VERSION in mew/config.py for a new one."; exit 1; fi
           {
             echo "**Which file?**"
             echo "- \`mewsic-player_${v}_amd64.deb\`: Ubuntu 24.04 or newer, Pop!_OS 24.04, Linux Mint 22 or newer, Debian 13 or newer. Open it with the software center, or \`sudo apt install ./mewsic-player_${v}_amd64.deb\` in the folder it is in."
@@ -68,4 +75,4 @@ jobs:
             echo "**What's new**"
             awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md
           } > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Mewsic $v" --notes-file notes.md
+          gh release create "v$v" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Mewsic $v" --notes-file notes.md
