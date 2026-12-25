@@ -1,0 +1,17 @@
+MilkDrop presets for Mewsic
+===========================
+
+milkdrop/Butterchurn Classics   The 99 presets of Butterchurn's base pack, as original .milk files.
+milkdrop/<everything else>      "Cream of the Crop": 8,624 of the 9,795 presets curated and sorted by ISOSCELES, in style folders.
+textures/                       63 pictures that many presets draw with.
+first.txt                       The folder that Mewsic's preset menu lists first.
+
+What was changed
+- 53 presets had one equation broken across two lines in the middle of a name. Winamp's MilkDrop reads past that, projectM
+  does not, so the two halves were joined. Nothing else in them was changed.
+- 16 presets of the collection do not load in projectM 4.1.8 and are left out.
+- About 1,200 are left out because the name, which shows on screen, or a picture in them is not for everyone. If you want the whole
+  collection: get it from its own page and put it into Mewsic's folder for presets of your own (Settings, Look, says where).
+
+Every preset here was loaded and drawn once in Mewsic's engine.
+Sources and rights: see THIRD-PARTY.txt.

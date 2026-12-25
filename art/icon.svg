@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#26307a"/><stop offset="1" stop-color="#090d1d"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.55" r="0.5"><stop offset="0" stop-color="#5ef0d2" stop-opacity="0.55"/><stop offset="1" stop-color="#5ef0d2" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#bg)"/>
+  <circle cx="128" cy="140" r="120" fill="url(#glow)"/>
+  <g transform="translate(128 140) scale(82)">
+    <path d="M-1.0137 -0.19A1.06 1.06 0 0 1 1.0137 -0.19" fill="none" stroke="#b28dff" stroke-width="0.13" stroke-linecap="round"/>
+    <g fill="#eef2ff"><path d="M0.28 -0.60C0.50 -0.86 0.74 -1.08 0.84 -1.06C0.93 -1.04 0.98 -0.62 0.95 -0.22Z"/><path d="M-0.28 -0.60C-0.50 -0.86 -0.74 -1.08 -0.84 -1.06C-0.93 -1.04 -0.98 -0.62 -0.95 -0.22Z"/></g>
+    <g fill="#b28dff"><path d="M0.50 -0.62C0.62 -0.78 0.75 -0.90 0.79 -0.88C0.84 -0.84 0.85 -0.62 0.83 -0.42Z"/><path d="M-0.50 -0.62C-0.62 -0.78 -0.75 -0.90 -0.79 -0.88C-0.84 -0.84 -0.85 -0.62 -0.83 -0.42Z"/></g>
+    <ellipse cx="0" cy="0.12" rx="1" ry="0.84" fill="#eef2ff"/>
+    <g fill="#b28dff"><rect x="0.85" y="-0.16" width="0.30" height="0.60" rx="0.13"/><rect x="-1.15" y="-0.16" width="0.30" height="0.60" rx="0.13"/></g>
+    <g fill="#5ef0d2"><rect x="0.94" y="-0.04" width="0.12" height="0.36" rx="0.06"/><rect x="-1.06" y="-0.04" width="0.12" height="0.36" rx="0.06"/></g>
+    <g fill="#090d1d"><ellipse cx="0.40" cy="0.06" rx="0.155" ry="0.23"/><ellipse cx="-0.40" cy="0.06" rx="0.155" ry="0.23"/></g>
+    <g fill="#ffffff"><circle cx="0.45" cy="-0.02" r="0.05"/><circle cx="-0.35" cy="-0.02" r="0.05"/></g>
+    <path d="M-0.075 0.33L0.075 0.33L0 0.42Z" fill="#b28dff"/>
+    <path d="M0 0.42C0 0.52 -0.14 0.54 -0.17 0.46M0 0.42C0 0.52 0.14 0.54 0.17 0.46" fill="none" stroke="#090d1d" stroke-width="0.045" stroke-linecap="round"/>
+    <g stroke="#090d1d" stroke-opacity="0.55" stroke-width="0.03" stroke-linecap="round"><path d="M0.50 0.30L0.82 0.25M0.50 0.40L0.82 0.42M0.50 0.50L0.82 0.59M-0.50 0.30L-0.82 0.25M-0.50 0.40L-0.82 0.42M-0.50 0.50L-0.82 0.59"/></g>
+  </g>
+</svg>

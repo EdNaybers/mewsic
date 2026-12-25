@@ -1,0 +1,58 @@
+Other people's work inside Mewsic
+=================================
+Mewsic's own license (see LICENSE) covers Mewsic's own work. The parts below belong to others and keep their own licenses,
+which allow more than Mewsic's does.
+
+projectM 4.1.8  (the engine that draws MilkDrop presets)
+  Files: libprojectM-4.so, libprojectM-4-gles.so
+  License: GNU LGPL 2.1, see LGPL-2.1.txt. You may replace these files with your own build.
+  https://github.com/projectM-visualizer/projectm
+  The complete source they were built from, with the two small changes made, is attached to every release of Mewsic as
+  projectm-4.1.8-for-mewsic-source.tar.xz. What was changed and how to build it: README.txt beside the files.
+
+MilkDrop presets  (presets/milkdrop)
+  Butterchurn's base pack, as its original .milk files. MIT License (below), Copyright (c) 2013-2018 Jordan Berg;
+     presets by their authors. https://github.com/jberg/butterchurn-presets
+  Everything else is the "Cream of the Crop" collection, curated and sorted by ISOSCELES.
+     https://github.com/projectM-visualizer/presets-cream-of-the-crop
+     The collection's note on rights, in short: the presets were almost always released without a license, have been shared freely
+     for two decades, and are taken to be in the public domain; an author who wants one removed can ask the projectM team.
+     The same goes here: ask on Mewsic's page and it is taken out.
+  The author's name is normally the first part of each preset's name. What was changed or left out: presets/ABOUT.txt.
+
+MilkDrop texture pack  (presets/textures, pictures that many presets draw with)
+  Collected by the projectM team, who recommend it for every program that comes with presets.
+  https://github.com/projectM-visualizer/presets-milkdrop-texture-pack
+
+Wave.js 2.0.5  (the ten "Wave.js" shapes in mew/viz.py are ports of its drawing code to Python)
+  MIT License (below), Copyright (c) 2023 Austin Michaud. https://github.com/foobar404/wave.js
+
+TinyTag 2.3.4  (mew/tinytag.py, reads the tags of most kinds of music files)
+  MIT License (below), Copyright (c) 2014-2026 Tom Wallroth, Mat (mathiascode), et al. https://github.com/tinytag/tinytag
+
+Quicksand and Nunito  (art/fonts, the typefaces)
+  SIL Open Font License 1.1: art/fonts/OFL-license.txt
+
+Not inside, but used while Mewsic runs, from your system: Python, GTK, GStreamer and its plugins, FFmpeg, and Pillow if it is there.
+Looked up only when you ask for it or switched it on: MusicBrainz, Cover Art Archive, Wikimedia Commons, Wikidata, LRCLIB.
+
+
+MIT License  (for Butterchurn's presets, Wave.js and TinyTag, each with the copyright line given above)
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.

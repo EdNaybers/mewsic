@@ -1,0 +1,97 @@
+diff --git a/src/api/include/projectM-4/render_opengl.h b/src/api/include/projectM-4/render_opengl.h
+index 0a061f7..31eeaf7 100644
+--- a/src/api/include/projectM-4/render_opengl.h
++++ b/src/api/include/projectM-4/render_opengl.h
+@@ -41,6 +41,16 @@ extern "C" {
+  */
+ PROJECTM_EXPORT void projectm_opengl_render_frame(projectm_handle instance);
+ 
++/**
++ * @brief Renders a single frame into a user-defined framebuffer object.
++ *
++ * Backported for Mewsic from the projectM 4.2 development branch, same name and signature.
++ *
++ * @param instance The projectM instance handle.
++ * @param framebuffer_object_id The OpenGL FBO ID to render to.
++ */
++PROJECTM_EXPORT void projectm_opengl_render_frame_fbo(projectm_handle instance, uint32_t framebuffer_object_id);
++
+ #ifdef __cplusplus
+ } // extern "C"
+ #endif
+diff --git a/src/libprojectM/ProjectM.cpp b/src/libprojectM/ProjectM.cpp
+index 88fa014..c66ce52 100644
+--- a/src/libprojectM/ProjectM.cpp
++++ b/src/libprojectM/ProjectM.cpp
+@@ -90,7 +90,7 @@ void ProjectM::ResetTextures()
+     m_textureManager = std::make_unique<Renderer::TextureManager>(m_textureSearchPaths);
+ }
+ 
+-void ProjectM::RenderFrame()
++void ProjectM::RenderFrame(uint32_t targetFramebufferObject /*= 0*/)
+ {
+     // Don't render if window area is zero.
+     if (m_windowWidth == 0 || m_windowHeight == 0)
+@@ -167,14 +167,15 @@ void ProjectM::RenderFrame()
+     m_activePreset->RenderFrame(audioData, renderContext);
+ 
+     // ToDo: Allow external apps to provide a custom target framebuffer.
+-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
++    // Mewsic backport of the 4.2 API: draw into the framebuffer the application names (0 = the default one).
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(targetFramebufferObject));
+     glViewport(0, 0, renderContext.viewportSizeX, renderContext.viewportSizeY);
+ 
+ #ifdef USE_GLES
+     // On WebGL2 / Chrome ANGLE, the default framebuffer's draw buffer must
+     // be explicitly set to GL_BACK after preset rendering, which may leave
+     // per-FBO draw buffer state that leaks into FBO 0 on some drivers.
+-    GLenum backBuf = GL_BACK;
++    GLenum backBuf = targetFramebufferObject == 0 ? GL_BACK : GL_COLOR_ATTACHMENT0;
+     glDrawBuffers(1, &backBuf);
+ #endif
+ 
+diff --git a/src/libprojectM/ProjectM.hpp b/src/libprojectM/ProjectM.hpp
+index b84e293..f822f45 100644
+--- a/src/libprojectM/ProjectM.hpp
++++ b/src/libprojectM/ProjectM.hpp
+@@ -26,6 +26,7 @@
+ 
+ #include <Audio/PCM.hpp>
+ 
++#include <cstdint>
+ #include <memory>
+ #include <string>
+ #include <vector>
+@@ -101,7 +102,7 @@ public:
+ 
+     void ResetTextures();
+ 
+-    void RenderFrame();
++    void RenderFrame(uint32_t targetFramebufferObject = 0);
+ 
+     void SetBeatSensitivity(float sensitivity);
+ 
+diff --git a/src/libprojectM/ProjectMCWrapper.cpp b/src/libprojectM/ProjectMCWrapper.cpp
+index d58f123..1a164a3 100644
+--- a/src/libprojectM/ProjectMCWrapper.cpp
++++ b/src/libprojectM/ProjectMCWrapper.cpp
+@@ -171,6 +171,19 @@ void projectm_opengl_render_frame(projectm_handle instance)
+     projectMInstance->RenderFrame();
+ }
+ 
++void projectm_opengl_render_frame_fbo(projectm_handle instance, uint32_t framebuffer_object_id)
++{
++    auto projectMInstance = handle_to_instance(instance);
++    try
++    {
++        projectMInstance->RenderFrame(framebuffer_object_id);
++    }
++    catch (...)
++    {
++        // Mewsic: an error inside a preset must never take the music player down with it.
++    }
++}
++
+ void projectm_set_beat_sensitivity(projectm_handle instance, float sensitivity)
+ {
+     auto projectMInstance = handle_to_instance(instance);

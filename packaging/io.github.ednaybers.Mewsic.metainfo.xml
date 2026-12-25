@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ednaybers.Mewsic</id>
+  <name>Mewsic</name>
+  <summary>Play the music you own</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
+  <developer id="io.github.ednaybers">
+    <name>Ed Naybers</name>
+  </developer>
+  <launchable type="desktop-id">io.github.ednaybers.Mewsic.desktop</launchable>
+  <icon type="stock">io.github.ednaybers.Mewsic</icon>
+  <description>
+    <p>Mewsic plays the music files on your own disks: FLAC, MP3, AAC, ALAC, Ogg, Opus, WAV and more, without gaps. It is built around cover art, and around leaving your files alone: they are only ever read.</p>
+    <ul>
+      <li>Walls of covers for albums, artists and composers</li>
+      <li>Even loudness for songs or whole albums, measured once in the background</li>
+      <li>Playlists by hand and by rule, hearts, genres in families and styles</li>
+      <li>Lyrics that follow the song</li>
+      <li>MilkDrop with thousands of presets, and other visualizers</li>
+      <li>25 themes, each with its own picture, and a cat</li>
+    </ul>
+    <p>No account, no statistics, and nothing goes online unless you ask for it.</p>
+  </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A wall of albums</caption>
+      <image>https://raw.githubusercontent.com/EdNaybers/mewsic/main/docs/albums.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>MilkDrop beside the cover</caption>
+      <image>https://raw.githubusercontent.com/EdNaybers/mewsic/main/docs/milkdrop.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Lyrics that follow the song</caption>
+      <image>https://raw.githubusercontent.com/EdNaybers/mewsic/main/docs/lyrics.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/EdNaybers/mewsic</url>
+  <url type="bugtracker">https://github.com/EdNaybers/mewsic/issues</url>
+  <url type="help">https://github.com/EdNaybers/mewsic/blob/main/GUIDE.md</url>
+  <url type="vcs-browser">https://github.com/EdNaybers/mewsic</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <branding>
+    <color type="primary" scheme_preference="light">#b79cf0</color>
+    <color type="primary" scheme_preference="dark">#3b2a63</color>
+  </branding>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>mewsic-player</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">670</display_length>
+  </requires>
+  <releases>
+    <release version="2.0" date="2026-12-24">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.0</url>
+      <description>
+        <p>The first version for everyone.</p>
+      </description>
+    </release>
+  </releases>
+</component>

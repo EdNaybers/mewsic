@@ -1,0 +1,1518 @@
+"""Mewsic's window: header, sidebar, pages, notice strip, player bar, menus and dialogs."""
+import os, sys, glob, time, json, random, signal, locale, ctypes, ctypes.util, subprocess
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Gsk", "4.0")
+from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
+from . import config, themes, loudness, genres, backup
+from .core import Core, SMART
+from .art import ArtStore
+from .perf import Perf
+from .governor import Governor
+from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, NoticeBar, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
+from . import views, widgets
+from .edges import Edges
+
+# Starting GTK switched this process to the desktop's language. Two things of it do not fit here. Where decimals are written with a comma, the
+# MilkDrop engine would read the 0.98 of a preset as 0; and where text runs from right to left the window would be mirrored, though Mewsic speaks English.
+locale.setlocale(locale.LC_NUMERIC, "C")
+Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
+
+
+def load_fonts():
+    """Make the bundled fonts available to this app only (nothing is installed system-wide)."""
+    try:
+        fc = ctypes.CDLL(ctypes.util.find_library("fontconfig") or "libfontconfig.so.1")
+        fc.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        for f in glob.glob(os.path.join(config.ART, "fonts", "*.ttf")):
+            fc.FcConfigAppFontAddFile(None, f.encode())
+    except Exception as e:
+        print("fonts:", e)
+
+
+class PlayerBar(Gtk.Box):
+    def __init__(self, app):
+        super().__init__(spacing=14)
+        self.add_css_class("playerbar")
+        self.app, core = app, app.core
+        self._drag_until = 0.0
+        # left: what is playing
+        left = Gtk.Button(tooltip_text="Open Now Playing: big cover, lyrics and the visualizer"); left.add_css_class("flat"); left.add_css_class("now")
+        lb = Gtk.Box(spacing=12)
+        self.cover = Cover(50, "mini", area=None); lb.append(self.cover)
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        self.title = label("Nothing playing", css="title"); self.sub = label("Pick an album, or press Play for random albums", css=("dim", "small"))
+        v.append(self.title); v.append(self.sub); lb.append(v)
+        left.set_child(lb); left.connect("clicked", lambda *_: app.nav("now"))
+        lead = Gtk.Box(spacing=6); lead.append(widgets.flex(left, 142, 330)); self.append(lead); self.left = left         # gives way in a small window; so do the seek bar, the volume and the shortcuts
+        widgets.named(left, "Nothing playing"); widgets.described(left, left.get_tooltip_text())
+        self.heart = button("heart", css=("flat", "round", "heart"), cb=self._love)
+        self.heart.set_valign(Gtk.Align.CENTER); self.heart.set_sensitive(False)
+        set_heart(self.heart, False)
+        self.addb = widgets.add_button(lambda b: core.current() and app.add_track_menu(b, core.current()["t"], above=True))
+        pair = Gtk.Box(valign=Gtk.Align.CENTER); pair.append(self.heart); pair.append(self.addb)
+        lead.append(pair)
+        # center: transport and seek
+        mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        tr = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+        self.shuffle = button("shuffle", css=("toggle", "mode"), cb=lambda: core.set_shuffle(not core.settings.get("shuffle")))
+        self.prev = button("prev", tip="Previous track (or back to the start of this one)", css="transport", cb=core.prev, size=18)
+        self.play = button("play", tip="Play (Space)", css="play-main", cb=core.toggle, size=20)
+        self.next = button("next", tip="Next track", css="transport", cb=core.next, size=18)
+        self.repeat = button("repeat", tip="Repeat: off, whole queue, this track", css=("toggle", "mode"), cb=self._cycle_repeat)
+        for w in (self.shuffle, self.prev, self.play, self.next, self.repeat):
+            w.set_valign(Gtk.Align.CENTER); tr.append(w)
+        mid.append(tr)
+        sk = Gtk.Box(spacing=8)
+        self.pos = label("0:00", css="timelabel", xalign=1.0); self.dur = label("0:00", css="timelabel")
+        self.seek = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
+        self.seek.set_draw_value(False); self.seek.set_hexpand(True); self.seek.set_tooltip_text("Drag or click to jump within the track")
+        widgets.named(self.seek, "Position in the track")
+        self.seek.connect("change-value", self._on_seek)
+        sk.append(self.pos); sk.append(self.seek); sk.append(self.dur)
+        mid.append(sk); self.append(widgets.flex(mid, 214, 330, hexpand=True))
+        # right: leveling, volume, shortcuts
+        right = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+        self.level = button("level", "", tip="Leveling", css=("toggle",))
+        self.level.connect("clicked", lambda b: app.level_popover(b))
+        right.append(self.level)
+        self.vol_icon = button("volume", tip="Mute or unmute", css="toggle", cb=self._mute)
+        self.vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01)
+        self.vol.set_draw_value(False); self.vol.set_value(core.settings.get("volume"))
+        self.vol.set_tooltip_text("Volume. At 100% with leveling off, samples go to the sound system untouched.")
+        widgets.named(self.vol, "Volume")
+        self.vol.connect("value-changed", lambda s: (core.settings.set("volume", round(s.get_value(), 3), save=False), self._vol_icon()))
+        right.append(self.vol_icon); right.append(widgets.flex(self.vol, 44, 96))
+        # three shortcuts to pages that are in the side menu as well: the first thing a small window does without
+        short = Gtk.Box(valign=Gtk.Align.CENTER); short.set_layout_manager(widgets.SpareLayout(4))
+        short.append(button("lyrics", tip="Lyrics", css="toggle", cb=lambda: app.nav("now", tab="lyrics")))
+        short.append(button("viz", tip="Visualizer", css="toggle", cb=lambda: app.nav("now", tab="viz")))
+        short.append(button("queue", tip="Queue: what plays next", css="toggle", cb=lambda: app.nav("queue")))
+        right.append(short)
+        self.append(right)
+        self._muted = None
+        self._settle = 3; self._pos_text = None; self._pos_set = -9.0
+        self.sync_modes(); self.set_gain(None)
+        GLib.timeout_add(250, self._tick)
+
+    def _love(self):
+        it = self.app.core.current()
+        if it:
+            self.app.core.set_loved("track", it["t"]["id"], not it["t"].get("loved"))
+
+    def sync_heart(self):
+        it = self.app.core.current()
+        self.heart.set_sensitive(bool(it) and not it["t"].get("outside"))
+        set_heart(self.heart, bool(it and it["t"].get("loved")))
+        widgets.allow_add(self.addb, it["t"] if it else None)
+
+    def _cycle_repeat(self):
+        s = self.app.core.settings
+        s.set("repeat", {"off": "all", "all": "one", "one": "off"}[s.get("repeat")])
+        self.sync_modes()
+
+    def sync_modes(self):
+        s = self.app.core.settings
+        mark_on(self.shuffle, s.get("shuffle"))
+        self.shuffle.set_tooltip_text("Shuffle is ON: tracks play in random order.\nClick to switch it off and play in normal order." if s.get("shuffle") else
+                                      "Shuffle is OFF: tracks play in normal order.\nClick to switch it on. It stays on until you click again, or until you play whole albums (Random albums, Shuffle albums).")
+        rep = s.get("repeat")
+        set_icon(self.repeat, "repeat-one" if rep == "one" else "repeat")
+        mark_on(self.repeat, rep != "off")
+        self.repeat.set_tooltip_text({"off": "Repeat is off. Click to repeat the whole queue.", "all": "Repeating the whole queue. Click to repeat just this track.", "one": "Repeating this track. Click to turn repeat off."}[rep])
+
+    def _mute(self):
+        s = self.app.core.settings
+        if self._muted is None:
+            self._muted = s.get("volume"); self.vol.set_value(0)
+        else:
+            self.vol.set_value(self._muted or 0.6); self._muted = None
+
+    def _vol_icon(self):
+        set_icon(self.vol_icon, "mute" if self.vol.get_value() <= 0.001 else "volume")
+
+    def _on_seek(self, _s, _scroll, value):
+        self._drag_until = time.monotonic() + 0.6
+        self._settle = 3
+        self.app.core.player.seek(value)
+        self.pos.set_label(fmt_time(value))
+        return False
+
+    def _tick(self):
+        p = self.app.core.player
+        # while paused the position cannot move: look once more after the state changed, then leave the engine alone
+        if p.state == "playing" or (p.state == "paused" and self._settle > 0):
+            self._settle = 3 if p.state == "playing" else self._settle - 1
+            d = p.duration()
+            if d > 0 and abs(self.seek.get_adjustment().get_upper() - d) > 0.05:
+                self.seek.set_range(0, d); self.dur.set_label(fmt_time(d))
+            if time.monotonic() > self._drag_until:
+                pos = min(p.position(), d) if d > 0 else p.position()       # the engine can be a moment ahead at the very end
+                # move the slider only when it would move by about a pixel: on a long track that is once a second, not four times
+                step = min(1.0, max(0.25, d / max(200, self.seek.get_width()))) if d > 0 else 0.25
+                if abs(pos - self._pos_set) >= step or self._settle < 3:
+                    self._pos_set = pos; self.seek.set_value(pos)
+                text = fmt_time(pos)
+                if text != self._pos_text:
+                    self._pos_text = text; self.pos.set_label(text)
+        return True
+
+    def set_track(self, it):
+        if not it:
+            self.title.set_label("Nothing playing"); self.sub.set_label("Pick an album, or press Play for random albums")
+            self.cover.key = None; self.cover.set_texture(self.app.art.placeholder("mewsic")); self.seek.set_value(0); self.pos.set_label("0:00"); self.dur.set_label("0:00")
+            widgets.named(self.left, "Nothing playing")
+            self.sync_heart()
+            return
+        t = it["t"]
+        widgets.named(self.left, "Now playing: " + (t.get("title") or "") + (f" by {t['artist']}" if t.get("artist") else ""))
+        self.sync_heart()
+        self.title.set_label(t.get("title") or ""); self.sub.set_label(" · ".join(x for x in (t.get("artist"), t.get("album")) if x))
+        d = t.get("duration") or 1
+        self.seek.set_range(0, d); self.dur.set_label(fmt_time(d))
+        a = self.app.album_row(t.get("album_id"))
+        if a:
+            bind_album_cover(self.cover, self.app.art, a)
+        else:
+            self.cover.key = None; self.cover.set_texture(self.app.art.placeholder(t.get("title") or "?"))
+
+    def set_state(self, st):
+        self._settle = 3
+        set_icon(self.play, "pause" if st == "playing" else "play", 20)
+        self.play.set_tooltip_text("Pause (Space)" if st == "playing" else "Play (Space)")
+
+    def set_gain(self, plan):
+        mode = self.app.core.settings.get("leveling_mode")
+        lab = self.level.get_child().get_last_child()
+        if mode == "off":
+            lab.set_label("Off"); mark_on(self.level, False)
+            self.level.set_tooltip_text("Leveling is off: every track plays at its original volume.\nClick to change.")
+        else:
+            g = (plan or {}).get("gain_db")
+            lab.set_label(f"{g:+.1f} dB" if plan and g is not None and not plan.get("pending") else {"track": "Track", "album": "Album", "auto": "Auto"}[mode])
+            mark_on(self.level, True)
+            self.level.set_tooltip_text("Leveling is on (" + {"track": "every track matched", "album": "albums matched, balance inside an album kept", "auto": "automatic: album balance when an album plays in order, track by track otherwise"}[mode] + ").\n" + ((plan or {}).get("note") or "") + "\nClick to change.")
+
+
+class Pages(dict):
+    """The main window's pages by name. Those listed as lazy are built the first time they are opened, so pages that are
+    not visited cost nothing at start-up. 'name in pages' tells whether a page exists yet without building it."""
+    def __init__(self, stack, lazy):
+        super().__init__()
+        self.stack, self.lazy = stack, lazy
+
+    def __missing__(self, key):
+        page = self.lazy[key]()
+        self[key] = page
+        self.stack.add_named(page, key)
+        return page
+
+    def built(self, *keys):
+        return [self[k] for k in keys if k in self]
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=config.APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self.win = None
+        self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
+        self._notice_kind = ""
+        self.history = []
+        self._albums = {}
+        self.css = None
+        self.zcss = None
+        self.sizers = {}
+        self._viz_since = None
+
+    # ------------------------------------------------------------ files from the file manager
+    def do_open(self, files, _n=0, _hint=""):
+        """Music files, folders or playlist files opened with Mewsic, whether it was running already or not."""
+        self.activate()
+        self.open_given(files)
+
+    def open_given(self, files, play=True):
+        paths = [p for p in (f.get_path() for f in files) if p]
+        if len(paths) < len(files):
+            self.core.notify("That is an address on the network or the internet. Mewsic plays files on this computer's drives.", "warn")
+        if paths:
+            self.core.open_files(paths, play=play, on_lists=self.import_playlist_files)
+
+    def _drop_zone(self, root):
+        """The whole window takes files dropped on it. While something hangs over it, a line says what letting go will do."""
+        ov = Gtk.Overlay(child=root)
+        hint = Gtk.Label(label="Let go to add this to the queue\nPlaylist files (.m3u, .m3u8, .pls, .xspf) are imported as playlists", justify=Gtk.Justification.CENTER, wrap=True,
+                         halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, visible=False, can_target=False)
+        hint.add_css_class("drop-hint"); ov.add_overlay(hint)
+        dt = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        show = hint.set_visible
+        def dropped(_t, value, _x, _y):
+            show(False)
+            files = value.get_files() if value is not None else []
+            if not files:
+                return False
+            self.open_given(files, play=False)
+            return True
+        dt.connect("enter", lambda *_: (show(True), Gdk.DragAction.COPY)[1])
+        dt.connect("leave", lambda *_: show(False))
+        dt.connect("drop", dropped)
+        ov.add_controller(dt)
+        self._drop, self._drop_hint = dropped, hint
+        return ov
+
+    # ------------------------------------------------------------ start-up
+    def do_activate(self):
+        if self.win:
+            return self.win.present()
+        load_fonts()
+        self.core = Core()
+        self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")))
+        self.core.perf = self.perf
+        self.gov = Governor(enabled=bool(self.core.settings.get("viz_yield")), on_change=self._on_governor)
+        self.apply_animations()
+        self._by_hand = None
+        self.theme = self._wanted_theme()           # with the queue restored, a playlist that brings its own theme has it from the start
+        self._read_zoom()
+        self.art = ArtStore(self.core.db, self.palette, perf=self.perf)
+        self.art.on_colors = lambda: setattr(self, "_viz_pal", None)
+        self.art.on_bg = self._covers_progress
+        icons = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        icons.add_search_path(os.path.join(config.ART, "icons"))
+        if "X11" in type(Gdk.Display.get_default()).__name__ and icons.has_icon(config.APP_ID):
+            Gtk.Window.set_default_icon_name(config.APP_ID)     # older desktops show this one when switching windows
+        self.apply_theme(self.theme)
+        w, h, mx = self.core.settings.get("window")
+        self.win = Gtk.ApplicationWindow(application=self, title="Mewsic", default_width=w, default_height=h)
+        self.win.add_css_class("mew")
+        if mx:
+            self.win.maximize()
+        self._fit_thumbs()
+        self._build()
+        self._wire()
+        self.win.connect("close-request", self._on_close)
+        if self.win.find_property("suspended") is not None:       # minimized or fully covered: stop animating the header cat
+            self.win.connect("notify::suspended", lambda *_: self.cat.refresh())
+        self.win.present()
+        starts = self.core.settings.get("starts") or 0
+        if starts < 2:
+            self.core.settings.set("starts", starts + 1)
+        self._start_perf()
+        self.nav("albums")
+        # small copies of the covers nobody has looked at yet are made in the background, once the start-up rush is over
+        GLib.timeout_add_seconds(12, lambda: self._prebuild_covers() and False)
+        c = self.core.db.counts()
+        from . import welcome
+        if welcome.wanted(self.core):
+            GLib.idle_add(lambda: welcome.show(self) and False)
+        elif not self.core.settings.get("library_dirs"):
+            self.core.notify("Welcome to Mewsic. Choose your music folder to get started.", "info")
+        elif not c["tracks"]:
+            self.core.rescan()
+        elif self.core.settings.get("scan_on_start"):
+            # the routine check waits until the window is up and its covers are loading, instead of competing with them
+            GLib.timeout_add(1500, lambda: self.core.rescan(quiet=True) and False)
+            self.core.start_loudness()
+        else:
+            self.core.start_loudness()
+        self.bar.set_track(self.core.current())
+        if self.core.restore_note:
+            self.core.notify(self.core.restore_note, "ok" if self.core.restore_note.startswith("Restored") else "warn")
+        try:
+            from .mpris import Mpris
+            self.mpris = Mpris(self)
+        except Exception as e:
+            print("media keys unavailable:", e)
+        if self.core.current() and self.core.settings.get("resume_play"):
+            self.core.toggle()
+
+    # ------------------------------------------------------------ what it costs (perf.py) and giving way (governor.py)
+    def _start_perf(self):
+        s = self.core.settings
+        mons = []
+        try:
+            ms = Gdk.Display.get_default().get_monitors()
+            for i in range(ms.get_n_items()):
+                m = ms.get_item(i); g = m.get_geometry()
+                mons.append(f"{g.width}x{g.height}@{m.get_scale_factor()}x {m.get_refresh_rate() / 1000:.0f}Hz")
+        except Exception:
+            pass
+        r = self.win.get_renderer()
+        header = {"version": config.VERSION, "gtk": f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}",
+                  "display": type(Gdk.Display.get_default()).__name__, "renderer": type(r).__name__ if r is not None else "-", "screens": mons,
+                  "window": s.get("window"), "cover_px": self.art.px, "theme": s.get("theme"), "cat_dance": s.get("cat_dance"), "animations": s.get("animations"),
+                  "viz": f"{s.get('viz_scene')}@{s.get('viz_fps')}/{s.get('viz_quality')} yield={s.get('viz_yield')}",
+                  "tracks": self.core.db.val("SELECT COUNT(*) FROM tracks"), "albums": self.core.db.val("SELECT COUNT(*) FROM albums")}
+        self.perf.context = self._perf_context
+        self.perf.start(header)
+        self.perf.attach(self.win)
+        GLib.timeout_add_seconds(4, lambda: self.perf.note("drawn by: " + self.perf.describe_gpu() + (f"; compositor {self.perf.comp_name}" if self.perf.comp_name else "")) or False)
+        GLib.timeout_add(500, self._feed_governor)
+
+    def _perf_context(self):
+        """Read from the log's own thread: plain values only, nothing that touches the window."""
+        return {"page": getattr(self, "_page_name", "-"), "playing": self.core.player.state == "playing", "viz": getattr(self, "_viz_ctx", "")}
+
+    def _feed_governor(self):
+        """Twice a second while a visualizer is drawing: tell the governor how full the graphics chip is."""
+        now = dict.get(self.pages, "now") if hasattr(self, "pages") else None
+        drawing = bool(now is not None and now.viz_live())
+        s = self.core.settings
+        self._viz_ctx = (f"{now.viz_name()}@{self.gov.fps(int(s.get('viz_fps') or 60))}/{self.gov.detail(int(s.get('viz_quality') or 720))}(L{self.gov.level})" if drawing else "")
+        live = drawing and self.core.player.state == "playing"
+        t = time.monotonic()
+        if not live:
+            self._viz_since = None
+            self.perf.fast = False
+            return True
+        if self._viz_since is None:
+            self._viz_since = t
+        got, wanted, ticks = now.viz_rates()
+        hidden = bool(wanted) and ticks < 5     # the window is minimized or covered: no screen refreshes reach it, nothing is drawn
+        self.perf.fast = not hidden
+        if hidden:
+            self.gov.pause()
+        elif self.gov.enabled:
+            p = self.perf
+            # a load reading counts while it is fresh and alive: one that stays at zero for ten seconds of drawing is not measuring anything
+            reading = p.gpu_busy is not None and t - p.gpu_at < 3.0 and t - max(p.gpu_nonzero_at, self._viz_since) < 10.0
+            if reading:
+                self.gov.feed(p.gpu_busy, p.gpu_me)
+            elif wanted:
+                self.gov.feed_frames(got, wanted)
+        return True
+
+    def apply_animations(self):
+        """Fades and slides on or off, for everything GTK animates by itself (hover fades, sliding notices, the scrollbar's fade)."""
+        Gtk.Settings.get_default().set_property("gtk-enable-animations", bool(self.core.settings.get("animations")))
+
+    def _on_governor(self, gov, why):
+        s = self.core.settings
+        fps, lines = gov.fps(int(s.get("viz_fps") or 60)), gov.detail(int(s.get("viz_quality") or 720))
+        self.perf.note(f"governor: level {gov.level} = {fps} fps at {lines} lines ({why})")
+        if gov.last_dir == 1 and gov.steps == 1:        # the first time in a session it gives way, say so; after that it works quietly
+            what = "Frames are arriving late" if why.startswith("frames") else "The graphics chip is nearly full"
+            self.core.notify(f"{what}, so the visualizer is drawing lighter for now: fewer frames a second first, then fewer lines if that is not enough. "
+                             "It goes back up by itself when there is room. Settings, Look, \"Give way to the desktop\" shows what it is doing and switches this off.", "info")
+
+    # ------------------------------------------------------------ small copies of covers
+    COVERS_NOTE = "Making small copies of"
+
+    def _prebuild_covers(self):
+        if self.core.scanner.running:           # the library is being looked through: come back when the albums are settled
+            GLib.timeout_add_seconds(20, lambda: self._prebuild_covers() and False)
+            return
+        rows = self.core.db.cover_sources()
+        gone = self.art.tidy(rows + list(self.core.outside_albums.values()))      # copies of covers that were replaced, or of albums that are no longer there
+        if gone:
+            self.perf.note(f"covers: {gone} small copies of replaced or removed covers cleared away")
+        if not self.core.settings.get("covers_ahead"):
+            return
+        n = self.art.prebuild(rows)
+        self._bg_shown = 0.0
+        self._bg_total = n
+        self._bg_said = n >= 25         # a handful (a few new albums) is done in a second or two and not worth a notice
+        if n:
+            self.perf.note(f"covers: {n} small copies to make in the background")
+        if self._bg_said:
+            self.core.notify(f"{self.COVERS_NOTE} {n} covers so the walls open at once. This runs in the background at the lowest priority, about a minute per 1,000 covers.", "quiet")
+
+    def _covers_progress(self, done, total):
+        """From the helper's thread, once per cover."""
+        now = time.monotonic()
+        if done >= total:
+            GLib.idle_add(lambda: self._covers_done(total) and False)
+        elif getattr(self, "_bg_said", False) and now - getattr(self, "_bg_shown", 0.0) > 3.0:
+            self._bg_shown = now
+            def show():         # the count only ever replaces its own earlier line: a notice about something else stays until it is dismissed
+                if self.notice.get_reveal_child() and self.notice.text.get_label().startswith(self.COVERS_NOTE):
+                    self.core.notify(f"{self.COVERS_NOTE} covers for the walls: {done} of {total} done (background, lowest priority).", "quiet")
+                return False
+            GLib.idle_add(show)
+
+    def _covers_done(self, total):
+        if getattr(self, "_bg_total", 0):
+            self._bg_total = 0
+            made = self.art.bg_ok; missed = max(0, total - made)
+            self.perf.note(f"covers: background run finished, {made} made" + (f", {missed} could not be read" if missed else ""))
+            if getattr(self, "_bg_said", False) or missed >= 25:
+                if not missed:
+                    self.core.notify(f"Small copies of all covers are ready ({made} made just now). Walls and lists now only open those.", "quiet")
+                elif made:
+                    self.core.notify(f"Small copies made for {made} covers. {missed} could not be read (the picture is damaged, or its file is not there right now); those are tried again at the next start.", "info")
+                else:
+                    self.core.notify(f"None of {missed} covers could be read just now. If the music is on a drive that is not connected, they are made at the next start with the drive there.", "warn")
+
+    @staticmethod
+    def _screen_scale():
+        try:
+            mons = Gdk.Display.get_default().get_monitors()
+            return max([mons.get_item(i).get_scale_factor() for i in range(mons.get_n_items())] or [1])
+        except Exception:
+            return 2
+
+    def _copies_size(self, zoom=None, cover=None):
+        """How large the small copies of covers should be for a size of the main area (now: the one in use), in window pixels."""
+        s = self.core.settings
+        if zoom is None and cover is None and s.get("resizing") == "soft" and s.get("copies_base"):
+            return s.get("copies_base")                 # no new files: the copies there are serve every size
+        # Four sizes of copies serve all eight sizes of the main area: a picture a little larger than its place is shrunk by the
+        # graphics chip as it is drawn, so most steps of + and - need no new copies at all.
+        z = zoom or widgets.ZOOM["main"]
+        return (cover or s.get("cover_size")) * (0.8 if z <= 80 else 1.0 if z <= 100 else 1.25 if z <= 125 else 1.6)
+
+    def _fit_thumbs(self):
+        self.art.set_thumb_px(self._copies_size() * self._screen_scale())
+
+    def allow_resize(self, then, parent=None, zoom=None, cover=None):
+        """Go on with a change of size in the main area if that is allowed. The first time it is asked about, because it makes files."""
+        mode = self.core.settings.get("resizing")
+        if mode == "off":
+            self.core.notify("Changing the size of the main area is switched off: Settings, under Look, Larger and smaller.", "info")
+        elif mode == "ask":
+            from . import asks
+            asks.resizing(self, then, parent, int(self._copies_size(zoom, cover) * self._screen_scale()))
+        else:
+            then()
+
+    def tile(self):
+        """Edge of a picture on the walls, in window pixels: the size from Settings times the main area's own size."""
+        return widgets.zpx(self.core.settings.get("cover_size"))
+
+    def viz_palette(self):
+        """(color 1, color 2, background) for the visualizer: from the playing album's cover, or from the theme."""
+        it = self.core.current()
+        aid = it["t"].get("album_id") if it else None
+        key = (self.theme, self.core.settings.get("viz_colors"), aid)
+        if getattr(self, "_viz_pal", None) and self._viz_pal[0] == key:
+            return self._viz_pal[1]
+        bg = (0.008, 0.016, 0.047)
+        pal = (themes.rgba(self.theme, "accent")[:3], themes.rgba(self.theme, "accent2")[:3], bg)
+        if key[1] == "cover" and aid:
+            a = self.album_row(aid)
+            c = self.art.album_colors(a) if a else None
+            if c:
+                pal = (tuple(c[0]), tuple(c[1]), bg)
+        self._viz_pal = (key, pal)
+        return pal
+
+    def palette(self):
+        return (themes.rgba(self.theme, "accent"), themes.rgba(self.theme, "accent2"), themes.rgba(self.theme, "bg0"))
+
+    def _wanted_theme(self):
+        """The theme of the playlist that is playing, if it brings one, otherwise the one from Settings. A theme picked by hand
+        while the playlist plays wins until something is started again."""
+        s, k = self.core.settings, self.core.playing_from()
+        t = (s.get("playlist_themes") or {}).get(k) if k and self._by_hand != self.core.started else None
+        return t if t in themes.THEMES else themes.canonical(s.get("theme"))
+
+    def sync_theme(self):
+        want = self._wanted_theme()
+        if want != self.theme:
+            self._show_theme(want)
+
+    def pick_theme(self, k):
+        """Picked by hand, from the palette button."""
+        self._by_hand = self.core.started
+        if self.core.settings.get("theme") == k:
+            self.sync_theme()
+        else:
+            self.core.settings.set("theme", k)
+
+    def set_playlist_theme(self, key, name, k):
+        """Give a playlist a theme of its own (k None takes it away)."""
+        own = dict(self.core.settings.get("playlist_themes") or {})
+        own.pop(key, None)
+        if k:
+            own[key] = k
+        self.core.settings.set("playlist_themes", own)
+        if self._by_hand == self.core.started:
+            self._by_hand = None
+        self.sync_theme()
+        now = self.core.playing_from() == key
+        self.core.notify(f"{name} has the theme {themes.short(k)} now. It comes on whenever this playlist plays, and your own theme comes back after it." if k
+                         else f"{name} no longer has a theme of its own" + (", so yours is back." if now else "."), "ok")
+
+    def forget_playlist(self, pid):
+        """A playlist was deleted: its theme goes with it."""
+        own = dict(self.core.settings.get("playlist_themes") or {})
+        if own.pop(f"pl:{pid}", None):
+            self.core.settings.set("playlist_themes", own)
+            self.sync_theme()
+
+    def apply_theme(self, name):
+        self.theme = themes.canonical(name)
+        st, dark = Gtk.Settings.get_default(), themes.get(self.theme)["dark"]
+        if st.find_property("gtk-interface-color-scheme") is not None:           # GTK from 4.20 on; the older way is on its way out there
+            st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK if dark else Gtk.InterfaceColorScheme.LIGHT)
+        else:
+            st.set_property("gtk-application-prefer-dark-theme", dark)
+        css = themes.css_colors(self.theme) + open(os.path.join(config.ART, "style.css"), encoding="utf-8").read() + themes.extra_css(self.theme, config.ART)
+        disp = Gdk.Display.get_default()
+        if self.css is not None:
+            Gtk.StyleContext.remove_provider_for_display(disp, self.css)
+        self.css = Gtk.CssProvider()
+        self.css.load_from_string(css)
+        Gtk.StyleContext.add_provider_for_display(disp, self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        widgets.shade_covers(themes.get(self.theme).get("shade", 0.0))
+        if getattr(self, "art", None):
+            self.art.invalidate()
+
+    # ------------------------------------------------------------ larger and smaller
+    AREA_NAME = {"main": "Main area", "side": "Side menu"}
+
+    def _read_zoom(self):
+        for area in ("main", "side"):
+            st = themes.STEPS[area]
+            try:
+                v = int(self.core.settings.get("zoom_" + area))
+            except (TypeError, ValueError):
+                v = 100
+            widgets.ZOOM[area] = min(st, key=lambda x: abs(x - v))
+
+    def _apply_zoom(self):
+        disp = Gdk.Display.get_default()
+        if self.zcss is None:
+            self.zcss = Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_display(disp, self.zcss, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2)
+        with open(os.path.join(config.ART, "style.css"), encoding="utf-8") as f:
+            self.zcss.load_from_string(themes.zoom_css(f.read(), widgets.ZOOM["main"], widgets.ZOOM["side"]))
+        widgets.rezoom()
+
+    @staticmethod
+    def _page_room():
+        """The least room there is for a page, whichever it is: this is what decides how small the window can be."""
+        z = widgets.ZOOM["main"] / 100
+        return int(round(430 * max(1.0, z / 1.25))), int(round(290 * max(1.0, z / 1.25)))
+
+    def zoom(self, area, d):
+        """One size up (1), down (-1) or back to 100% (0)."""
+        now = widgets.ZOOM[area]
+        new = 100 if d == 0 else themes.step(area, now, d)
+        if new == now:
+            return self.core.notify(f"{self.AREA_NAME[area]} is at {new}%" + (", its " + ("largest" if d > 0 else "smallest") + " size." if d else " size already."), "ok")
+        def go():
+            self.core.settings.set("zoom_" + area, new)
+            self.core.notify(f"{self.AREA_NAME[area]} at {new}% size.", "ok")
+        if area == "main":
+            self.allow_resize(go, zoom=new)
+        else:                       # the side menu has no covers, so there is nothing to make
+            go()
+
+    def _on_zoom(self, area):
+        self._read_zoom()
+        self._apply_zoom()
+        self._sync_sizers()
+        if area == "side":
+            self._sync_folds()
+            return
+        for p in self.pages.built("albums", "artists", "artist", "composers"):
+            p.grid.retile()
+        for p in self.pages.built("genres"):
+            p.cards.queue_resize()
+        self.room.set_size_request(*self._page_room())
+        if getattr(self, "_cs_timer", 0):
+            GLib.source_remove(self._cs_timer)
+        self._cs_timer = GLib.timeout_add(450, self._size_settled)
+
+    def _size_settled(self):
+        """The covers' size has come to rest: fetch copies of the right size, and make them if there are none yet."""
+        self._cs_timer = 0
+        before = self.art.px
+        self._fit_thumbs()
+        for p in self.pages.built("albums", "artists", "artist", "composers"):
+            if self.art.px != before and hasattr(p, "redo"):
+                p.redo()
+            p.grid.recolumn()
+            if self.art.px != before:
+                p.refresh()
+        if self.art.px != before:
+            self._prebuild_covers()
+        # the one big cover of a page is read at exactly its size
+        name = self.stack.get_visible_child_name()
+        if name == "album":
+            self.pages["album"].refresh()
+        elif name == "now":
+            self.pages["now"].cover_again()
+        return False
+
+    def _sizer(self, area):
+        """The small - and + for one area."""
+        what = "side menu" if area == "side" else "main area"
+        keys = {-1: "  (Ctrl and -)", 1: "  (Ctrl and +)"} if area == "main" else {-1: "", 1: ""}
+        box = Gtk.Box(spacing=1, valign=Gtk.Align.CENTER); box.add_css_class("sizer")
+        box.less = button("minus", tip=f"Smaller text and pictures in the {what}{keys[-1]}", css="tiny", size=11, cb=lambda: self.zoom(area, -1))
+        box.more = button("plus", tip=f"Larger text and pictures in the {what}{keys[1]}", css="tiny", size=11, cb=lambda: self.zoom(area, 1))
+        box.append(box.less); box.append(box.more)
+        self.sizers[area] = box
+        return box
+
+    def _sync_sizers(self):
+        for area, box in self.sizers.items():
+            st, now = themes.STEPS[area], widgets.ZOOM[area]
+            box.less.set_sensitive(now > st[0]); box.more.set_sensitive(now < st[-1])
+
+    # ------------------------------------------------------------ the theme list
+    def theme_popover(self, parent):
+        """The palette button's list."""
+        own = self._wanted_theme() != themes.canonical(self.core.settings.get("theme"))
+        self.theme_rows = {}
+        self._theme_list("theme", parent, self.theme_rows, lambda: self.theme, self.pick_theme,
+                         note="This playlist brought its own theme. A pick here changes yours, and shows it until something else is started." if own else "")
+
+    def playlist_theme_popover(self, parent, key, name):
+        """The same list for one playlist, with 'none of its own' on top."""
+        rows = {}
+        self._theme_list("listtheme", parent, rows, lambda: (self.core.settings.get("playlist_themes") or {}).get(key), lambda k: (self.set_playlist_theme(key, name, k), self.pages["list"].sync_theme_button()),
+                         note=f"The theme {name} brings along. It comes on while this playlist plays; after it, yours comes back.", none="No theme of its own", anchor=self.pages["list"])
+
+    def _theme_list(self, pop_name, parent, rows, current, pick, note="", none=None, anchor=None):
+        pop = widgets.kept_popover(self, pop_name, anchor or parent)
+        if anchor is not None:                  # a button that is made anew with its page cannot carry a list that is kept: the page does
+            ok, b = parent.compute_bounds(anchor)
+            if ok:
+                r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = int(b.get_x()), int(b.get_y()), max(1, int(b.get_width())), max(1, int(b.get_height()))
+                pop.set_pointing_to(r)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1); box.set_size_request(350, -1)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        def mark():
+            for k, b in rows.items():
+                mark_on(b, k == (current() or ""))
+        def add(k, title, text, swatch):
+            b = Gtk.Button(); b.add_css_class("theme-row")
+            r = Gtk.Box(spacing=10); r.append(swatch)
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+            v.append(label(title, css="name"))
+            if text:
+                v.append(label(text, css=("dim", "small")))
+            r.append(v); b.set_child(r)
+            widgets.named(b, f"{title}: {text}" if text else title)
+            b.connect("clicked", lambda _b: (pick(k or None), mark()))
+            rows[k] = b; box.append(b)
+            return b
+        if note:
+            l = label(note, css=("dim", "small"), wrap=True); l.set_max_width_chars(44)
+            for m in ("start", "end", "top", "bottom"):
+                getattr(l, f"set_margin_{m}")(9)
+            outer.append(l)                          # stays above the list, which scrolls
+        if none:
+            empty = Gtk.Box(); empty.add_css_class("no-theme"); empty.set_size_request(46, 28)
+            add("", none, "", empty)
+        for dark, title in ((True, "DARK"), (False, "LIGHT")):
+            box.append(label(title, css="section-head"))
+            for k in themes.ORDER:
+                if themes.THEMES[k]["dark"] is not dark:
+                    continue
+                b = add(k, themes.short(k), themes.tagline(k), widgets.Swatch(k))
+                if any(k == g[0] for g in themes.GROUPS) and k not in ("aurora", "daybreak"):
+                    b.set_margin_top(9)               # a little air where the next base color starts
+        mark()
+        h = min(640, max(260, self.win.get_height() - 150))
+        sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, max_content_height=h, propagate_natural_height=True, propagate_natural_width=True)       # as wide as its longest line
+        outer.append(sw); pop.set_child(outer)
+        open_popover(pop)
+        def show_current():                           # the one that is chosen is in sight when the list opens
+            b = rows.get(current() or "")
+            ok, r = b.compute_bounds(box) if b is not None else (False, None)
+            if ok:
+                adj = sw.get_vadjustment(); adj.set_value(max(0, r.get_y() + r.get_height() / 2 - adj.get_page_size() / 2))
+            return False
+        GLib.idle_add(show_current)
+
+    def _mark_theme(self):
+        for k, b in getattr(self, "theme_rows", {}).items():
+            mark_on(b, k == themes.canonical(self.theme))
+
+    def _build(self):
+        core = self.core
+        hb = Gtk.HeaderBar(show_title_buttons=False); hb.add_css_class("top")
+        # The window's own buttons are placed here: left to the bar, GTK from 4.20 on stretches them over its whole height.
+        for side, pack in ((Gtk.PackType.START, hb.pack_start), (Gtk.PackType.END, hb.pack_end)):
+            wc = Gtk.WindowControls(side=side, valign=Gtk.Align.CENTER)
+            wc.bind_property("empty", wc, "visible", GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.INVERT_BOOLEAN)
+            pack(wc)
+        logo = Gtk.Box(spacing=6)
+        self.cat = CatWidget(42, lambda: self.theme, level_fn=core.player.bass,
+                             want=lambda hz: core.player.want_spectrum("cat", hz), dance=lambda: bool(core.settings.get("cat_dance")))
+        self.cat.set_tooltip_text("Mew naps while it is quiet and bops along when music plays")
+        wm = Gtk.Label(); wm.set_markup('Mew<span alpha="100%">sic</span>'); wm.add_css_class("wordmark")
+        logo.append(self.cat); logo.append(wm)
+        self.back_btn = button("back", tip="Back (Alt+Left)", css=("flat", "round"), cb=self.back); self.back_btn.set_sensitive(False)
+        hb.pack_start(logo); hb.pack_start(self.back_btn)
+        self.search = Gtk.SearchEntry(placeholder_text="Search artists, albums, tracks  (Ctrl+F)")
+        widgets.named(self.search, "Search the library")
+        self.search.set_tooltip_text("Type to search the whole library. Escape clears it.")
+        self.search.connect("search-changed", self._on_search)
+        self.search.connect("stop-search", lambda e: e.set_text(""))
+        hb.set_title_widget(widgets.flex(self.search, 120, 420))
+        hb.pack_end(button("settings", tip="Settings: music folder, sound output, leveling, look, online lookups", css=("flat", "round"), cb=self.open_settings))
+        self.theme_btn = button("theme", tip="Change the theme. The list stays open, so you can try several.", css=("flat", "round"), cb=lambda: self.theme_popover(self.theme_btn))
+        hb.pack_end(self.theme_btn)
+        hb.pack_end(self._sizer("main"))
+        title = Gtk.Overlay(child=hb)
+        self.win.set_titlebar(title)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        mid = Gtk.Box(vexpand=True)
+        # sidebar
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); side.add_css_class("sidebar"); side.set_size_request(226, -1); side.set_hexpand(False)
+        self.side = side
+        self.navbtns = {}
+        def nav_btn(key, ic, text, tip, cb):
+            b = button(ic, text, tip=tip, css="nav", cb=cb); b.get_child().get_last_child().set_ellipsize(Pango.EllipsizeMode.END)
+            self.navbtns[key] = b
+            return b
+        lrow = Gtk.Box()
+        lrow.append(label("LIBRARY", css="section")); lrow.get_first_child().set_hexpand(True)
+        lrow.append(self._sizer("side"))
+        side.append(lrow)
+        lib = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)        # as high as it needs to be; in a very low window it scrolls
+        side.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=lib, propagate_natural_height=True, min_content_height=108))
+        lib.append(nav_btn("albums", "album", "Albums", "Your album wall", lambda: self.nav("albums")))
+        lib.append(nav_btn("artists", "artist", "Artists", "Everyone in your library", lambda: self.nav("artists")))
+        lib.append(nav_btn("composers", "composer", "Composers", "Who wrote the music: classical composers and their works, gathered from the composer tags", lambda: self.nav("composers")))
+        lib.append(nav_btn("genres", "genre", "Genres", "Families and styles, where each album's genre comes from, and the online lookup for albums without one", lambda: self.nav("genres")))
+        lib.append(nav_btn("now", "wave", "Now playing", "Big cover, lyrics and the visualizer", lambda: self.nav("now")))
+        lib.append(nav_btn("queue", "queue", "Queue", "What plays next", lambda: self.nav("queue")))
+        scroller_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); scroller_box.add_css_class("lists")
+        self.folds = {}
+        arow = Gtk.Box()
+        self.auto_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        arow.append(self._fold_head("auto", "AUTO PLAYLISTS", self.auto_box))
+        aadd = button("plus", tip="New auto playlist with your own rule, for example random Classical albums or the newest Metal tracks", css=("flat", "round", "head-btn"), cb=self.new_auto_playlist, size=12)
+        aadd.set_valign(Gtk.Align.CENTER); aadd.set_margin_top(10); arow.append(aadd)
+        scroller_box.append(arow); scroller_box.append(self.auto_box)
+        icons = {"loved": "heart", "random_albums": "dice", "random": "shuffle", "newest": "star", "newest_albums": "sparkle", "recent": "clock", "most": "repeat", "never": "note", "forgotten": "refresh"}
+        for sid, name, hint in SMART:
+            self.auto_box.append(nav_btn(("smart", sid), icons[sid], name, hint + ". Fills itself.", lambda sid=sid: self.nav("list", kind="smart", id=sid)))
+        row = Gtk.Box()
+        self.pl_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        row.append(self._fold_head("lists", "PLAYLISTS", self.pl_box))
+        add = button("plus", tip="New empty playlist", css=("flat", "round", "head-btn"), cb=lambda: self.ask_text("New playlist", "", lambda n: (core.db.create_playlist(n), self.fold("lists", False), core.emit("playlists"))), size=12)
+        imp = button("download", tip="Import playlist files from another player (.m3u, .m3u8, .pls, .xspf)", css=("flat", "round", "head-btn"), cb=self.choose_playlist_files, size=12)
+        for b in (imp, add):
+            b.set_valign(Gtk.Align.CENTER); b.set_margin_top(10); row.append(b)
+        scroller_box.append(row)
+        scroller_box.append(self.pl_box)
+        side.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=scroller_box, min_content_height=76))
+        self.scan_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, visible=False); self.scan_box.set_margin_start(8); self.scan_box.set_margin_end(8); self.scan_box.set_margin_top(6)
+        self.scan_label = label("", css=("dim", "small")); self.scan_bar = widgets.named(Gtk.ProgressBar(), "Measuring loudness")
+        self.scan_box.append(self.scan_label); self.scan_box.append(self.scan_bar)
+        self.scan_box.set_tooltip_text("Mewsic measures how loud each track is, once, in the background at low priority.\nYour files are only read, never changed. Leveling uses the results.")
+        side.append(self.scan_box)
+        mid.append(widgets.flex(side, 226, 226))         # one width, however long a playlist's name or the line about loudness is
+        # pages
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=140, hhomogeneous=False, vhomogeneous=False); self.stack.add_css_class("content")
+        # The pages' place asks for the same small room whichever page is showing. So no page decides how small the window can be, and
+        # changing pages never changes the window's size. A page that needs more than there is can be scrolled.
+        self.room = Gtk.ScrolledWindow(child=self.stack, hexpand=True); self.room.set_size_request(*self._page_room()); self.room.add_css_class("pages")
+        from .nowplaying import NowPlaying
+        def lazy(module, cls):
+            return lambda: getattr(__import__("mew." + module, fromlist=[cls]), cls)(self)
+        self.pages = Pages(self.stack, {"composers": lazy("composerui", "ComposersPage"), "composer": lazy("composerui", "ComposerPage"), "genres": lazy("genreui", "GenresPage")})
+        for k, p in {"albums": views.AlbumsPage(self), "artists": views.ArtistsPage(self), "album": views.AlbumPage(self), "artist": views.ArtistPage(self),
+                     "list": views.ListPage(self), "queue": views.QueuePage(self), "now": NowPlaying(self)}.items():
+            self.pages[k] = p
+            self.stack.add_named(p, k)
+        mid.append(self.room)
+        root.append(mid)
+        self.notice = NoticeBar(); root.append(self.notice)
+        self.bar = PlayerBar(self); root.append(self.bar)
+        content = self._drop_zone(root)
+        self.win.set_child(content)
+        self.edges = Edges(self.win, content, title)
+        self._apply_zoom(); self._sync_sizers()
+        self.sizers["main"].set_visible(core.settings.get("resizing") != "off")
+        self._refresh_playlists()
+        keys = Gtk.EventControllerKey(); keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._on_key)
+        self.win.add_controller(keys)
+
+    def _fold_head(self, key, text, box):
+        """The heading of a part of the side menu. A click folds the part away and back; it stays that way until the next click."""
+        b = Gtk.Button(hexpand=True); b.add_css_class("fold")
+        r = Gtk.Box(spacing=0); b.set_child(r)
+        r.append(widgets.flex(label(text, css="section"), 60, None)); mark = icon("open", 11); mark.add_css_class("fold-mark"); r.append(mark)
+        n = label("", css=("fold-n",)); r.append(n)
+        b.connect("clicked", lambda _b: self.fold(key, box.get_visible()))
+        self.folds[key] = (b, box, mark, n, text.capitalize())
+        box.set_visible(key not in (self.core.settings.get("side_closed") or []))
+        return b
+
+    def fold(self, key, closed):
+        shut = [k for k in (self.core.settings.get("side_closed") or []) if k != key] + ([key] if closed else [])
+        self.core.settings.set("side_closed", shut)
+        self.folds[key][1].set_visible(not closed)
+        self._sync_folds()
+
+    def _sync_folds(self):
+        for key, (b, box, mark, n, name) in self.folds.items():
+            on = box.get_visible()
+            count = len(SMART) if key == "auto" else len(self.core.db.playlists())
+            mark.set_from_icon_name(f"mew-{'open' if on else 'closed'}-symbolic")
+            n.set_label(str(count)); n.set_visible(not on and count > 0 and widgets.ZOOM["side"] < 125)          # what is folded away is still counted, where there is room for it
+            b.set_tooltip_text(f"{'Hide' if on else 'Show'} the {name.lower()}")
+            widgets.named(b, name); b.update_state([Gtk.AccessibleState.EXPANDED], [1 if on else 0])
+
+    def _wire(self):
+        c = self.core
+        c.connect("notice", self._on_notice)
+        c.connect("track", self._on_track)
+        c.connect("state", self._on_state)
+        c.connect("gain", lambda _c, plan: (self.bar.set_gain(plan), self.pages["now"].set_gain(plan)))
+        c.connect("library", self._on_library)
+        c.connect("playlists", lambda *_: self._refresh_playlists())
+        c.connect("queue", lambda *_: self.bar.sync_modes())
+        c.connect("loudness", self._on_loudness)
+        c.connect("art", self._on_art)
+        c.connect("loved", self._on_loved)
+        c.connect("genres", lambda *_: "genres" in self.pages and self.pages["genres"].on_genres())
+        c.settings.on_change(self._on_setting)
+
+    # ------------------------------------------------------------ events
+    def _on_notice(self, _c, text, kind):
+        """'quiet' is for things that happen by themselves in the background: they never push aside a notice still being shown."""
+        if kind == "quiet":
+            if self.notice.get_reveal_child() and self._notice_kind != "quiet":
+                return
+        self._notice_kind = kind
+        self.notice.show(text, "info" if kind == "quiet" else kind, self.core.notice_actions)
+
+    def _on_track(self, _c, it):
+        self.sync_theme()
+        self.bar.set_track(it)
+        for k in ("album", "list", "queue", "now", "composer"):
+            if k in self.pages:
+                p = self.pages[k]
+                (p.set_track(it) if k == "now" else p.mark())
+        if it and not self.core.settings.get("default_asked"):
+            from . import asks
+            GLib.timeout_add_seconds(6, lambda: asks.default_player(self) and False)
+        if it:
+            self.win.set_title(f"{it['t'].get('title', '')} · {it['t'].get('artist', '')} · Mewsic")
+        mp = getattr(self, "mpris", None)
+        if mp:
+            mp.changed()
+
+    def _on_state(self, _c, st):
+        self.bar.set_state(st)
+        self.cat.set_playing(st == "playing")
+        self.pages["now"].set_state(st)
+        mp = getattr(self, "mpris", None)
+        if mp:
+            mp.changed()
+
+    def _on_library(self, *_):
+        self._albums.clear()
+        if self.core.settings.get("art_auto") and not getattr(self, "_theme_refresh", False):
+            from .fetchui import BulkArt
+            if not BulkArt.running and self.core.db.val("SELECT COUNT(*) FROM albums WHERE art_src IS NULL"):
+                BulkArt(self)
+        for p in self.pages.built("albums", "artists", "album", "artist", "list", "composers", "composer", "genres"):
+            p.refresh()
+
+    def _on_loved(self, _c, kind, id_, on):
+        at = self.core.db.val(f"SELECT loved FROM {'albums' if kind == 'album' else 'tracks'} WHERE id=?", (id_,)) if on else None
+        if kind == "album":
+            self._albums.pop(id_, None)
+            for k in ("albums", "artist"):
+                self.pages[k].grid.set_loved(id_, at)
+        else:
+            self.bar.sync_heart(); self.pages["now"].sync_heart()
+            for p in self.pages.built("composer"):
+                p.list.set_loved(id_, at)
+        for k in ("album", "list", "queue"):
+            self.pages[k].set_loved(kind, id_, at)
+
+    def _on_art(self, _c, kind, key):
+        self._albums.clear(); self._viz_pal = None
+        self.art.invalidate()
+        for p in self.pages.built("albums", "artists", "album", "artist", "composers", "composer"):
+            p.refresh()
+        self.bar.set_track(self.core.current()); self.pages["now"].set_track(self.core.current())
+
+    def _on_loudness(self, _c, done, left):
+        total = done + left
+        if left <= 0:
+            self.scan_box.set_visible(False)
+            if done:
+                t = self.core.target()
+                self.core.notify(f"Loudness measured for all tracks. Leveling target: {t:.1f} LUFS" + (" (chosen to fit your library)" if self.core.settings.get("leveling_target") == "auto" else "") + ".", "quiet")
+            return
+        now = time.monotonic()
+        if self.scan_box.get_visible() and now - getattr(self, "_loud_shown", 0.0) < 1.0:
+            return              # one redraw a second is plenty for a count that runs for hours; every redraw is work for the whole desktop
+        self._loud_shown = now
+        self.scan_box.set_visible(True)
+        rate = done / max(1.0, time.time() - self.core.loud.started)
+        eta = left / rate if rate > 0 else 0
+        self.scan_label.set_label(f"Loudness: {left:,} left" + (f", about {fmt_long(eta)}" if done > 20 else ""))
+        self.scan_bar.set_fraction(done / total if total else 0)
+
+    def _on_setting(self, key, value):
+        if key == "theme":
+            self._by_hand = self.core.started
+            w = getattr(self, "_settings_win", None)
+            if w is not None and w.get_visible():           # changed from the top bar while Settings is open: its list follows
+                w.theme_dd.set_selected(themes.ORDER.index(themes.canonical(value)))
+            self.sync_theme()
+        elif key == "cover_size":
+            # the slider reports every step of a drag; the walls follow at once, the small copies (a new size means new copies) once it rests
+            for p in self.pages.built("albums", "artists", "artist", "composers"):
+                p.grid.recolumn()
+            if getattr(self, "_cs_timer", 0):
+                GLib.source_remove(self._cs_timer)
+            def settle():
+                for p in self.pages.built("albums", "artists", "artist", "composers"):
+                    p.grid.retile()
+                return self._size_settled()
+            self._cs_timer = GLib.timeout_add(450, settle)
+        elif key in ("zoom_main", "zoom_side"):
+            self._on_zoom(key[5:])
+        elif key == "resizing":
+            # the copies in use now are the ones that go on serving every size; with 'sharp' each size gets its own again
+            self.core.settings.set("copies_base", self.art.px / self._screen_scale() if value == "soft" else 0)
+            self.sizers["main"].set_visible(value != "off")
+            if self.art.px and value != "soft":
+                self._size_settled()
+        elif key == "covers_ahead":
+            if value:
+                self._prebuild_covers()
+            else:
+                self.art.stop_ahead()
+        elif key in ("leveling_mode", "shuffle", "repeat"):
+            if key == "leveling_mode" and value == "off":
+                self.scan_box.set_visible(False)        # measuring stops as well: only leveling uses it
+            self.bar.sync_modes(); self.bar.set_gain(self.core.player.current)
+        elif key == "animations":
+            self.apply_animations()
+        elif key == "cat_dance":
+            self.cat.refresh()
+        elif key == "perf_log":
+            self.perf.set_enabled(value)
+        elif key == "viz_yield":
+            self.gov.enabled = bool(value)
+            if not value:
+                self.gov.reset()
+
+    def _show_theme(self, name):
+        self.apply_theme(name)
+        self._mark_theme()
+        for p in self.pages.values():
+            if hasattr(p, "redo"):
+                p.redo()            # stand-in covers carry the theme's colors: the walls build their tiles again
+            p.queue_draw()
+        self._theme_refresh = True; self._on_library(); self._theme_refresh = False
+        self._viz_pal = None; self.cat.queue_draw(); self.bar.set_track(self.core.current()); self.pages["now"].set_track(self.core.current(), force=True)
+
+    def _on_search(self, e):
+        q = e.get_text().strip()
+        if len(q) >= 2:
+            if self.history and self.history[-1][0] == "list" and self.history[-1][1].get("kind") == "search":
+                self.history.pop()
+            self.nav("list", kind="search", q=q)
+        elif not q and self.history and self.history[-1][0] == "list" and self.history[-1][1].get("kind") == "search":
+            self.back()
+
+    def _on_key(self, _c, keyval, _code, state):
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK); alt = bool(state & Gdk.ModifierType.ALT_MASK)
+        editing = isinstance(self.win.get_focus(), Gtk.Editable) or isinstance(self.win.get_focus(), Gtk.Text)
+        now = self.pages["now"]
+        if now.is_fullscreen() and not now.menu_open():
+            if keyval == Gdk.KEY_Escape:
+                now.set_fullscreen(False); return True
+            if not ctrl and not alt and now.key(keyval):
+                return True
+        if keyval == Gdk.KEY_F11:
+            self.nav("now", tab="viz"); now.set_fullscreen(not now.is_fullscreen()); return True
+        if ctrl and keyval in (Gdk.KEY_f, Gdk.KEY_F):
+            self.search.grab_focus(); return True
+        if ctrl and not alt and not now.is_fullscreen():
+            d = {Gdk.KEY_plus: 1, Gdk.KEY_equal: 1, Gdk.KEY_KP_Add: 1, Gdk.KEY_minus: -1, Gdk.KEY_underscore: -1, Gdk.KEY_KP_Subtract: -1, Gdk.KEY_0: 0, Gdk.KEY_KP_0: 0}.get(keyval)
+            if d is not None:
+                self.zoom("main", d); return True
+        if editing:
+            return False
+        if keyval == Gdk.KEY_space:
+            self.core.toggle(); return True
+        if ctrl and keyval == Gdk.KEY_Right:
+            self.core.next(); return True
+        if ctrl and keyval == Gdk.KEY_Left:
+            self.core.prev(); return True
+        if alt and keyval == Gdk.KEY_Left:
+            self.back(); return True
+        return False
+
+    def _on_close(self, *_):
+        s = self.core.settings
+        if not self.pages["now"].is_fullscreen():
+            w, h = self.win.get_default_size()         # GTK keeps this at the size the window has when it is not filling the screen
+            s.set("window", [w if w > 0 else self.win.get_width(), h if h > 0 else self.win.get_height(), self.win.is_maximized()], save=False)
+        self.pages["now"].stop()
+        self.art.close()
+        self.perf.close()
+        self.core.shutdown()
+        return False
+
+    # ------------------------------------------------------------ navigation
+    def nav(self, page, **args):
+        if self.history and self.history[-1] == (page, args):
+            pass
+        else:
+            self.history.append((page, args))
+            del self.history[:-40]
+        self._show(page, args)
+
+    def back(self):
+        if len(self.history) > 1:
+            self.history.pop()
+            page, args = self.history[-1]
+            self._show(page, args)
+
+    def _show(self, page, args):
+        prev = self.stack.get_visible_child_name()
+        if prev == "now" and page != "now":
+            self.pages["now"].hidden()
+        for k in ("albums", "artists", "artist", "composers"):
+            if k in self.pages:
+                g = self.pages[k].grid
+                (g.shown if k == page else g.hidden)()
+        self.pages[page].show(**args)
+        self.stack.set_visible_child_name(page)
+        self._page_name = page
+        self.back_btn.set_sensitive(len(self.history) > 1)
+        active = ("smart", args.get("id")) if page == "list" and args.get("kind") == "smart" else (("pl", args.get("id")) if page == "list" and args.get("kind") == "playlist" else page)
+        for k, b in self.navbtns.items():
+            (b.add_css_class if k == active else b.remove_css_class)("active")
+
+    def album_row(self, aid):
+        if not aid:
+            return None
+        if isinstance(aid, str):                  # a file played from outside the library
+            return self.core.outside_albums.get(aid)
+        if aid not in self._albums:
+            self._albums[aid] = self.core.db.album(aid)
+        return self._albums[aid]
+
+    def _refresh_playlists(self):
+        for k in [k for k in self.navbtns if isinstance(k, tuple) and k[0] == "pl"]:
+            del self.navbtns[k]
+        clear(self.pl_box)
+        pls = self.core.db.playlists()
+        for p in pls:
+            b = button("sparkle" if p["kind"] == "smart" else "playlist", p["name"], tip=f"{p['name']}\n{p['n']} tracks" if p["kind"] != "smart" else f"{p['name']}\nAuto playlist", css="nav", cb=lambda pid=p["id"]: self.nav("list", kind="playlist", id=pid))
+            b.get_child().set_halign(Gtk.Align.START); b.get_child().get_last_child().set_ellipsize(Pango.EllipsizeMode.END)
+            self.navbtns[("pl", p["id"])] = b
+            self.pl_box.append(b)
+        if not pls:
+            self.pl_box.append(label("None yet. Use + to make one, the arrow to import some from another player, or right-click any track.", css=("dim", "small"), wrap=True))
+            self.pl_box.get_last_child().set_margin_start(10)
+        self._sync_folds()
+        p = self.pages["list"] if self.stack.get_visible_child_name() == "list" else None        # the playlist on screen may have got longer
+        if p is not None and p.pl and p.pl["kind"] == "manual" and self.core.db.playlist(p.pl["id"]) and self.core.db.playlist_track_ids(p.pl["id"]) != p._ids():
+            p.show(**p.args)
+
+    # ------------------------------------------------------------ menus
+    def _playlist_entries(self, track_ids_fn, look=None):
+        """The part of a menu that puts tracks into a playlist: all playlists, the ones used last first. A tick marks the ones that
+        hold all of it already. look: a quicker way to the same track ids, in any order, for the ticks."""
+        core = self.core
+        new = lambda: self.save_as_playlist(track_ids_fn(), "")
+        lists = core.playlists_by_use()
+        if not lists:
+            return [("Add to a new playlist...", "plus", new)]
+        ids = {i for i in (look or track_ids_fn)() if i is not None}
+        have = core.db.playlists_with(ids)
+        return ["ADD TO A PLAYLIST", [(p["name"], "check" if ids and have.get(p["id"], 0) == len(ids) else "playlist", lambda p=p: core.add_to_playlist(p["id"], track_ids_fn())) for p in lists],
+                ("New playlist...", "plus", new)]
+
+    def artist_tracks(self, name):
+        """Everything by an artist, oldest album first."""
+        db = self.core.db
+        return [t for a in db.albums(artist=name, order="year")[::-1] for t in db.album_tracks(a["id"])]
+
+    def _of(self, kind, d):
+        """(all tracks of what a tile stands for, in playing order; their ids in any order, quickly; what it is called)"""
+        db = self.core.db
+        if kind == "album":
+            return (lambda: db.album_tracks(d["id"])), None, d["title"]
+        if kind == "artist":
+            return (lambda: self.artist_tracks(d["name"])), None, d["name"]
+        return (lambda: self.composer_rows(d["key"])), (lambda: (self.core.composers().get(d["key"]) or {"ids": []})["ids"]), d["name"]
+
+    def add_menu(self, widget, kind, d):
+        """The + on a cover: put this album, or everything by this artist or composer, into a playlist or the queue."""
+        core = self.core
+        tracks, look, name = self._of(kind, d)
+        def queue(first):
+            if kind == "album":
+                return core.queue_album(d["id"], first)
+            ts = tracks()
+            core.enqueue(ts, first)
+            core.notify(f"{'Playing next' if first else 'Added to the queue'}: {len(ts):,} track{'s' if len(ts) != 1 else ''} by {name}", "ok")
+        return Menu(widget, self._playlist_entries(lambda: [t["id"] for t in tracks()], look) + [None, ("Play next", "next", lambda: queue(True)), ("Add to queue", "queue", lambda: queue(False))])
+
+    def add_track_menu(self, widget, t, above=False):
+        """The icon beside a track's heart (player bar, queue, Now playing): put this one track into a playlist."""
+        return Menu(widget, self._playlist_entries(lambda: [t["id"]]), above=above).hold(widget)
+
+    def menu_album(self, widget, a, x, y, on_page=False):
+        core = self.core
+        ids = lambda: [t["id"] for t in core.db.album_tracks(a["id"])]
+        e = [] if on_page else [("Play this album", "play", lambda: core.play_album(a["id"])), ("Play next", "next", lambda: core.queue_album(a["id"], True)), ("Add to queue", "plus", lambda: core.queue_album(a["id"])), None]
+        loved = core.is_loved("album", a["id"])
+        e += self._playlist_entries(ids) + [None, ("Remove the heart" if loved else "Give this album a heart", "heart", lambda: core.set_loved("album", a["id"], not loved)),
+              ("Set the genre...", "genre", lambda: self.genre_dialog("album", core.db.album(a["id"]) or a)),
+              ("Find a cover online...", "image", lambda: self.fetch_album_art(a)),
+              ("Open the album's folder", "folder", lambda: Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(a["dir"]), None))]
+        if not on_page:
+            e.insert(3, ("Open artist", "artist", lambda: self.nav("artist", name=a["artist"])))
+        Menu(widget, e, x, y)
+
+    def menu_artist(self, widget, ar, x, y):
+        db, core, name = self.core.db, self.core, ar["name"]
+        tracks = lambda: self.artist_tracks(name)
+        def shuffled():
+            tr = tracks(); random.shuffle(tr); core.play_tracks(tr)
+        Menu(widget, [("Open artist", "artist", lambda: self.nav("artist", name=name)),
+                      ("Play all", "play", lambda: core.play_tracks(tracks())),
+                      ("Shuffle tracks", "shuffle", shuffled),
+                      ("Shuffle albums", "shuffle-albums", lambda: core.play_albums_shuffled(db.albums(artist=name), f" by {name}")), None]
+             + self._playlist_entries(lambda: [t["id"] for t in tracks()])
+             + [None, ("Set the genre...", "genre", lambda: self.genre_dialog("artist", name)),
+                ("Find a picture online...", "image", lambda: self.fetch_artist_art(name))], x, y)
+
+    def composer_rows(self, key):
+        """A composer's tracks in the order of the works list."""
+        from . import composers
+        p = self.core.composers().get(key)
+        if not p:
+            return []
+        tracks = self.core.db.tracks_by_ids(p["ids"])
+        albums = {a["id"]: a for a in (self.album_row(i) for i in {t["album_id"] for t in tracks}) if a}
+        return composers.works(tracks, albums, key)
+
+    def menu_composer(self, widget, p, x, y):
+        core = self.core
+        def shuffled():
+            rows = self.composer_rows(p["key"]); random.shuffle(rows); core.play_tracks(rows)
+        Menu(widget, [("Open composer", "composer", lambda: self.nav("composer", key=p["key"])),
+                      ("Play all, work by work", "play", lambda: core.play_tracks(self.composer_rows(p["key"]))),
+                      ("Shuffle tracks", "shuffle", shuffled), None]
+             + self._playlist_entries(lambda: [t["id"] for t in self.composer_rows(p["key"])], self._of("composer", p)[1])
+             + [None, ("Find a picture online...", "image", lambda: self.fetch_artist_art(p["name"]))], x, y)
+
+    def genre_dialog(self, kind, target):
+        from .genreui import GenreDialog
+        self._last_genre_dialog = GenreDialog(self, kind, target)
+
+    def restart(self):
+        """Close properly and start again (used after a restore was prepared). The new Mewsic waits until this one has gone."""
+        me = os.path.join(config.ROOT, "mewsic.py")
+        subprocess.Popen(["/bin/sh", "-c", 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2" "$3"', "sh", str(os.getpid()), sys.executable, me],
+                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.win.close()
+
+    def menu_tracks(self, widget, tracks, x, y, extra=(), queue=True):
+        core = self.core
+        t = tracks[0]
+        e = []
+        heart = []
+        outside = bool(t.get("outside"))
+        if outside:
+            heart = [("Open the folder this file is in", "folder", lambda: Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(t["dir"]), None))]
+        elif len(tracks) == 1 and t.get("id") is not None:
+            loved = core.is_loved("track", t["id"])
+            heart = [("Remove the heart" if loved else "Give this track a heart", "heart", lambda: core.set_loved("track", t["id"], not loved))]
+        if queue:
+            e += [("Play next", "next", lambda: (core.enqueue(tracks, True), core.notify(f"Playing next: {t['title']}", "ok"))),
+                  ("Add to queue", "plus", lambda: (core.enqueue(tracks), core.notify(f"Added to the queue: {t['title']}", "ok"))), None]
+        if t.get("album_id") and not outside:
+            e.append(("Go to album", "album", lambda: self.nav("album", id=t["album_id"])))
+        a = self.album_row(t.get("album_id")) if not outside else None
+        if a:
+            e.append(("Go to artist", "artist", lambda: self.nav("artist", name=a["artist"])))
+        if t.get("composer"):
+            from . import composers
+            who = composers.credits(t)
+            if who and self.core.composers().get(who[0][0]):
+                e.append((f"Go to composer: {who[0][1]}", "composer", lambda: self.nav("composer", key=who[0][0])))
+        e += [None] + heart + ([] if outside else ([None] if heart and core.playlists_by_use() else []) + self._playlist_entries(lambda: [x_["id"] for x_ in tracks])) + list(extra)
+        Menu(widget, e, x, y)
+
+    # ------------------------------------------------------------ dialogs
+    def dialog(self, title, width=420, parent=None):
+        w = Gtk.Window(transient_for=parent or self.win, modal=True, title=title, default_width=width, resizable=False)
+        w.add_css_class("mew-dialog")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for m in ("top", "bottom", "start", "end"):
+            getattr(box, f"set_margin_{m}")(18)
+        w.set_child(box)
+        k = Gtk.EventControllerKey(); k.connect("key-pressed", lambda _c, kv, *_: kv == Gdk.KEY_Escape and (w.close() or True)); w.add_controller(k)
+        return w, box
+
+    def ask_text(self, title, initial, cb):
+        w, box = self.dialog(title)
+        box.append(label(title, css="h2"))
+        e = widgets.named(Gtk.Entry(text=initial or "", activates_default=True), title); e.add_css_class("boxy"); box.append(e)
+        row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        def ok(*_):
+            text = e.get_text().strip()
+            w.close()
+            if text:
+                cb(text)
+        row.append(button(text="Cancel", cb=w.close)); okb = button(text="OK", css="go", cb=ok); row.append(okb)
+        box.append(row); w.set_default_widget(okb); w.present(); e.grab_focus()
+
+    def confirm(self, text, cb, yes="Yes, do it"):
+        w, box = self.dialog("Please confirm")
+        box.append(label(text, wrap=True))
+        row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        row.append(button(text="Cancel", cb=w.close)); row.append(button(text=yes, css="go", cb=lambda: (w.close(), cb())))
+        box.append(row); w.present()
+
+    def save_as_playlist(self, ids, default):
+        ids, left = self.core.library_ids(ids)
+        if not ids:
+            return self.core.notify("There is nothing to put in a playlist." + left, "info")
+        def make(name):
+            pid = self.core.db.create_playlist(name)
+            self.fold("lists", False)
+            self.core.db.set_playlist_items(pid, ids)
+            self.core.used_playlist(pid)
+            self.core.emit("playlists"); self.core.notify(f"Saved the playlist {name} with {len(ids)} track{'s' if len(ids) != 1 else ''}." + left, "ok")
+        self.ask_text("Name for the new playlist", default, make)
+
+    def new_auto_playlist(self):
+        """Small form for a self-filling playlist: what to fill it with, how many, and optional genre limits."""
+        core = self.core
+        w, box = self.dialog("New auto playlist", 460)
+        box.append(label("New auto playlist", css="h2"))
+        box.append(label("It fills itself by this rule every time you open it or roll again.", css=("dim", "small"), wrap=True))
+        name = Gtk.Entry(placeholder_text="Name, for example Classical evening"); name.add_css_class("boxy"); widgets.named(name, "Name of the auto playlist"); box.append(name)
+        kinds = [(k, n) for k, n, _h in SMART]
+        kind = Gtk.DropDown.new_from_strings([n for _k, n in kinds])
+        widgets.named_choice(kind, "Fill with")
+        count = widgets.named(Gtk.SpinButton.new_with_range(1, 500, 1), "How many albums or tracks"); count.set_value(5)
+        kind.connect("notify::selected", lambda d, _p: count.set_value(5 if "albums" in kinds[d.get_selected()][0] else 100))
+        from . import genres
+        from .genrepick import GenrePicker, PickChips
+        picks = [[], []]                      # genres to include and to leave out
+        gbtn = button("genre", "Any genre", css="pill")
+        def set_picks(inc, exc):
+            picks[0], picks[1] = genres.clean_picks((inc, exc))
+            gbtn.get_child().get_last_child().set_label("Change genres" if picks[0] or picks[1] else "Any genre")
+            chips.sync()
+        chips = PickChips(lambda: picks, set_picks)
+        picker = GenrePicker(self, gbtn, lambda: picks, set_picks)
+        gbtn.connect("clicked", lambda *_: picker.open())
+        self._last_playlist_form = (w, picker, picks, name)
+        for text, wdg, tip in (("Fill with", kind, "What kind of selection"), ("How many (albums or tracks)", count, "Albums for the album kinds, tracks otherwise"),
+                               ("Genres", gbtn, f"Include up to {genres.PICK_MAX} genres or styles, and leave out up to {genres.PICK_MAX}, for example no Classical in a workout mix")):
+            r = Gtk.Box(spacing=12); l = label(text); l.set_hexpand(True); r.append(l); wdg.set_tooltip_text(tip); r.append(wdg); box.append(r)
+        box.append(chips)
+        row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        def ok():
+            k = kinds[kind.get_selected()][0]
+            rule = {"kind": k, "n": int(count.get_value()), "genre": picks[0] or None, "exclude_genre": picks[1] or None}
+            if k == "loved":
+                rule["limit"] = True
+            title = name.get_text().strip() or (kinds[kind.get_selected()][1] + (f": {genres.describe(picks[0], picks[1], 2)}" if picks[0] or picks[1] else ""))
+            pid = core.db.create_playlist(title, "smart", rule)
+            w.close(); core.emit("playlists"); self.nav("list", kind="playlist", id=pid)
+            core.notify(f"Auto playlist {title} created", "ok")
+        row.append(button(text="Cancel", cb=w.close)); row.append(button(text="Create", css="go", cb=ok))
+        box.append(row); w.present(); name.grab_focus()
+
+    def choose_playlist_files(self):
+        d = Gtk.FileDialog(title="Choose playlist files to import")
+        f = Gtk.FileFilter(); f.set_name("Playlists (.m3u, .m3u8, .pls, .xspf)")
+        for e in ("m3u", "m3u8", "pls", "xspf"):
+            f.add_suffix(e)
+        fs = Gio.ListStore(item_type=Gtk.FileFilter); fs.append(f); d.set_filters(fs)
+        def done(dlg, res):
+            try:
+                files = dlg.open_multiple_finish(res)
+            except GLib.Error:
+                return
+            self.import_playlist_files([p for p in (files.get_item(i).get_path() for i in range(files.get_n_items())) if p])
+        d.open_multiple(self.win, None, done)
+
+    def import_playlist_files(self, paths):
+        if paths:
+            self.core.import_playlists(paths, self._imported)
+
+    def _imported(self, good, bad):
+        """Say what came of an import: a line at the bottom, and a window with the tracks that were not found, if any."""
+        made = [m for m in good if m["pid"]]
+        lines = []
+        for m in good:
+            n, got = m["total"], len(m["ids"])
+            if not n:
+                lines.append(f"{os.path.basename(m['path'])} is an empty playlist, so nothing was made from it.")
+            elif not got:
+                lines.append(f"{m['name']}: none of its {n} tracks were found in your library, so no playlist was made.")
+            else:
+                how = [f"{m['moved']} in another folder than the file says" if m["moved"] else "", f"{m['tags']} by artist and title" if m["tags"] else ""]
+                how = " and ".join(h for h in how if h)
+                lines.append(f"{m['name']}: " + (f"all {n} tracks found" if got == n and n > 1 else (f"{got} of {n} tracks found")) + (f" ({how})" if how else "") + ".")
+        missing = [m for m in good if m["missing"]]
+        head = (f"Imported {len(made)} playlist{'s' if len(made) != 1 else ''}. " if made else "") + " ".join(lines[:3]) + (f" And {len(lines) - 3} more." if len(lines) > 3 else "")
+        if missing:
+            head += " What was not found is listed in the window that just opened."
+        self.core.notify(" ".join([head.strip()] + bad).strip(), "warn" if bad or missing else "ok")
+        if len(made) == 1 and not missing:
+            self.nav("list", kind="playlist", id=made[0]["pid"])
+        if missing:
+            self._import_report(lines + bad, missing, made)
+
+    def _import_report(self, lines, missing, made):
+        w, box = self.dialog("Playlist import", 640)
+        self._last_import = w
+        box.append(label("Playlist import", css="h2"))
+        box.append(label("\n".join(lines[:12]) + (f"\nand {len(lines) - 12} more playlists" if len(lines) > 12 else ""), wrap=True))
+        text = "\n\n".join(m["name"] + "\n" + "\n".join("   " + x for x in m["missing"]) for m in missing)
+        n = sum(len(m["missing"]) for m in missing)
+        box.append(label(f"Not found ({n})", css="set-section"))
+        shown = text if len(text) < 60_000 else text[:60_000] + "\n..."
+        l = label(shown, css="small", wrap=True, selectable=True); l.set_xalign(0); l.set_valign(Gtk.Align.START)
+        box.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=min(320, 60 + 20 * n), max_content_height=320, propagate_natural_height=True, child=l))
+        out = sum(len(m["outside"]) for m in missing)
+        box.append(label((f"{out} of them {'are' if out != 1 else 'is'} on this computer, but not in a folder Mewsic knows. Add that folder under Settings, Music library, then import the playlist again. " if out else "")
+                         + "The others may have been deleted or renamed, or were never in your library.", css=("dim", "small"), wrap=True))
+        row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        row.append(button("save", "Copy the list", tip="Copy the names of what was not found, to paste them somewhere", cb=lambda: (self.win.get_clipboard().set(text), self.core.notify("The list of tracks that were not found is on the clipboard.", "ok"))))
+        if len(made) == 1:
+            row.append(button("playlist", "Open the playlist", cb=lambda: (w.close(), self.nav("list", kind="playlist", id=made[0]["pid"]))))
+        row.append(button(text="Close", css="go", cb=w.close))
+        box.append(row); w.present()
+
+    def export_m3u(self, tracks, name):
+        d = Gtk.FileDialog(title="Save playlist file", initial_name=f"{name}.m3u8")
+        def done(dlg, res):
+            try:
+                f = dlg.save_finish(res)
+            except GLib.Error:
+                return
+            self.core.export_m3u(tracks, f.get_path())
+        d.save(self.win, None, done)
+
+    def choose_folder(self, cb, title="Choose your music folder"):
+        d = Gtk.FileDialog(title=title)
+        def done(dlg, res):
+            try:
+                f = dlg.select_folder_finish(res)
+            except GLib.Error:
+                return
+            cb(f.get_path())
+        d.select_folder(self.win, None, done)
+
+    def open_uri(self, uri):
+        """A web page or a file, in the app the desktop uses for it."""
+        def done(l, res):
+            try:
+                l.launch_finish(res)
+            except GLib.Error as e:
+                self.core.notify(f"That could not be opened: {uri}" + (f" ({e.message})" if e.message else ""), "warn")
+        Gtk.UriLauncher(uri=uri).launch(self.win, None, done)
+
+    def open_text(self, name):
+        """One of the texts that come with Mewsic."""
+        for p in (os.path.join(config.ROOT, name), os.path.join("/usr/share/doc", config.PACKAGE, name)):
+            if os.path.isfile(p):
+                return self.open_uri(GLib.filename_to_uri(p))
+        self.core.notify(f"{name} was not found. It is also on {config.HOMEPAGE}", "warn")
+
+    def add_library_folder(self, path):
+        dirs = list(self.core.settings.get("library_dirs") or [])
+        if path and path not in dirs:
+            dirs.append(path)
+            self.core.settings.set("library_dirs", dirs)
+            self.core.rescan()
+
+    def empty_state(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+        box.append(CatWidget(150, lambda: self.theme))
+        box.append(label("No music here yet", css="h1", xalign=0.5))
+        box.append(label("Point Mewsic at the folder that holds your music. It only reads your files.", css="empty", xalign=0.5))
+        b = button("folder", "Choose music folder", tip="Pick the folder that holds your music", css=("go", "pill"), cb=lambda: self.choose_folder(self.add_library_folder)); b.set_halign(Gtk.Align.CENTER)
+        box.append(b)
+        return box
+
+    def level_popover(self, parent):
+        s = self.core.settings
+        pop = kept_popover(self, "level", parent)        # reused, never destroyed on close (see kept_popover)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.set_size_request(330, -1)
+        box.append(label("Leveling", css="h2"))
+        def group(key, options):
+            row = Gtk.Box(spacing=4, homogeneous=True)
+            btns = {}
+            def pick(v):
+                s.set(key, v)
+                for k, b in btns.items():
+                    mark_on(b, k == v)
+                note.set_label((self.core.player.current or {}).get("note") or "")
+            for v, text, tip in options:
+                b = button(text=text, tip=tip, cb=lambda v=v: pick(v)); btns[v] = b
+                mark_on(b, s.get(key) == v)
+                row.append(b)
+            return row
+        box.append(group("leveling_mode", [("off", "Off", "Play every track at its original volume. Samples reach the sound system untouched."),
+                                           ("track", "Track", "Every track at the same loudness. Best for shuffled listening."),
+                                           ("album", "Album", "Albums matched to each other. Quiet movements stay quiet relative to loud ones in the same album."),
+                                           ("auto", "Auto", "Album balance when an album plays in order, track by track otherwise.")]))
+        box.append(label("Quiet passages", css=("dim", "small")))
+        box.append(group("dynamics", [("natural", "Natural", "Leave the quiet-to-loud range of each recording as it is."),
+                                      ("gentle", "Gentle lift", "Raise quiet passages a little (up to 8 dB) with slow, look-ahead gain riding. Handy for classical at low volume."),
+                                      ("strong", "Strong lift", "Raise quiet passages more (up to 14 dB). Changes the feel of very dynamic recordings.")]))
+        note = label((self.core.player.current or {}).get("note") or "Nothing playing", css=("dim", "small"), wrap=True); box.append(note)
+        t = self.core.target()
+        box.append(label(f"Target loudness: {t:.1f} LUFS" + (" (automatic)" if s.get("leveling_target") == "auto" else "") + ". Change it in Settings.", css=("dim", "small"), wrap=True))
+        pop.set_child(box); open_popover(pop)
+
+    # ------------------------------------------------------------ filled in by other modules
+    def open_settings(self):
+        """The button opens Settings, and closes it when it is open."""
+        from .settingsui import SettingsWindow
+        w, self._settings_win = getattr(self, "_settings_win", None), None
+        if w is not None and w.get_visible():
+            w.close()
+            return
+        self._settings_win = SettingsWindow(self)
+        self._settings_win.present()
+
+    def fetch_album_art(self, album):
+        from .fetchui import ArtPicker
+        ArtPicker(self, album=album)
+
+    def fetch_artist_art(self, name):
+        from .fetchui import ArtPicker
+        ArtPicker(self, artist=name)
+
+    def screenshot(self, path, widget=None):
+        w = widget or self.win
+        pa = Gtk.WidgetPaintable.new(w); sn = Gtk.Snapshot()
+        pa.snapshot(sn, w.get_width(), w.get_height())
+        node = sn.to_node()
+        if node is None:
+            return False
+        w.get_native().get_renderer().render_texture(node, None).save_to_png(path)
+        return True
+
+
+def main():
+    app = App()
+    def bye():
+        """Asked to stop from outside (the installer restarting Mewsic, a logout): close properly, so the session is saved
+        and the sound system gets its sample rate back."""
+        if app.win is not None:
+            app.win.close()
+        else:
+            app.quit()
+        return False
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        GLib.unix_signal_add(GLib.PRIORITY_HIGH, sig, bye)
+    rc = app.run(sys.argv)
+    if app.core is not None and app.core.player.stuck:
+        sys.stdout.flush(); sys.stderr.flush()
+        os._exit(rc)                 # everything is saved; only the sound system is still being waited for
+    return rc

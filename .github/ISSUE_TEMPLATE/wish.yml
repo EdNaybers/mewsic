@@ -1,0 +1,9 @@
+name: A wish
+description: Something Mewsic could do
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What should it do, and what would you use it for?
+    validations:
+      required: true

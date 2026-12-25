@@ -1,0 +1,733 @@
+"""Audio engine. GStreamer does all decoding and output on its own threads; Python only steers.
+
+Signal path:  decoder -> [convert] -> gain -> spectrum tap -> [convert] -> sound card
+  - Leveling off: the gain stage sits at exactly 1.0 and the path is format-transparent (bit-exact up to the sound system).
+  - Leveling on: samples are converted to floating point first, so gain changes cost no precision.
+  - Gain is driven by a control curve keyed to track position, swapped at the exact sample where the next track begins (gapless-safe).
+"""
+import warnings
+import os, json, math, subprocess, threading, shlex, time, ctypes
+from collections import deque
+import gi
+gi.require_version("Gst", "1.0")
+gi.require_version("GstController", "1.0")
+from gi.repository import Gst, GstController, GObject, GLib
+from . import config
+
+Gst.init(None)
+SEC = Gst.SECOND
+SPEC_BANDS = 96
+warnings.filterwarnings("ignore", message=".*ValueArray.*")     # the one call used to read a few spectrum values quickly
+SPEC_BINS = 513          # linear bins from the spectrum element: a 1024-point transform, the size a browser analyzer gives Wave.js
+WAVE_BYTES = 131072
+_PCM = {"S16LE": ("h", 32768.0, 2), "S24LE": ("3", 32768.0, 3), "S24_32LE": ("i", 8388608.0, 4), "S32LE": ("i", 2147483648.0, 4), "F32LE": ("f", 1.0, 4), "F64LE": ("d", 1.0, 8)}
+
+
+# What reads each kind of file: GStreamer elements, any one of which will do, and the package that brings them on Ubuntu, Debian and their relatives.
+_BASE, _GOOD, _BAD, _UGLY, _AV = ("gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad", "gstreamer1.0-plugins-ugly", "gstreamer1.0-libav")
+_READERS = {".flac": (("flacparse",), _GOOD), ".mp3": (("mpg123audiodec", "avdec_mp3float", "avdec_mp3", "mad"), _GOOD), ".ogg": (("oggdemux",), _BASE), ".oga": (("oggdemux",), _BASE), ".opus": (("oggdemux",), _BASE),
+            ".m4a": (("qtdemux",), _GOOD), ".mp4": (("qtdemux",), _GOOD), ".aac": (("avdec_aac", "faad", "fdkaacdec"), _AV), ".wav": (("wavparse",), _GOOD), ".aif": (("aiffparse",), _BAD), ".aiff": (("aiffparse",), _BAD),
+            ".wv": (("wavpackdec", "avdec_wavpack"), _GOOD), ".ape": (("avdemux_ape",), _AV), ".wma": (("asfdemux",), _UGLY), ".dsf": (("avdemux_dsf",), _AV), ".mka": (("matroskademux",), _GOOD)}
+_readable = {}
+
+
+def lacking(plan):
+    """None when this kind of file can be read here; otherwise what to tell the user."""
+    ext = os.path.splitext((plan.get("track") or {}).get("path") or "")[1].lower()
+    if ext not in _readable:
+        els, pkg = _READERS.get(ext, ((), ""))
+        _readable[ext] = None if not els or any(Gst.ElementFactory.find(e) for e in els) else (
+            f"nothing on this computer reads {ext[1:].upper()} files yet. On Ubuntu, Pop!_OS, Mint and Debian the package {pkg} brings that; start Mewsic again after installing it.")
+    return _readable[ext]
+
+
+def db_to_lin(db):
+    return 10 ** (db / 20.0)
+
+
+def _run(cmd, timeout=3):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except Exception:
+        return ""
+
+
+def list_outputs():
+    """Sound outputs: sound-system sinks (shared) and raw ALSA devices (exclusive)."""
+    shared, exclusive, default = [], [], ""
+    try:
+        default = _run(["pactl", "get-default-sink"]).strip()
+        for s in json.loads(_run(["pactl", "-f", "json", "list", "sinks"]) or "[]"):
+            shared.append({"name": s.get("name", ""), "label": s.get("description") or s.get("name", ""), "spec": s.get("sample_specification", ""),
+                           "default": s.get("name") == default, "state": s.get("state", "")})
+        if shared and not any(o["default"] for o in shared):   # no named default: take the one that is running, else the first
+            (next((o for o in shared if o["state"] == "RUNNING"), None) or shared[0])["default"] = True
+    except Exception:
+        pass
+    try:
+        cards = {}
+        for line in open("/proc/asound/cards"):
+            p = line.split("]")[0].split("[")
+            if len(p) == 2 and p[0].strip().isdigit():
+                cards[int(p[0])] = (p[1].strip(), line.split(":", 1)[1].strip() if ":" in line else p[1].strip())
+        for line in open("/proc/asound/pcm"):
+            head, *rest = [x.strip() for x in line.split(":")]
+            if "playback" in line and "-" in head:
+                c, d = (int(x) for x in head.split("-"))
+                cid, cname = cards.get(c, (str(c), f"card {c}"))
+                exclusive.append({"name": f"hw:CARD={cid},DEV={d}", "label": f"{cname.split(' - ')[-1]}: {rest[0] if rest else ''}".strip(": ")})
+    except Exception:
+        pass
+    return {"shared": shared, "exclusive": exclusive, "default": default}
+
+
+def device_rate(name=None):
+    """Sample rate the sound system currently runs the given (or default) output at, or 0 if unknown."""
+    o = list_outputs()
+    for s in o["shared"]:
+        if (name and s["name"] == name) or (not name and s["default"]):
+            for part in s["spec"].replace("Hz", "").split():
+                if part.isdigit() and int(part) > 8000:
+                    return int(part)
+    return 0
+
+
+class Player(GObject.GObject):
+    __gsignals__ = {
+        "track-started": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
+        "state": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        "ended": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "error": (GObject.SignalFlags.RUN_FIRST, None, (str, object)),
+        "want-next": (GObject.SignalFlags.RUN_FIRST, None, ()),
+    }
+
+    def __init__(self, settings):
+        super().__init__()
+        self.settings = settings
+        self.state = "stopped"
+        self.current = None           # plan of the audible track
+        self._upnext = deque()        # the next few plans, kept ready so a gapless hand-over never waits on the interface
+        self._pending = deque()       # plans whose stream has been requested but not yet reached the gain stage
+        self._arrived = deque()       # plans applied at the gain stage, waiting for the main thread
+        self._lock = threading.Lock()
+        self.float_path = False
+        self.spectrum = [-90.0] * SPEC_BANDS
+        self.spec_time = 0.0
+        self._wave = deque(maxlen=64)
+        self._wave_want = set()       # who wants the last moments of sound kept (the visualizers)
+        self._tap_id = 0; self._tap_pad = None
+        self._forced_rate = 0
+        self.out_info = {}
+        self.spectrum_raw = None      # the latest full spectrum (while a visualizer is showing)
+        self.spectrum_low = None      # the latest lowest few values only (while just the header cat listens)
+        self._low_need = 12
+        self._low_ok = True
+        self._tabs = {}
+        self._quiet_start = None      # a plan being started again after a late seek, not to be announced as a new track
+        self._handed = set()          # ids of plans given to GStreamer ahead of time (gapless) that have not started yet
+        self._tear = threading.Lock()  # see _down(): a tear-down and a hand-over of the next track never overlap
+        self._spec_want = {}          # who wants spectrum reports, and how many a second
+        self._spec_hz = 0
+        self._sf = None; self._sf_t = 0.0
+        self.output_lost = False      # the last error came from the sound system, not from a file
+        self.stuck = False            # it could not be stopped when Mewsic closed
+        self._lack = None             # (plan, what is missing) while a missing decoder was reported and it is not clear yet what comes of it
+        self._build()
+
+    # ---- pipeline
+    def _make_sink(self):
+        test = os.environ.get("MEWSIC_TEST_SINK")
+        mode = self.settings.get("output_mode")
+        dev = self.settings.get("output_device")
+        self.exclusive = False
+        if test:
+            return Gst.parse_bin_from_description(test, True)
+        if mode == "exclusive" and dev:
+            b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! alsasink device={shlex.quote(dev)}", True)
+            self.exclusive = True
+            return b
+        sink = Gst.ElementFactory.make("pulsesink", "out")
+        if sink is None:
+            return Gst.ElementFactory.make("autoaudiosink", "out")
+        sink.set_property("client-name", "Mewsic")
+        props = Gst.Structure.new_empty("props")
+        props.set_value("media.role", "music")
+        props.set_value("application.id", config.APP_ID)
+        props.set_value("application.icon-name", config.APP_ID)
+        sink.set_property("stream-properties", props)
+        if mode == "device" and dev:
+            sink.set_property("device", dev)
+        return sink
+
+    def _build(self):
+        self.pipe = Gst.ElementFactory.make("playbin3", "play") or Gst.ElementFactory.make("playbin", "play")
+        self.pipe.set_property("flags", 0x02 | 0x10)  # audio only, volume handled by the sink where possible
+        b = Gst.Bin.new("mewsic-audio")
+        self.cin = Gst.ElementFactory.make("audioconvert", "cin")
+        self.fmt = Gst.ElementFactory.make("capsfilter", "fmt")
+        self.gain = Gst.ElementFactory.make("volume", "gain")
+        self.spec = Gst.ElementFactory.make("spectrum", "spec")
+        self.cout = Gst.ElementFactory.make("audioconvert", "cout")
+        self.sink = self._make_sink()
+        self.spec.set_property("bands", SPEC_BINS)
+        self.spec.set_property("interval", SEC // max(1, self._spec_hz))
+        self.spec.set_property("threshold", -100)
+        self.spec.set_property("post-messages", self._spec_hz > 0)
+        self._sf = None
+        self.cout.set_property("dithering", 2)  # TPDF dither if a conversion ever has to reduce bit depth
+        for e in (self.cin, self.fmt, self.gain, self.spec, self.cout, self.sink):
+            b.add(e)
+        self.cin.link(self.fmt); self.fmt.link(self.gain); self.gain.link(self.spec); self.spec.link(self.cout); self.cout.link(self.sink)
+        b.add_pad(Gst.GhostPad.new("sink", self.cin.get_static_pad("sink")))
+        self.pipe.set_property("audio-sink", b)
+        self._apply_float_path()
+        # gain automation: every gain value reaches the volume element through this curve, keyed to track position
+        self.cs = GstController.InterpolationControlSource()
+        self.cs.set_property("mode", GstController.InterpolationMode.LINEAR)
+        self.gain.add_control_binding(GstController.DirectControlBinding.new_absolute(self.gain, "volume", self.cs))
+        self._set_curve([(0, 1.0)])
+        self.gain.get_static_pad("sink").add_probe(Gst.PadProbeType.EVENT_DOWNSTREAM, self._on_event)
+        self._tap_id = 0; self._tap_pad = None
+        self._tap()
+        self.pipe.connect("about-to-finish", self._about_to_finish)
+        bus = self.pipe.get_bus()
+        bus.add_signal_watch()
+        bus.connect("message", self._on_message)
+        self.set_volume(self.settings.get("volume"))
+
+    def want_spectrum(self, who, hz):
+        """Ask for spectrum reports `hz` times a second (0: no longer needed). The engine reports at the highest rate anyone
+        asked for and stays silent when nobody is looking: a visualizer asks for 60, the header cat for 12."""
+        if hz > 0:
+            self._spec_want[who] = hz
+        else:
+            self._spec_want.pop(who, None)
+        new = max(self._spec_want.values(), default=0)
+        if new != self._spec_hz:
+            self._spec_hz = new
+            if new > 0:
+                self.spec.set_property("interval", SEC // new)
+            else:
+                self.spectrum_raw = self.spectrum_low = None
+            self.spec.set_property("post-messages", new > 0)
+
+    def rebuild_output(self):
+        """Switch sound output. Playback resumes at the same spot."""
+        plan, pos, was = self.current, self.position(), self.state
+        self._down(Gst.State.NULL)
+        self.pipe.get_bus().remove_signal_watch()
+        self._build()
+        if plan and was in ("playing", "paused"):
+            self.play(plan, start_at=pos, paused=(was == "paused"))
+
+    def _apply_float_path(self):
+        self._sf = None
+        caps = Gst.Caps.from_string("audio/x-raw,format=F32LE,layout=interleaved") if self.float_path else Gst.Caps.new_any()
+        self.fmt.set_property("caps", caps)
+
+    def set_float_path(self, on):
+        if bool(on) != self.float_path:
+            self.float_path = bool(on)
+            self._apply_float_path()
+
+    # ---- gain curve
+    def _set_curve(self, points):
+        """points: [(seconds, linear_gain)], at least one. Held flat before the first and after the last point."""
+        self.cs.unset_all()
+        for t, g in points:
+            self.cs.set(int(max(0.0, t) * SEC), float(g))
+        self.cs.set(int(48 * 3600 * SEC), float(points[-1][1]))
+        self._curve = list(points)
+
+    def _plan_points(self, plan):
+        base = db_to_lin(plan.get("gain_db") or 0.0)
+        lift = plan.get("lift")
+        if not lift:
+            return [(0, base)]
+        return [(t, base * db_to_lin(db)) for t, db in lift]
+
+    def gain_at(self, pos):
+        pts = getattr(self, "_curve", [(0, 1.0)])
+        if pos <= pts[0][0]:
+            return pts[0][1]
+        for (t0, g0), (t1, g1) in zip(pts, pts[1:]):
+            if t0 <= pos <= t1:
+                return g0 + (g1 - g0) * ((pos - t0) / (t1 - t0) if t1 > t0 else 1)
+        return pts[-1][1]
+
+    def update_gain(self, plan, ramp=0.4):
+        """Re-apply the gain plan of the playing track (settings changed, or its loudness just got measured), with a short ramp."""
+        if not self.current or plan.get("track", {}).get("id") != self.current.get("track", {}).get("id"):
+            return
+        self.current.update(gain_db=plan.get("gain_db"), lift=plan.get("lift"), note=plan.get("note"))
+        pos = self.position()
+        now = self.gain_at(pos)
+        new = self._plan_points(self.current)
+        self._curve = new
+        target = self.gain_at(pos + ramp)
+        self._set_curve([(pos, now), (pos + ramp, target)] + [(t, g) for t, g in new if t > pos + ramp])
+
+    # ---- streaming-thread callbacks
+    def _on_event(self, pad, info):
+        ev = info.get_event()
+        if ev.type == Gst.EventType.STREAM_START:
+            with self._lock:
+                plan = self._pending.popleft() if self._pending else None
+                self._handed.discard(id(plan))
+            if plan is not None:
+                self._set_curve(self._plan_points(plan))
+                with self._lock:
+                    self._arrived.append(plan)
+        return Gst.PadProbeReturn.OK
+
+    def _on_buffer(self, pad, info):
+        buf = info.get_buffer()
+        ok, m = buf.map(Gst.MapFlags.READ)
+        if ok:
+            self._wave.append((buf.pts, bytes(m.data[:WAVE_BYTES])))
+            buf.unmap(m)
+        return Gst.PadProbeReturn.OK
+
+    @property
+    def wave_on(self):
+        return bool(self._wave_want)
+
+    def want_wave(self, who, on):
+        """Keep the last moments of sound for a visualizer (on) or stop (off). The tap sits in the audio path only while
+        someone asked for it, so ordinary listening never runs any of this."""
+        if on:
+            self._wave_want.add(who)
+        else:
+            self._wave_want.discard(who)
+        self._tap()
+
+    def _tap(self):
+        need = bool(self._wave_want)
+        if need and not self._tap_id:
+            self._tap_pad = self.spec.get_static_pad("src")
+            self._tap_id = self._tap_pad.add_probe(Gst.PadProbeType.BUFFER, self._on_buffer)
+        elif not need and self._tap_id:
+            self._tap_pad.remove_probe(self._tap_id)
+            self._tap_id = 0; self._tap_pad = None
+            self._wave.clear()
+
+    def _down(self, state):
+        """Take the pipeline down (to READY or NULL), never at the same moment as a hand-over of the next track.
+        GStreamer 1.24 can lock up for good if the main thread tears the pipeline down while one of GStreamer's own threads is
+        inside the 'about to finish' call giving it the next uri: each ends up waiting for a lock the other holds. So the two are
+        kept apart with one lock of our own. This side waits for a hand-over in progress to finish; the other side (below) does
+        not wait at all, it simply hands over nothing while a tear-down is under way."""
+        with self._tear:
+            self.pipe.set_state(state)
+
+    def _about_to_finish(self, pipe):
+        if not self._tear.acquire(blocking=False):
+            return          # the pipeline is being taken down right now: whatever comes next starts afresh anyway
+        try:
+            with self._lock:
+                plan = self._upnext.popleft() if self._upnext else None
+                if plan is not None:
+                    self._pending.append(plan)
+                    self._handed.add(id(plan))
+            if plan is not None:
+                pipe.set_property("uri", plan["uri"])
+                GLib.idle_add(self.emit, "want-next")
+        finally:
+            self._tear.release()
+
+    # ---- bus (main thread)
+    def _on_message(self, bus, msg):
+        t = msg.type
+        if t == Gst.MessageType.ELEMENT:
+            s = msg.get_structure()
+            if s is not None and s.get_name() == "spectrum":
+                self._on_spectrum(s)
+            elif s is not None and s.get_name() == "missing-plugin":
+                with self._lock:
+                    plan = self._pending[-1] if self._pending else None          # the file asked for last: with short tracks the one before may not have begun either
+                if plan is not None and (self._lack is None or self._lack[0] is not plan):
+                    self._lack = (plan, s.get_string("name") or "a decoder")
+                    GLib.timeout_add(700, self._still_lacking, plan, -1.0)
+        elif t == Gst.MessageType.STREAM_START:
+            with self._lock:
+                plan = self._arrived.popleft() if self._arrived else None
+            if plan is not None:
+                quiet, self._quiet_start = plan is self._quiet_start, None
+                self.current = plan
+                self._sf = None
+                self._after_start(plan)
+                if not quiet:                 # a quiet start is the same track picked up again after a seek (see _restart_at)
+                    self.emit("track-started", plan)
+        elif t == Gst.MessageType.EOS:
+            self._down(Gst.State.READY)
+            self._set_state("stopped")
+            self._release_rate()
+            self.emit("ended")
+        elif t == Gst.MessageType.ERROR:
+            err, dbg = msg.parse_error()
+            with self._lock:
+                plan = self._pending[0] if self._pending else self.current
+            f = msg.src.get_factory() if isinstance(msg.src, Gst.Element) else None
+            self._fail(err.message, plan, output=bool(f and "Sink" in (f.get_metadata("klass") or "")))
+        elif t == Gst.MessageType.STATE_CHANGED and msg.src == self.pipe:
+            old, new, pend = msg.parse_state_changed()
+            if new == Gst.State.PLAYING:
+                self._set_state("playing")
+            elif new == Gst.State.PAUSED and pend == Gst.State.VOID_PENDING and self.state != "stopped":
+                self._set_state("paused")
+
+    def _fail(self, message, plan, output=False):
+        """output: it is not the file, the sound system did not take the sound."""
+        lack, self._lack = self._lack, None
+        self.output_lost = output
+        if lack and lack[0] is plan:
+            message = f"it needs a decoder that is not installed ({lack[1]})."
+        with self._lock:
+            self._pending.clear(); self._arrived.clear(); self._handed.clear()
+        self._down(Gst.State.READY)
+        bus = self.pipe.get_bus(); bus.set_flushing(True); bus.set_flushing(False)          # one failure posts several errors; the first says the most
+        self._set_state("stopped")
+        self.emit("error", message, plan)
+        return False
+
+    def _still_lacking(self, plan, before):
+        """GStreamer said that a decoder is missing. An error follows as a rule and the queue moves on. Now and then none does, and
+        everything would stand still for good: so once nothing moves any more and the track has not begun, it counts as an error here."""
+        if self._lack is None or self._lack[0] is not plan:
+            return False                          # an older question; a newer one has its own timer
+        with self._lock:
+            waiting = any(p is plan for p in self._pending)
+        if not waiting:                           # it has begun after all: only a picture or a subtitle in it could not be read
+            self._lack = None
+            return False
+        pos = self.position()
+        if self.state != "paused" and pos == before:
+            return self._fail("", plan)
+        GLib.timeout_add(700, self._still_lacking, plan, pos)
+        return False
+
+    def _on_spectrum(self, s):
+        if self._spec_hz < 30 and self._low_ok:
+            # only the header cat is listening, and it follows the lowest notes: read those few values and nothing else.
+            # (Unpacking all 513 costs about twenty times as much, and is left for when a visualizer is on screen.)
+            try:
+                ok, arr = s.get_list("magnitude")
+                if ok:
+                    self.spectrum_low = [arr.get_nth(i) for i in range(min(self._low_need, arr.n_values))]
+                    self.spectrum_raw = None
+                    self.spec_time = time.monotonic()
+                    return
+            except Exception:
+                self._low_ok = False
+        try:
+            mags = s.get_value("magnitude")
+        except Exception:
+            # older bindings cannot unpack the list directly: parse the serialized structure
+            txt = s.to_string()
+            i = txt.find("magnitude=(float){")
+            if i < 0:
+                return
+            j = txt.find("}", i)
+            mags = [float(x) for x in txt[i + 18:j].split(",")]
+        ok, end = s.get_clock_time("endtime")
+        delay = 0
+        clock = self.pipe.get_clock() if self._spec_hz >= 30 else None     # only a visualizer needs it timed to the sound
+        if ok and clock is not None:
+            ok2, rt = s.get_clock_time("running-time")
+            now = clock.get_time() - self.pipe.get_base_time()
+            if ok2:
+                delay = max(0, min(400, (rt - now) // 1000000))
+        mags = list(mags)
+        if delay > 4:
+            GLib.timeout_add(int(delay), self._publish, mags)
+        else:
+            self._publish(mags)
+
+    def _publish(self, mags):
+        self.spectrum_raw = mags
+        self.spec_time = time.monotonic()
+        return False
+
+    def _set_state(self, st):
+        if st != self.state:
+            self.state = st
+            self.emit("state", st)
+
+    # ---- sound system sample rate
+    def _want_rate(self, plan):
+        """The rate to ask the sound system for with this track, or 0 to leave it alone."""
+        rate = (plan.get("track") or {}).get("samplerate") or 0
+        return rate if self.settings.get("native_rate") and not self.exclusive and rate in (44100, 48000, 88200, 96000, 176400, 192000) else 0
+
+    def _after_start(self, plan):
+        rate = self._want_rate(plan)      # a gapless hand-over to a track with another rate: switch as it begins
+        if rate and rate != self._forced_rate:
+            self._forced_rate = rate
+            threading.Thread(target=_run, args=(["pw-metadata", "-n", "settings", "0", "clock.force-rate", str(rate)],), daemon=True).start()
+
+    def _release_rate(self):
+        if self._forced_rate:
+            self._forced_rate = 0
+            threading.Thread(target=_run, args=(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"],), daemon=True).start()
+
+    # ---- control (main thread)
+    def play(self, plan, start_at=0.0, paused=False):
+        self._quiet_start = None
+        self._down(Gst.State.READY)
+        bus = self.pipe.get_bus()          # drop messages left over from the previous stream (a failed file posts several errors)
+        bus.set_flushing(True); bus.set_flushing(False)
+        with self._lock:
+            self._pending.clear(); self._arrived.clear(); self._handed.clear()
+            self._pending.append(plan)
+            self._upnext.clear()
+        self._wave.clear(); self._lack = None
+        lack = lacking(plan)
+        if lack:
+            GLib.idle_add(self._fail, lack, plan)
+            return
+        rate = self._want_rate(plan)
+        if rate and rate != self._forced_rate:   # a fresh start: switch the sound system first, so the opening notes are not caught in the switch
+            self._forced_rate = rate
+            _run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", str(rate)], timeout=2)
+            time.sleep(0.12)
+        self.pipe.set_property("uri", plan["uri"])
+        self._start_at = start_at
+        if start_at > 0.5:
+            self.pipe.set_state(Gst.State.PAUSED)
+            self.pipe.get_state(3 * SEC)
+            self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(start_at * SEC))
+        if paused:
+            self.pipe.set_state(Gst.State.PAUSED)
+            self.state = "paused"; self.emit("state", "paused")
+        else:
+            self.pipe.set_state(Gst.State.PLAYING)
+
+    def set_upcoming(self, plans):
+        """The next few tracks in play order (the first one follows the current track without a gap)."""
+        ready = []
+        for p in plans or []:
+            if lacking(p):
+                break                 # a kind of file nothing here can read: the track before it plays to its end, then the queue says so and goes on
+            ready.append(p)
+        with self._lock:
+            self._upnext = deque(ready)
+
+    def committed(self):
+        """Plans already handed to the decoder (current hand-over in flight). The queue must not re-offer these."""
+        with self._lock:
+            return list(self._pending) + list(self._arrived)
+
+    def pause(self):
+        if self.state == "playing":
+            self.pipe.set_state(Gst.State.PAUSED)
+
+    def resume(self):
+        if self.state == "paused":
+            self.pipe.set_state(Gst.State.PLAYING)
+
+    def toggle(self):
+        self.pause() if self.state == "playing" else self.resume()
+
+    def stop(self):
+        self._down(Gst.State.READY)
+        with self._lock:
+            self._pending.clear(); self._arrived.clear(); self._upnext.clear(); self._handed.clear()
+        self.current = None
+        self._set_state("stopped")
+        self._release_rate()
+
+    def shutdown(self):
+        """The end. With a sound system that no longer answers, GStreamer would wait here for half a minute; nobody waits that long
+        for a window to close, so it gets two seconds, and main() then leaves without it."""
+        t = threading.Thread(target=self._down, args=(Gst.State.NULL,), daemon=True)
+        t.start(); t.join(2.0)
+        self.stuck = t.is_alive()
+        if self._forced_rate:
+            _run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"])
+            self._forced_rate = 0
+
+    def position(self):
+        ok, pos = self.pipe.query_position(Gst.Format.TIME)
+        return pos / SEC if ok else 0.0
+
+    def duration(self):
+        ok, d = self.pipe.query_duration(Gst.Format.TIME)
+        if ok and d > 0:
+            return d / SEC
+        return (self.current or {}).get("track", {}).get("duration") or 0.0
+
+    def seek(self, seconds):
+        if self.state not in ("playing", "paused"):
+            return
+        with self._lock:
+            handed = bool(self._handed)         # the next track has been given to GStreamer and has not started yet
+        if handed and self.current is not None:
+            return self._restart_at(max(0.0, seconds))
+        self._wave.clear()
+        self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(max(0, seconds) * SEC))
+
+    def _restart_at(self, seconds):
+        """About two seconds before a track ends, the next one is handed to GStreamer so the change is gapless. From then on
+        GStreamer (1.24) applies a seek to that next track instead of this one, so a rewind in a track's last moments jumped
+        ahead a track. Instead, this track is started again at the place asked for. It is the same track, not a new play, so
+        nothing is announced; the tracks after it are lined up afresh."""
+        cur = self.current
+        self.play(cur, start_at=seconds, paused=self.state == "paused")
+        self._quiet_start = cur                     # its start is noticed later, on the main loop
+        GLib.idle_add(self.emit, "want-next")
+
+    def set_volume(self, v):
+        """v: 0..1 slider position (cubic taper, so the low end is usable)."""
+        v = max(0.0, min(1.0, float(v)))
+        self.volume = v
+        self.pipe.set_property("volume", v ** 3)
+
+    # ---- what the output is really doing
+    def stream_format(self):
+        """(format, rate, channels) negotiated at the gain stage and at the sound card side. Asked for many times a second by
+        the visualizer feeds, so the answer is kept for half a second (and dropped when a new stream starts)."""
+        now = time.monotonic()
+        if self._sf is not None and now - self._sf_t < 0.5:
+            return self._sf
+        out = {}
+        for key, el, pad in (("in", self.cin, "sink"), ("tap", self.spec, "src"), ("out", self.cout, "src")):
+            caps = el.get_static_pad(pad).get_current_caps()
+            if caps and caps.get_size():
+                s = caps.get_structure(0)
+                out[key] = (s.get_string("format"), s.get_int("rate")[1], s.get_int("channels")[1])
+        if len(out) == 3:
+            self._sf, self._sf_t = out, now
+        return out
+
+    # ---- visualizer feeds
+    def _band_table(self, n, fmin, fmax, rate, nb):
+        """Which spectrum values make up each of n log-spaced bands, and each band's tilt: worked out once, then reused."""
+        key = (n, fmin, fmax, rate, nb)
+        tab = self._tabs.get(key)
+        if tab is None:
+            hz = rate / 2 / nb
+            tab = []
+            for i in range(n):
+                f0 = fmin * (fmax / fmin) ** (i / n)
+                f1 = fmin * (fmax / fmin) ** ((i + 1) / n)
+                a, b = int(f0 / hz), max(int(f0 / hz) + 1, int(f1 / hz) + 1)
+                tab.append((a, min(b, nb), 3.0 * math.log2(max(1.0, (f0 + f1) / 2 / 250.0))))  # gentle tilt so highs are visible
+            if len(self._tabs) > 16:
+                self._tabs.clear()
+            self._tabs[key] = tab
+        return tab
+
+    def bands(self, n=64, fmin=40.0, fmax=16000.0):
+        """n log-spaced bands, 0..1, from the latest spectrum frame."""
+        raw = self.spectrum_raw
+        if not raw or self.state != "playing":
+            return [0.0] * n
+        rate = (self.stream_format().get("in") or (None, 44100, 2))[1] or 44100
+        out = []
+        for a, b, tilt in self._band_table(n, fmin, fmax, rate, len(raw)):
+            if a >= b:
+                out.append(0.0); continue
+            v = (max(raw[a:b]) + tilt + 72) / 62
+            out.append(0.0 if v < 0.0 else (1.0 if v > 1.0 else v))
+        return out
+
+    def bass(self):
+        """The low end (roughly 40 to 180 Hz) as 0..1, which the header cat's ears follow. The same figure as the average of
+        the first two of eight bands, but it needs only the first few spectrum values."""
+        if self.state != "playing":
+            return 0.0
+        raw = self.spectrum_raw if self._spec_hz >= 30 or not self._low_ok else self.spectrum_low
+        if not raw:
+            return 0.0
+        rate = (self.stream_format().get("in") or (None, 44100, 2))[1] or 44100
+        tab = self._band_table(8, 40.0, 16000.0, rate, SPEC_BINS)[:2]
+        self._low_need = max(4, tab[1][1])
+        tot = 0.0
+        for a, b, tilt in tab:
+            seg = raw[a:b]
+            if seg:
+                v = (max(seg) + tilt + 72) / 62
+                tot += 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+        return tot / 2
+
+    def spectrum_db(self):
+        """Latest spectrum frame as SPEC_BINS decibel values on a linear frequency axis (None when nothing plays)."""
+        raw = self.spectrum_raw
+        return raw if raw and self.state == "playing" else None
+
+    def _locate(self, need):
+        """Raw samples of the most recent frames at the spot now being heard, plus their layout. `need` counts frames at
+        CD-like rates: high-rate music (88.2 kHz and up) is thinned to every 2nd or 4th frame, so a picture covers the same
+        stretch of time and the same pitches whatever the file's rate."""
+        if not self._wave or self.state != "playing":
+            return None
+        sf = self.stream_format().get("tap")
+        lay = _PCM.get(sf[0]) if sf else None
+        if not lay or not sf[1] or not sf[2]:
+            return None
+        code, scale, width = lay
+        rate, ch = sf[1], sf[2]
+        fsz = width * ch
+        dec = 1 if rate < 70000 else (2 if rate < 140000 else 4)
+        need *= dec
+        now = self.pipe.query_position(Gst.Format.TIME)[1]
+        bufs = list(self._wave)
+        idx = None
+        for i in range(len(bufs) - 1, -1, -1):
+            if bufs[i][0] <= now:
+                idx = i; break
+        if idx is None:
+            idx = len(bufs) - 1; end = len(bufs[idx][1]) // fsz
+        else:
+            end = min(len(bufs[idx][1]) // fsz, max(1, (now - bufs[idx][0]) * rate // SEC))
+        parts = []
+        while need > 0 and idx >= 0:
+            data = bufs[idx][1]
+            start = max(0, end - need)
+            parts.append(data[start * fsz:end * fsz]); need -= end - start
+            idx -= 1
+            if idx >= 0:
+                end = len(bufs[idx][1]) // fsz
+        raw = b"".join(reversed(parts))
+        if dec > 1:
+            raw = b"".join(raw[i:i + fsz] for i in range((len(raw) // fsz - 1) % dec * fsz, len(raw), fsz * dec))
+        if code == "3":      # packed 24-bit (24-bit files with leveling off): the top 16 bits of each sample are plenty for a picture
+            b = bytearray(len(raw) // 3 * 2); b[0::2] = raw[1::3]; b[1::2] = raw[2::3]
+            raw, code, width = bytes(b), "h", 2
+        return raw, code, scale, width, ch, rate
+
+    def pcm(self, frames=576):
+        """The most recent stereo frames being heard, ready for the MilkDrop engine: ("f" or "h", ctypes array, frame count)."""
+        r = self._locate(frames)
+        if not r:
+            return None
+        raw, code, scale, width, ch, _rate = r
+        n = len(raw) // (width * ch)
+        if n < 16:
+            return None
+        if ch == 2 and code == "f":
+            return "f", (ctypes.c_float * (n * 2)).from_buffer_copy(raw), n
+        if ch == 2 and code == "h":
+            return "h", (ctypes.c_int16 * (n * 2)).from_buffer_copy(raw), n
+        mv = memoryview(raw).cast(code)
+        k = 1.0 / scale
+        if ch == 2:
+            vals = [v * k for v in mv]
+        elif ch == 1:
+            vals = [v * k for v in mv for _ in (0, 1)]
+        else:
+            vals = [mv[i * ch + c] * k for i in range(n) for c in (0, 1)]
+        return "f", (ctypes.c_float * (n * 2))(*vals), n
+
+    def wave(self, n=256, span=2048):
+        """Recent waveform, n mono samples -1..1 ending at the spot now being heard (empty when unavailable)."""
+        r = self._locate(span)
+        if not r:
+            return []
+        raw, code, scale, width, ch, _rate = r
+        mv = memoryview(raw).cast(code)
+        frames = len(mv) // ch
+        if frames < 2:
+            return []
+        step = max(1, frames // n)
+        return [mv[i * step * ch] / scale for i in range(min(n, frames // step))]

@@ -1,0 +1,265 @@
+/* Mewsic skin. Colors come only from the theme (mew_* names), so every theme restyles everything. */
+window.mew, window.mew-dialog { background: @mew_bg0; color: @mew_text; font-family: "Nunito", "Quicksand", "Cantarell", sans-serif; font-size: 14px; font-weight: 600; }
+window.mew-dialog { outline: 1px solid alpha(@mew_text, 0.16); outline-offset: -1px; }        /* a dark window over a dark window needs an edge of its own */
+popover.mew-pop, dropdown popover { font-family: "Nunito", "Quicksand", "Cantarell", sans-serif; font-size: 14px; font-weight: 600; }   /* GTK resets the letters inside a popover */
+window.mew *, window.mew-dialog *, popover.mew-pop * { -gtk-icon-style: symbolic; outline-color: alpha(@mew_accent, 0.6); }
+label { color: inherit; }
+.dim { color: @mew_dim; }
+.small { font-size: 12px; }
+.h1 { font-family: "Quicksand", "Nunito", sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.3px; }
+.h2 { font-family: "Quicksand", "Nunito", sans-serif; font-size: 18px; font-weight: 700; }
+.wordmark { font-family: "Quicksand", "Nunito", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.4px; color: @mew_text; }
+.wordmark-accent { color: @mew_accent_text; }
+
+/* window chrome */
+headerbar.top { background: @mew_bg0; color: @mew_text; border: none; box-shadow: none; min-height: 54px; padding: 0 10px; }
+headerbar.top windowcontrols { margin: 0; padding: 0; border-spacing: 12px; }          /* every measure is given: GTK's own differ from version to version */
+headerbar.top > windowhandle > box { margin: 0; padding: 0; }
+headerbar.top windowcontrols.end { margin-right: 3px; margin-left: 4px; }
+headerbar.top windowcontrols.start { margin-left: 3px; margin-right: 4px; }
+headerbar.top windowcontrols button { background: alpha(@mew_text, 0.07); border-radius: 99px; min-width: 26px; min-height: 26px; padding: 0; margin: 0; color: @mew_dim; }
+headerbar.top windowcontrols button image { padding: 0; margin: 0; min-width: 16px; min-height: 16px; -gtk-icon-size: 16px; border: none; }
+headerbar.top windowcontrols button:hover { background: alpha(@mew_accent2, 0.35); color: @mew_text; }
+.sidebar { background: @mew_bg1; border-radius: 18px; margin: 0 0 10px 10px; padding: 10px 8px; }
+/* the playlists scroll over the theme's picture: nothing is laid over it, the entry in use has a bar at its left and the accent's color */
+.sidebar .lists button.nav:hover { background: none; color: @mew_text; }
+.sidebar .lists button.nav.active { background-color: transparent; background-image: linear-gradient(@mew_accent, @mew_accent); background-size: 3px 22px; background-position: 0 50%; background-repeat: no-repeat; box-shadow: none; color: @mew_accent_text; }
+button.fold { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; border-radius: 10px; }
+button.fold:hover .section, button.fold:hover .fold-mark { color: @mew_text; }
+.sidebar button.fold .section { margin-right: 3px; }
+.fold-mark { color: @mew_dim; margin: 14px 0 4px 0; }
+.fold-n { color: @mew_dim; font-size: 11px; font-weight: 700; margin: 14px 0 4px 4px; }
+.sidebar button.round.head-btn { padding: 8px; min-width: 14px; }
+.no-theme { border-radius: 8px; border: 1px dashed alpha(@mew_text, 0.35); }
+.sidebar .section { color: @mew_dim; font-size: 11px; font-weight: 800; letter-spacing: 1.6px; margin: 14px 10px 4px 10px; }
+button.nav { background: none; border: none; box-shadow: none; border-radius: 12px; padding: 7px 10px; color: @mew_dim; font-weight: 700; transition: all 140ms ease; }
+button.nav:hover { background: alpha(@mew_text, 0.07); color: @mew_text; }
+button.nav.active { background-image: linear-gradient(90deg, alpha(@mew_accent, 0.24), alpha(@mew_accent, 0.03)); color: @mew_accent_text; box-shadow: inset 3px 0 0 @mew_accent; }
+button.nav label { font-weight: 700; }
+.content { margin: 0 1px 10px 10px; }
+.pages { margin-right: 9px; }          /* where the window's right-hand handle is: a scrollbar never gets under it */
+.pages.full { margin-right: 0; }
+.page-head { padding: 6px 12px 10px 12px; }
+.setbar { padding: 0 12px 10px 12px; }
+.setbar dropdown > button { min-height: 30px; }
+
+/* buttons and inputs */
+button { background-image: none; background-origin: border-box; background-color: alpha(@mew_text, 0.07); color: @mew_text; border: 1px solid transparent; border-radius: 12px; padding: 6px 12px; box-shadow: none; text-shadow: none; font-weight: 700; transition: all 120ms ease; min-height: 22px; }
+button:hover { background-color: alpha(@mew_text, 0.13); }
+button:active { background-color: alpha(@mew_accent, 0.25); }
+button:disabled { color: alpha(@mew_dim, 0.5); background-color: alpha(@mew_text, 0.03); }
+button.flat { background-color: transparent; }
+button.flat:hover { background-color: alpha(@mew_text, 0.09); }
+button.round { border-radius: 99px; padding: 7px; min-width: 22px; }
+button.pill { border-radius: 99px; padding: 6px 16px; }
+/* The colored buttons. The color has to start at the outer edge (background-origin above): with the default it stops short of the
+   border, and the see-through border then shows as dark slivers at the top, bottom and sides of a round button. No glow around them:
+   it made them the brightest thing on a dark page, and a blurred shadow is extra work for the graphics chip. */
+button.go, button.fab, button.play-main { background-image: linear-gradient(135deg, @mew_fill, @mew_fill2); color: @mew_on_fill; box-shadow: none; }
+button.go:hover, button.fab:hover, button.play-main:hover { background-image: linear-gradient(135deg, shade(@mew_fill, 1.12), shade(@mew_fill2, 1.12)); }
+button.go:active, button.fab:active, button.play-main:active { background-image: linear-gradient(135deg, shade(@mew_fill, 0.9), shade(@mew_fill2, 0.9)); }
+button.go:disabled { background-image: none; color: alpha(@mew_dim, 0.6); }
+button.on { color: @mew_accent_text; background-color: alpha(@mew_accent, 0.14); }
+button.danger:hover { background-color: alpha(@mew_accent2, 0.3); }
+entry, searchbar entry, text { color: @mew_text; caret-color: @mew_accent; }
+entry { background: alpha(@mew_text, 0.07); border: 1px solid transparent; border-radius: 99px; padding: 4px 14px; min-height: 30px; box-shadow: none; }
+entry:focus-within { border-color: alpha(@mew_accent, 0.7); box-shadow: 0 0 14px alpha(@mew_accent, 0.25); }
+entry > image { color: @mew_dim; }
+entry.boxy { border-radius: 12px; }
+selection { background: alpha(@mew_accent, 0.35); color: @mew_text; }
+dropdown > button { border-radius: 99px; padding: 4px 12px; }
+dropdown popover contents, popover.mew-pop > contents, popover > contents { background: @mew_bg2; color: @mew_text; border: 1px solid @mew_line; border-radius: 16px; padding: 6px; box-shadow: 0 10px 34px alpha(black, 0.5); }
+popover > arrow { background: @mew_bg2; border: 1px solid @mew_line; }
+popover listview, popover list { background: none; }
+popover row, dropdown popover listview > row { border-radius: 10px; padding: 6px 10px; color: @mew_text; }
+dropdown popover listview > row { padding: 4px 10px; }
+dropdown popover listview > row image { margin-left: 8px; }
+popover row:hover, popover row:selected { background: alpha(@mew_accent, 0.16); }
+button.menu { background: none; border-radius: 10px; padding: 7px 12px; font-weight: 600; }
+.menu-head { color: @mew_dim; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; padding: 7px 12px 3px 12px; }
+button.menu:hover { background: alpha(@mew_accent, 0.16); }
+separator { background: alpha(@mew_line, 0.8); min-height: 1px; min-width: 1px; }
+tooltip, tooltip.background { background: @mew_bg3; color: @mew_text; border: 1px solid @mew_line; border-radius: 10px; box-shadow: none; }
+tooltip label { color: @mew_text; font-size: 12px; }
+scrollbar { background: none; border: none; }
+scrollbar slider { background: alpha(@mew_text, 0.18); border-radius: 99px; min-width: 6px; min-height: 6px; border: 3px solid transparent; }
+scrollbar.vertical slider { min-height: 30px; }
+scrollbar.horizontal slider { min-width: 30px; }
+scrollbar slider:hover { background: alpha(@mew_accent, 0.6); }
+scrolledwindow undershoot, scrolledwindow overshoot { background: none; }
+switch { background: alpha(@mew_text, 0.16); border: none; border-radius: 99px; min-width: 44px; min-height: 24px; }
+switch:checked { background: @mew_fill; }
+switch slider { background: @mew_knob; border-radius: 99px; min-width: 20px; min-height: 20px; margin: 2px; box-shadow: none; border: none; }
+switch:checked slider { background: @mew_on_fill; }
+spinbutton { background: alpha(@mew_text, 0.07); border-radius: 12px; border: none; color: @mew_text; }
+spinbutton text { background: none; }
+spinbutton button { background: none; border-radius: 10px; }
+checkbutton check { border-radius: 6px; background: alpha(@mew_text, 0.1); border: 1px solid @mew_line; min-width: 16px; min-height: 16px; }
+checkbutton check:checked { background: @mew_fill; color: @mew_on_fill; border-color: @mew_fill; }
+
+/* sliders */
+scale { padding: 6px 0; min-height: 10px; }
+scale trough { min-height: 6px; border-radius: 99px; background: alpha(@mew_text, 0.13); border: none; }
+scale highlight { background-image: linear-gradient(90deg, @mew_fill2, @mew_fill); border-radius: 99px; border: none; min-height: 6px; min-width: 6px; }
+scale slider { min-width: 14px; min-height: 14px; margin: -5px; border-radius: 99px; background: @mew_knob; border: none; box-shadow: none; transition: all 120ms ease; }
+scale:hover slider { min-width: 16px; min-height: 16px; margin: -6px; }
+scale.vertical trough, scale.vertical highlight { min-width: 6px; }
+
+/* covers and grids */
+.cover { border-radius: 14px; background: @mew_bg2; }
+.cover.big { border-radius: 22px; box-shadow: 0 12px 22px alpha(black, 0.42); }      /* no wider than the room beside it: what sticks out is cut off, and on a light ground that shows */
+.cover.mini { border-radius: 10px; }
+gridview { background: none; padding: 4px; }
+gridview > child { padding: 9px; border-radius: 20px; transition: background 140ms ease; }
+gridview > child:hover { background: alpha(@mew_text, 0.07); }
+gridview > child:selected { background: alpha(@mew_accent, 0.12); }
+gridview > child { color: @mew_text; }
+.tile .title { font-weight: 800; margin-top: 7px; }
+.tile .sub { color: @mew_dim; font-size: 12px; }
+.tile .tile-play { opacity: 0; transition: opacity 150ms ease; margin: 8px; }
+.tile:hover .tile-play { opacity: 1; }
+button.fab { border-radius: 99px; min-width: 38px; min-height: 38px; padding: 0; }
+
+/* lists */
+listview { background: none; }
+listview > row { border-radius: 12px; padding: 3px 8px; margin: 1px 4px; color: @mew_text; }
+listview > row:hover { background: alpha(@mew_text, 0.06); }
+listview > row:selected { background: alpha(@mew_accent, 0.13); }
+.trow .title { font-weight: 700; }
+.trow .num { color: @mew_dim; font-feature-settings: "tnum"; }
+.trow .time { color: @mew_dim; font-feature-settings: "tnum"; font-size: 13px; }
+.trow.playing .title, .trow.playing .num { color: @mew_accent_text; }
+.trow .rowbtn { opacity: 0; padding: 4px; min-width: 20px; min-height: 20px; }
+listview > row:hover .rowbtn, listview > row:selected .rowbtn, .trow .rowbtn.open { opacity: 1; }
+.chip { background: alpha(@mew_accent, 0.13); color: @mew_accent_text; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 800; }
+.chip.alt { background: alpha(@mew_accent2, 0.15); color: @mew_accent2; }
+.chip.plain { background: alpha(@mew_text, 0.08); color: @mew_dim; }
+.card { background: @mew_bg1; border-radius: 18px; padding: 14px; }
+.empty { color: @mew_dim; font-size: 15px; }
+
+/* notice strip: stays until replaced or dismissed */
+.notice { background: alpha(@mew_accent2, 0.13); border: 1px solid alpha(@mew_accent2, 0.5); border-radius: 14px; margin: 0 10px 8px 10px; padding: 5px 8px 5px 14px; color: @mew_text; }
+.notice image, .notice spinner { color: @mew_accent2; }
+.notice.warn { border-color: alpha(@mew_accent2, 0.9); background: alpha(@mew_accent2, 0.22); }
+
+.notice button.notice-act { min-height: 20px; padding: 3px 13px; background: alpha(@mew_text, 0.11); }
+.notice button.notice-act:hover { background: alpha(@mew_text, 0.2); }
+
+button.choice { background: alpha(@mew_text, 0.055); border-radius: 14px; padding: 11px 16px; }
+button.choice:hover, button.choice:focus-visible { background: alpha(@mew_accent, 0.17); }
+button.choice .name { font-weight: 800; }
+/* the first start */
+.welcome-top { background: @mew_bg1; border-bottom: 1px solid alpha(@mew_text, 0.08); }
+.welcome .dot { min-width: 8px; min-height: 8px; border-radius: 99px; background: alpha(@mew_text, 0.18); }
+.welcome .dot.on { background: @mew_accent; min-width: 22px; }
+button.look { background: none; padding: 5px; border-radius: 14px; border: 2px solid transparent; }
+button.look:hover { background: alpha(@mew_text, 0.07); }
+button.look.on { border-color: @mew_accent; background: alpha(@mew_accent, 0.12); }
+.welcome-top .words { padding: 15px 24px 34px 24px; background-image: linear-gradient(180deg, alpha(@mew_bg1, 0.88) 45%, alpha(@mew_bg1, 0)); }
+
+/* the grip in the window's corner */
+.grip { color: alpha(@mew_dim, 0.55); }
+.grip:hover { color: @mew_accent_text; }
+overlay.titlebar { background: none; border: none; box-shadow: none; padding: 0; margin: 0; min-height: 0; }
+
+/* files dragged over the window */
+.drop-hint { background: @mew_bg1; border: 2px solid @mew_accent; border-radius: 20px; padding: 26px 40px; font-weight: 800; font-size: 16px; color: @mew_text; }
+
+/* player bar */
+.playerbar { background: @mew_bg1; border-radius: 20px; margin: 0 10px 10px 10px; padding: 10px 16px; }
+.playerbar .title { font-weight: 800; font-size: 15px; }
+button.play-main { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; }
+button.transport { background: none; border-radius: 99px; padding: 8px; color: @mew_text; }
+button.transport:hover { background: alpha(@mew_text, 0.1); color: @mew_accent_text; }
+button.toggle { background: none; border-radius: 99px; padding: 7px; color: @mew_dim; }
+.playerbar button.toggle { min-height: 16px; }      /* as high as it is wide: round when lit */
+button.toggle:hover { color: @mew_text; background: alpha(@mew_text, 0.08); }
+button.toggle.on { color: @mew_accent_text; background: alpha(@mew_accent, 0.13); }
+.timelabel { color: @mew_dim; font-size: 12px; font-feature-settings: "tnum"; min-width: 44px; }
+
+/* now playing */
+.np-title { font-family: "Quicksand", "Nunito", sans-serif; font-size: 30px; font-weight: 700; }
+.narrow .np-title { font-size: 20px; }
+.narrow .np-artist { font-size: 15px; }
+.np-artist { font-size: 18px; color: @mew_accent_text; font-weight: 800; }
+.lyrics { font-size: 19px; font-weight: 700; color: alpha(@mew_text, 0.45); }
+.lyrics.plain { color: alpha(@mew_text, 0.85); font-size: 17px; font-weight: 600; }
+.lyric-line { padding: 5px 10px; border-radius: 12px; transition: all 200ms ease; color: alpha(@mew_text, 0.4); font-size: 19px; font-weight: 700; }
+.lyric-line:hover { background: alpha(@mew_text, 0.06); }
+.lyric-line.now { color: @mew_text; font-size: 23px; background: alpha(@mew_accent, 0.1); }
+.lyric-line.past { color: alpha(@mew_text, 0.28); }
+.viz-frame { border-radius: 22px; background: #02040c; }
+
+/* settings */
+.set-row { padding: 9px 4px; }
+.set-row .name { font-weight: 800; }
+.set-row .desc { color: @mew_dim; font-size: 12px; }
+.set-section { font-family: "Quicksand", "Nunito", sans-serif; font-size: 17px; font-weight: 700; color: @mew_accent_text; margin: 16px 4px 2px 4px; }
+
+/* search results: artists and albums in wrapping rows */
+flowbox { background: none; }
+flowboxchild { padding: 0; border-radius: 14px; outline: none; }
+button.result { border-radius: 14px; padding: 6px 10px 6px 6px; }
+button.result .title { font-weight: 700; }
+.section-head { color: @mew_dim; font-size: 11px; font-weight: 800; letter-spacing: 1.6px; margin: 12px 14px 6px 14px; }
+listview > header { padding: 0; margin: 0; background: none; border: none; }
+
+/* MilkDrop menu and captions over the visualizer */
+.viz-frame.full { border-radius: 0; }
+.viz-caption { color: white; font-family: "Quicksand", "Nunito", sans-serif; font-size: 17px; font-weight: 700; background: alpha(black, 0.5); border-radius: 12px; padding: 5px 14px; }
+.milk-row { padding: 1px 2px; }
+.milk-row .title { font-weight: 700; }
+.milk-row.playing .title { color: @mew_accent_text; }
+button.heart, button.add-to { color: alpha(@mew_dim, 0.7); padding: 5px; min-width: 20px; min-height: 20px; }
+button.heart:hover, button.add-to:hover, button.add-to.open { color: @mew_text; }
+button.add-to.open { background-color: alpha(@mew_text, 0.12); }
+button.heart.on { color: @mew_heart; }
+/* ---- 1.3: hearts on tracks and albums, genre chips, the works list, the Genres page */
+.trow .rowbtn.heart.on { opacity: 1; }
+.tile .tile-heart, .tile .tile-add { opacity: 0; transition: opacity 150ms ease; margin: 8px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 99px; background: alpha(black, 0.58); color: alpha(white, 0.85); box-shadow: none; }
+.tile:hover .tile-heart, .tile:hover .tile-add, .tile .tile-heart:focus-visible, .tile .tile-add:focus-visible, .tile .tile-play:focus-visible, .tile .tile-add.open { opacity: 1; }
+.tile .tile-heart:hover, .tile .tile-add:hover, .tile .tile-add.open { background: alpha(black, 0.8); color: white; }
+.tile .tile-heart.on { opacity: 1; color: @mew_heart; }
+.playerbar button.heart, .playerbar button.add-to { padding: 6px; }
+.playerbar button.now { padding-right: 4px; }
+button.chipbtn { background: alpha(@mew_accent, 0.13); color: @mew_accent_text; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 800; min-height: 0; border: none; box-shadow: none; }
+button.chipbtn:hover { background: alpha(@mew_accent, 0.28); }
+button.chipbtn.alt { background: alpha(@mew_accent2, 0.15); color: @mew_accent2; }
+button.chipbtn.alt:hover { background: alpha(@mew_accent2, 0.32); }
+button.chipbtn.plain { background: alpha(@mew_text, 0.08); color: @mew_dim; }
+button.chipbtn.plain:hover { background: alpha(@mew_text, 0.17); color: @mew_text; }
+.work-head { padding: 14px 6px 3px 42px; }
+.work-title { font-family: "Quicksand", "Nunito", sans-serif; font-size: 16px; font-weight: 700; }
+.genre-card { padding: 10px 12px 12px 12px; }
+button.card-title { padding: 3px 4px; border-radius: 10px; }
+button.card-title:hover .h2 { color: @mew_accent_text; }
+list.plainlist, list.plainlist > row { background: none; padding: 0; outline: none; }
+.lookup-row { padding: 8px 12px; border-radius: 12px; margin: 0 6px; }
+list.plainlist > row:hover .lookup-row { background: alpha(@mew_text, 0.05); }
+button.linkish { padding: 0 2px; font-weight: 800; min-height: 0; background: none; box-shadow: none; }
+button.linkish:hover { color: @mew_accent_text; background: none; }
+.bk-row { padding: 5px 8px 5px 12px; }
+/* ---- 1.5: icon sizes (here so an area can be shown larger or smaller), the size buttons, the theme list, several genres at once */
+image.ic11 { -gtk-icon-size: 11px; } image.ic12 { -gtk-icon-size: 12px; } image.ic13 { -gtk-icon-size: 13px; } image.ic14 { -gtk-icon-size: 14px; }
+image.ic16 { -gtk-icon-size: 16px; } image.ic18 { -gtk-icon-size: 18px; } image.ic20 { -gtk-icon-size: 20px; }
+button.tiny { padding: 3px; min-width: 16px; min-height: 16px; border-radius: 99px; background-color: transparent; color: @mew_dim; }
+button.tiny:hover { background-color: alpha(@mew_text, 0.1); color: @mew_text; }
+.sizer { background: alpha(@mew_text, 0.05); border-radius: 99px; padding: 2px 3px; }
+button.theme-row { background: none; border-radius: 12px; padding: 5px 10px 5px 6px; }
+button.theme-row:hover { background: alpha(@mew_text, 0.07); }
+button.theme-row.on { background: alpha(@mew_accent, 0.15); color: @mew_text; }
+button.theme-row .name { font-weight: 700; }
+.genre-line { border-radius: 10px; padding: 1px 6px 1px 10px; }
+.genre-line.style { padding-left: 28px; }
+.genre-line .name { font-weight: 700; }
+.genre-line.style .name { font-weight: 600; color: @mew_dim; }
+button.pick { border-radius: 99px; padding: 2px 10px; min-height: 0; font-size: 12px; background: alpha(@mew_text, 0.05); color: @mew_dim; }
+button.pick:hover { background: alpha(@mew_text, 0.13); color: @mew_text; }
+button.pick.yes { background: @mew_fill; color: @mew_on_fill; }
+button.pick.no { background: alpha(@mew_text, 0.20); color: @mew_text; }
+button.chipbtn.not { background: alpha(@mew_text, 0.07); color: @mew_dim; }
+button.chipbtn.not:hover { background: alpha(@mew_text, 0.15); }
+progressbar trough { background: alpha(@mew_text, 0.13); border: none; border-radius: 99px; min-height: 4px; }
+progressbar progress { background: @mew_fill; border: none; border-radius: 99px; min-height: 4px; min-width: 4px; margin: 0; }
+/* a mode that is on (shuffle, repeat) is filled, so it cannot be mistaken for off */
+button.toggle.mode.on, button.toggle.mode.on:hover { background-color: @mew_fill; color: @mew_on_fill; }

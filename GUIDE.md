@@ -1,0 +1,91 @@
+# Mewsic: the guide
+
+Everything is in the window: there are no files to edit and no commands to learn. This page is for looking something up.
+
+## The first start
+
+Mewsic asks three things: which folders hold your music, which look you like, and four choices about what it may do in the background. All of it is in Settings later, under the sliders button at the top right. Settings, About, shows the three steps again.
+
+## Finding music
+
+- **Albums, Artists, Composers** open on 12 picked at random. The list beside **Show** switches to another set: by letter, by genre, by decade or period, with hearts, newest, recently played, most played, not played yet, or all.
+- **Search** (Ctrl+F) looks through artists, albums and songs at once.
+- **Genres** come in two levels, a family (Rock) and its styles (Post-Rock). They are read from the tags of your files, filled in from the artist's other albums, looked up if you want, or set by hand. The Genres page shows which is which. Up to 21 can be included and 21 left out at the same time.
+- **Composers** have one name each, however the tags spell it, and their tracks are gathered into works.
+- Covers come from a picture in the album's folder (`cover.jpg`, `folder.jpg` and the like), from inside the files, or from the picker in an album's menu.
+
+## Playing
+
+- Click an album's play button, double-click a song, or drop files and folders on the window. Files from outside your library play from where they are, without being added to it.
+- **Random albums** plays whole albums, picked at random. **Shuffle** in the bar mixes songs.
+- The heart keeps a song or an album. All of them are in the auto playlist **Favorites**.
+- **Leveling** (the button with the small bars, beside the volume):
+
+| Setting | What it does |
+|---|---|
+| Off | Nothing is changed, and nothing is measured |
+| Track | Every song at the same loudness |
+| Album | Albums at the same loudness, with their own ups and downs kept |
+| Auto | Album when an album plays in order, Track otherwise |
+
+Each song is measured once, in the background. "Quiet passages" in the same menu can lift the soft parts of wide-ranging recordings.
+
+- **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off.
+
+## Playlists
+
+- The icon with three lines and a plus adds one song. The + on a cover adds an album, or everything by an artist or composer. The right-click menus do both. Every time, the line at the bottom has Undo.
+- **Auto playlists** fill themselves. The + beside the heading makes one with a rule of your own.
+- The small arrow beside PLAYLISTS imports `.m3u`, `.m3u8`, `.pls` and `.xspf`. Your own playlists can be saved as `.m3u8`.
+- The palette button on a playlist's page gives it a theme, which comes on when the playlist plays and goes when something else does.
+
+## Now playing
+
+- **Lyrics** are taken from a `.lrc` or `.txt` file beside the song, from inside it, or from LRCLIB when you ask. Timed lyrics follow the song, and a click on a line goes there.
+- **Visualizer**: the list at the top right has MilkDrop, 12 drawn scenes and 10 shapes from Wave.js. The heart beside it keeps what you like, and **♥ Favorites** plays only those.
+- **MilkDrop**: the Presets button opens its menu, with search, groups, and whether the preset changes every song or every album. Presets of your own: put `.milk` files into the folder that Settings, Look names, and start Mewsic again.
+- While the graphics chip is nearly full, the visualizer draws lighter by itself. Away from its page it draws nothing.
+
+## Keys
+
+| Key | |
+|---|---|
+| Space | Play or pause |
+| Ctrl+Right, Ctrl+Left | Next, previous |
+| Ctrl+F | Search |
+| Ctrl with + and - | Larger and smaller, Ctrl+0 goes back to 100% |
+| Alt+Left | Back |
+| F11 | Fullscreen visualizer. Escape leaves it. |
+| Left, Right | Fullscreen: another scene |
+| Up, Down, R, F, M | Fullscreen with MilkDrop: previous, next, random, keep it, menu |
+
+The media keys and the desktop's sound applet work too.
+
+## Where things are
+
+| | Package (`.deb`) | Folder version |
+|---|---|---|
+| The program | `/usr/share/mewsic-player` | the folder you unpacked |
+| Index, playlists, hearts, settings, fetched covers and lyrics | `~/.local/share/mewsic` | the same, or `data` in the folder if you made one there |
+| Small copies of covers (safe to delete) | `~/.cache/mewsic` | the same, or `data/thumbs` |
+| Daily backups | `~/.local/share/mewsic-backups`, or where you say | the same, or `backups` in the folder |
+| Messages, for problem reports | `~/.local/share/mewsic/mewsic.log` | the same, or `data/mewsic.log` |
+
+Mewsic writes nothing beside your music, unless you switch on "Also save fetched covers into the album folder". Which app opens a music file on a double-click is changed only by the button in Settings, and the same button gives it back.
+
+## What goes online
+
+Nothing, until you ask for it or switch it on. Then the names of artists, albums and songs go to:
+
+- MusicBrainz and the Cover Art Archive: covers, genres
+- Wikimedia Commons and Wikidata: pictures of artists
+- LRCLIB: lyrics
+
+## If something is wrong
+
+- **A song is skipped**: the line at the bottom says why. WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages.
+- **An album has no cover**: right-click it, "Find a cover online".
+- **Songs are missing**: Settings, Music library, checks the folders again. Files whose names are written in an old encoding are left out, and Mewsic says so.
+- **It feels slow**: Settings, "If something feels slow", switches on a log of what it does.
+- **It will not start**: `mewsic-player --check` in a terminal says what is missing.
+- Everything else: [tell me](https://github.com/EdNaybers/mewsic/issues).

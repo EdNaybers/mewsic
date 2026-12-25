@@ -1,0 +1,66 @@
+<p align="center"><img src="art/icon.svg" width="112" alt="Mew, a white cat with headphones"></p>
+<h1 align="center">Mewsic</h1>
+<p align="center"><b>A music player for people who own their music.</b><br>For Linux. Free. Built around cover art, good manners, and a cat.</p>
+<p align="center"><a href="https://github.com/EdNaybers/mewsic/releases/latest"><b>Download</b></a> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">What's new</a> &nbsp;·&nbsp; <a href="https://github.com/EdNaybers/mewsic/issues">Problems and wishes</a></p>
+
+![A wall of album covers in Mewsic, with a song playing](docs/albums.webp)
+
+## Twenty-five looks
+
+Every theme has its own picture at the foot of the menu. One click changes everything, and a playlist can bring its own.
+
+![The same page in one theme after another](docs/themes.webp)
+
+## A look around
+
+| | |
+|---|---|
+| ![MilkDrop beside the cover of the song](docs/milkdrop.webp) | ![Lyrics that light up with the song](docs/lyrics.webp) |
+| **MilkDrop**, the classic one, with 8,700 presets, plus 22 lighter scenes, one of them with a cat. F11 fills the screen. | **Lyrics** from beside the song, from inside it, or looked up. Timed ones light up line by line. |
+| ![A playlist with its own theme](docs/playlist.webp) | ![Genres in families and styles](docs/genres.webp) |
+| **Playlists** by hand, by rule, or song by song with one icon. | **Genres** sorted into families and styles, from the tags you have. |
+| ![An album with its songs](docs/album.webp) | ![Six composers on a light theme](docs/composers.webp) |
+| **Albums** with everything at hand. The heart keeps a song or a whole album. | **Composers** by name, however the tags spell them, with their works gathered. |
+
+## What it does
+
+- **Plays what you have**: FLAC, MP3, AAC and ALAC (M4A), Ogg, Opus, WAV, AIFF, WavPack, Monkey's Audio, WMA, DSF, Matroska. Without gaps between songs.
+- **Leaves your files alone**: they are only read. Hearts, genres, playlists and covers live in Mewsic's own index, which backs itself up once a day.
+- **Evens out the loudness** of songs or whole albums, so you can leave the volume where it is. Measured by the broadcast standard, EBU R128.
+- **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything.
+- **Classical is at home**: composers with one name each, and their pieces gathered into works.
+- **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB.
+- **Keyboard, media keys and screen readers**: every button has a name.
+- **Quiet**: no account, no statistics, no updates behind your back, nothing left running when you close it.
+
+## Install
+
+**Ubuntu 24.04 or newer, Pop!_OS 24.04, Linux Mint 22 or newer, Debian 13 or newer**
+
+1. Download the file that ends in `.deb` from the [latest release](https://github.com/EdNaybers/mewsic/releases/latest).
+2. Open it with your software center, or install it in a terminal:
+
+```
+sudo apt install ~/Downloads/mewsic-player_*_amd64.deb
+```
+
+3. Open **Mewsic** from your app launcher. It asks where your music is, and that's it.
+
+**Other Linux systems**
+
+Download `mewsic-*.tar.xz`, unpack it where it may stay, and run `./install.sh` inside. It needs GTK 4.12, GStreamer 1.22, Python 3.10 and glibc 2.38 or newer, on a 64-bit Intel or AMD computer. The script names the packages for Fedora and Arch.
+
+To remove it: `sudo apt remove mewsic-player`, or `./uninstall.sh`.
+
+## Good to know
+
+- The package is called `mewsic-player`, because there are other programs named Mewsic. This one has nothing to do with them.
+- Tested on Ubuntu 24.04, 26.04 and 26.10, and at home on Pop!_OS 24.04. Mint and Debian are made of the same parts, but nobody has tried it there yet: [tell me how it goes](https://github.com/EdNaybers/mewsic/issues).
+- MilkDrop wants a graphics chip. Everything else runs on anything that runs the desktop.
+- The albums in the pictures are invented, covers and all.
+
+## License
+
+Mewsic is free: use it, change it, pass it on, with credit, for any noncommercial purpose. Selling it, or any version of it, is not allowed. That makes it source-available software, under the [PolyForm Noncommercial License 1.0.0](LICENSE). It stands on [other people's work](THIRD-PARTY.txt): projectM, the MilkDrop community, Butterchurn, Wave.js, TinyTag, GTK, GStreamer and FFmpeg. Thank you.
+
+Made by Ed Naybers.

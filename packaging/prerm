@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if command -v py3clean >/dev/null 2>&1; then
+	py3clean -p @PKG@
+else
+	find /usr/share/@PKG@ -type d -name __pycache__ -exec rm -r {} + || true
+fi
+exit 0

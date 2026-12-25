@@ -1,0 +1,37 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Mewsic
+Upstream-Contact: https://github.com/EdNaybers/mewsic/issues
+Source: https://github.com/EdNaybers/mewsic
+
+Files: *
+Copyright: 2026 Ed Naybers
+License: PolyForm-Noncommercial-1.0.0
+ The full text is in /usr/share/doc/mewsic-player/LICENSE and at
+ https://polyformproject.org/licenses/noncommercial/1.0.0
+ .
+ Required Notice: Mewsic, copyright (c) 2026 Ed Naybers (https://github.com/EdNaybers/mewsic)
+
+Files: usr/lib/x86_64-linux-gnu/mewsic-player/*
+Copyright: 2003-2026 projectM Team
+License: LGPL-2.1
+ projectM 4.1.8 with two small changes. The complete source is attached to every
+ release of Mewsic as projectm-4.1.8-for-mewsic-source.tar.xz.
+ .
+ On Debian systems the full text of the GNU Lesser General Public License
+ version 2.1 can be found in /usr/share/common-licenses/LGPL-2.1.
+
+Files: usr/share/mewsic-player/mew/tinytag.py
+Copyright: 2014-2026 Tom Wallroth, Mat (mathiascode), et al.
+License: Expat
+ See /usr/share/doc/mewsic-player/THIRD-PARTY.txt for the full text.
+
+Files: usr/share/mewsic-player/presets/*
+Copyright: the authors of the presets
+License: various
+ See /usr/share/doc/mewsic-player/THIRD-PARTY.txt.
+
+Files: usr/share/mewsic-player/art/fonts/*
+Copyright: 2011 The Quicksand Project Authors
+ 2014 The Nunito Project Authors
+License: OFL-1.1
+ See /usr/share/doc/mewsic-player/OFL-license.txt for the full text.

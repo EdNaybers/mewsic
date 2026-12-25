@@ -1,0 +1,40 @@
+.TH MEWSIC\-PLAYER 1 "December 2026" "Mewsic 2.0" "User Commands"
+.SH NAME
+mewsic\-player \- music player for people who own their music
+.SH SYNOPSIS
+.B mewsic\-player
+.RI [ file | folder | playlist ]...
+.br
+.B mewsic\-player
+.RB { \-\-check | \-\-version | \-\-help }
+.SH DESCRIPTION
+Opens Mewsic. Files, folders and playlist files (.m3u, .m3u8, .pls, .xspf) given on the command line are played; if Mewsic is
+open already, they go to the window that is there. Everything else is done in the window.
+.SH OPTIONS
+.TP
+.B \-\-check
+Say whether everything Mewsic needs from the system is there. The exit status is 0 when it can run.
+.TP
+.B \-\-version
+Say which version this is.
+.TP
+.B \-\-help
+A short summary.
+.SH FILES
+.TP
+.I ~/.local/share/mewsic
+The index, playlists, hearts, settings, fetched covers and lyrics, and the log mewsic.log.
+.TP
+.I ~/.local/share/mewsic\-backups
+One backup of these a day.
+.TP
+.I ~/.cache/mewsic
+Small copies of covers. They are made again when deleted.
+.SH ENVIRONMENT
+.TP
+.B MEWSIC_DATA
+Another folder for everything Mewsic stores.
+.SH SEE ALSO
+The guide: https://github.com/EdNaybers/mewsic/blob/main/GUIDE.md
+.SH AUTHOR
+Ed Naybers

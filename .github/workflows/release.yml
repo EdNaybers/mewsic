@@ -1,0 +1,63 @@
+# A version tag (v2.0, v2.1 ...) builds the packages from the files in this repository, tries them on several Linux systems and, if that went
+# well, publishes them as a release. Started by hand (Actions, Release, Run workflow) it does the same but publishes nothing.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mewsic
+          path: dist/
+
+  try:
+    needs: build
+    name: try on ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:24.04", "ubuntu:26.04", "debian:13", "linuxmintd/mint22-amd64", "fedora:latest", "archlinux:latest"]
+    # Mint, Fedora and Arch say how it went but do not hold a release up: their images change without notice.
+    continue-on-error: ${{ !contains(fromJSON('["ubuntu:24.04", "ubuntu:26.04", "debian:13"]'), matrix.system) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mewsic
+          path: dist/
+      - name: Install, start, play a song, close, remove
+        run: docker run --rm -e GITHUB_ACTIONS -v "$PWD:/mewsic" -w /mewsic "${{ matrix.system }}" bash packaging/try.sh dist
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tried-${{ strategy.job-index }}
+          path: dist/try-*
+
+  publish:
+    needs: [build, try]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mewsic
+          path: dist/
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Mewsic $v" --notes-file notes.md
