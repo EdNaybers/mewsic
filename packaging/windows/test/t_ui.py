@@ -18,7 +18,8 @@ NEED_GL = bool(os.environ.get("MEWSIC_TEST_NEED_GL"))
 
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0"); gi.require_version("Graphene", "1.0")
-from gi.repository import GLib, Gtk, Gdk, Gio, Graphene
+gi.require_version("Pango", "1.0")
+from gi.repository import GLib, Gtk, Gdk, Gio, Graphene, Pango
 from mew import app as A, config, plat, themes
 
 app = A.App()
@@ -151,6 +152,16 @@ def start():
     print("display", type(d).__name__, "| renderer", type(r).__name__ if r else None, "| GTK", f"{Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}",
           "| window", app.win.get_width(), "x", app.win.get_height(), "| scale", app.win.get_scale_factor(), flush=True)
     ok(app.win.get_visible() and app.win.get_width() > 600, "the window is up")
+    # The typefaces: every weight has to come with the letter widths it was drawn with. (Windows' text system gives a variable
+    # font's bold letters the widths of its thinnest weight, which is why the Windows version carries one file per weight.)
+    designed = {"Nunito Semi-Bold": 136, "Nunito Bold": 139, "Nunito Ultra-Bold": 146, "Quicksand Bold": 147}
+    wide = {}
+    for face in designed:
+        lay = app.win.create_pango_layout("Forget missing tracks")
+        lay.set_font_description(Pango.FontDescription.from_string(face + " 14px"))
+        wide[face] = lay.get_pixel_size()[0]
+    print("text widths:", ", ".join(f"{k}: {wide[k]} (drawn for {designed[k]})" for k in designed), flush=True)
+    ok(all(abs(wide[k] - designed[k]) <= designed[k] * 0.035 for k in designed), "bold words are as wide as their letters were drawn, not squeezed", str(wide))
     if W.WIN:
         import ctypes
         aw = ctypes.c_int(-1)

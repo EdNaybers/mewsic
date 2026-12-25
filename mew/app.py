@@ -22,7 +22,13 @@ Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
 
 def load_fonts():
     """Make the bundled fonts available to this app only (nothing is installed system-wide)."""
-    plat.load_fonts(sorted(glob.glob(os.path.join(config.ART, "fonts", "*.ttf"))))
+    d = os.path.join(config.ART, "fonts")
+    files = sorted(glob.glob(os.path.join(d, "*.ttf")))
+    if plat.WIN:
+        # These are variable fonts: one file, every weight. Windows' text system, as GTK uses it, gives all weights the
+        # letter widths of the thinnest, and bold words come out squeezed. The Windows version carries one file per weight.
+        files = sorted(glob.glob(os.path.join(d, "static", "*.ttf"))) or files
+    plat.load_fonts(files)
 
 
 class PlayerBar(Gtk.Box):

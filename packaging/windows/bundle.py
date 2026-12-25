@@ -192,6 +192,13 @@ class Bundle:
             f.write("[Icon Theme]\nName=Hicolor\nComment=Mewsic's own icons\nHidden=true\nDirectories=scalable/actions,scalable/apps\n\n"
                     "[scalable/actions]\nSize=16\nMinSize=8\nMaxSize=512\nContext=Actions\nType=Scalable\n\n"
                     "[scalable/apps]\nSize=48\nMinSize=8\nMaxSize=512\nContext=Applications\nType=Scalable\n")
+        # The fonts as one file per weight: Windows' text system gives a variable font's bold letters the widths of its
+        # thinnest weight (make_fonts.py says more). Mewsic loads these when they are there.
+        static = sorted(glob.glob(os.path.join(HERE, "fonts", "*.ttf")))
+        if len(static) < 5:
+            problem("the single-weight font files (packaging/windows/fonts) are missing")
+        for f in static:
+            copy(f, os.path.join(a, "art", "fonts", "static", os.path.basename(f)))
         copy(os.path.join(REPO, "LICENSE"), os.path.join(a, "LICENSE.txt"))
         for f in ("README.md", "GUIDE.md", "CHANGELOG.md"):
             copy(os.path.join(REPO, f), os.path.join(a, f))
@@ -618,6 +625,10 @@ class Bundle:
             for line in own_note.strip().splitlines():
                 w("    " + line)
         w("")
+        w("The typefaces, Nunito and Quicksand (SIL Open Font License 1.1, app\\art\\fonts\\OFL-license.txt), are here as one file per")
+        w("weight, in app\\art\\fonts\\static. Nunito's four are not the original files: they were cut from the variable font for")
+        w("Mewsic (packaging/windows/make_fonts.py). Quicksand Bold is the Quicksand project's own file, unchanged.")
+        w("")
         if self.stubs:
             w("Left out on purpose, with a stand-in in their place:")
             for real, funcs in sorted(self.stubs.items()):
@@ -678,6 +689,7 @@ class Bundle:
     def final_checks(self):
         for must in ("Mewsic.exe", "mewsic-console.exe", "bin/ffmpeg.exe", "bin/ffprobe.exe", "bin/glew32.dll", "app/mewsic.py", "app/mew/plat.py", "app/mew/smtc.py", "app/mew/onlyone.py",
                      "app/lib/libprojectM-4.dll", "app/presets/milkdrop.zip", "app/presets/first.txt", "app/LICENSE.txt", "app/THIRD-PARTY.txt", "etc/ssl/cert.pem",
+                     "app/art/fonts/static/Nunito-SemiBold.ttf", "app/art/fonts/static/Quicksand-Bold.ttf", "app/art/fonts/OFL-license.txt",
                      "lib/girepository-1.0/Gtk-4.0.typelib", "lib/girepository-1.0/GdkWin32-4.0.typelib", "lib/girepository-1.0/Gst-1.0.typelib", "lib/gstreamer-1.0/libgstlibav.dll",
                      "lib/gstreamer-1.0/libgstwasapi2.dll", f"lib/{self.pyver}/os.py", f"lib/{self.pyver}/site-packages/gi/__init__.py"):
             if not os.path.exists(os.path.join(self.out, must)):

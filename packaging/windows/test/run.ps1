@@ -538,6 +538,13 @@ foreach ($scaling in @(@(150, 2), @(125, 1))) {
     if ($pct -eq 150) {
         $r = Join-Path $Results "first150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
         $null = Run-Py "t_first_150" $console "$here\t_first.py" "" 240 (@{ MEWSIC_DATA = "$work\first150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
+        if (Test-Path "$work\mesa\Mewsic\mewsic-console.exe") {
+            # once more the way a computer with a graphics chip draws the window: through OpenGL (here Mesa's, in software)
+            $r = Join-Path $Results "ui150gl"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+            Seed-Data "$work\ui150gl-data" @{}
+            $e = @{ MEWSIC_DATA = "$work\ui150gl-data"; MEWSIC_TEST_SCALED = "150"; MEWSIC_TEST_NEED_GL = "1"; GALLIUM_DRIVER = "llvmpipe" } + $sinkEnv
+            $null = Run-Py "t_ui_150_gl" "$work\mesa\Mewsic\mewsic-console.exe" "$here\t_ui.py" "" 420 $e $r
+        }
     }
 }
 try { [void][MewWin]::SystemParametersInfoW(0x009F, 0, [IntPtr]::Zero, 1); Start-Sleep -Seconds 3 } catch {}

@@ -174,10 +174,16 @@ class Smtc:
         self.status = None
         self.error = ""
         self._tries = 0
-        if not self._connect():
+        if self._connect():
+            GLib.idle_add(self._first)           # a song may be there already: the one Mewsic was closed with
+        else:
             GLib.timeout_add(400, self._later)
 
     # ------------------------------------------------------------------ setting up
+    def _first(self):
+        self.changed()
+        return False
+
     def _later(self):
         self._tries += 1
         if self._connect():

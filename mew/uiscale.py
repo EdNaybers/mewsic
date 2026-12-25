@@ -12,41 +12,47 @@ from gi.repository import Gtk, Gsk
 F = 1.0                 # the missing factor. 1.0: GTK draws at the right size by itself
 
 
-class Scaled(Gtk.Widget):
-    """Holds one child and shows it F times as large. The child lives in its design size and never knows."""
-    __gtype_name__ = "MewScaled"
+NAME = "mewscaled"      # what the stylesheet would call a wrapper (no rule does: it is there to be told apart)
 
-    def __init__(self, child):
-        super().__init__()
-        self.inner = child
-        child.set_parent(self)
-        self.connect("destroy", lambda *_: self._drop())
 
-    def _drop(self):
-        if self.inner is not None:
-            self.inner.unparent()
-            self.inner = None
+class Layout(Gtk.LayoutManager):
+    """Lays a widget's one child out at its design size and shows it F times as large. The child never knows."""
+    __gtype_name__ = "MewScaleLayout"
 
-    def do_get_request_mode(self):
-        return self.inner.get_request_mode() if self.inner is not None else Gtk.SizeRequestMode.CONSTANT_SIZE
+    def do_get_request_mode(self, widget):
+        child = widget.get_first_child()
+        return child.get_request_mode() if child is not None else Gtk.SizeRequestMode.CONSTANT_SIZE
 
-    def do_measure(self, orientation, for_size):
-        if self.inner is None:
+    def do_measure(self, widget, orientation, for_size):
+        child = widget.get_first_child()
+        if child is None or not child.should_layout():
             return 0, 0, -1, -1
-        low, natural, _lb, _nb = self.inner.measure(orientation, -1 if for_size < 0 else int(for_size / F))
+        low, natural, _lb, _nb = child.measure(orientation, -1 if for_size < 0 else int(for_size / F))
         return math.ceil(low * F), math.ceil(natural * F), -1, -1
 
-    def do_size_allocate(self, width, height, _baseline):
-        if self.inner is not None:
-            self.inner.allocate(max(1, round(width / F)), max(1, round(height / F)), -1, Gsk.Transform.new().scale(F, F))
+    def do_allocate(self, widget, width, height, _baseline):
+        child = widget.get_first_child()
+        if child is not None and child.should_layout():
+            child.allocate(max(1, round(width / F)), max(1, round(height / F)), -1, Gsk.Transform.new().scale(F, F))
+
+
+def is_wrapper(widget):
+    return isinstance(widget, Gtk.Box) and widget.get_css_name() == NAME
 
 
 def wrap(child):
-    return child if F == 1.0 or child is None or isinstance(child, Scaled) else Scaled(child)
+    """The child inside a wrapper that shows it larger. The wrapper is one of GTK's own boxes with the layout above: GTK
+    itself then lets go of the child when the wrapper goes, whenever that is."""
+    if F == 1.0 or child is None or is_wrapper(child):
+        return child
+    box = Gtk.Box(css_name=NAME)
+    box.set_layout_manager(Layout())
+    box.append(child)
+    return box
 
 
-def unwrap(child):
-    return child.inner if isinstance(child, Scaled) else child
+def unwrap(widget):
+    return widget.get_first_child() if widget is not None and is_wrapper(widget) else widget
 
 
 def sharp(widget):
@@ -107,7 +113,7 @@ def _install():
     Gtk.Window.set_titlebar = lambda self, bar: set_titlebar(self, wrap(bar))
     set_default_size = Gtk.Window.set_default_size
     Gtk.Window.set_default_size = lambda self, w, h: set_default_size(self, round(w * F) if w > 0 else w, round(h * F) if h > 0 else h)
-    Scaled.device_size = staticmethod(set_default_size)
+    _install.device_size = set_default_size
 
     def patch_init(cls, window):
         init = cls.__init__
@@ -122,6 +128,13 @@ def _install():
                     if isinstance(k.get(key), (int, float)) and k[key] > 0:
                         k[key] = round(k[key] * F)
             init(self, *a, **k)
+            if window and k.get("titlebar") is None and k.get("decorated", True):
+                # GTK draws the bar with the title and the X itself on Windows, at its own size. One put there by hand is
+                # shown larger like everything else. (The main window replaces it with its own.)
+                try:
+                    self.set_titlebar(Gtk.HeaderBar())
+                except Exception as e:
+                    print("title bar:", e)
         cls.__init__ = scaled_init
     patch_init(Gtk.Window, True)
     patch_init(Gtk.Popover, False)
@@ -129,7 +142,7 @@ def _install():
 
 def open_at(window, width, height):
     """Give a window the size it had on screen last time (in the screen's own dots, not at design size)."""
-    fn = getattr(Scaled, "device_size", None)
+    fn = getattr(_install, "device_size", None)
     (fn or Gtk.Window.set_default_size)(window, width, height)
 
 

@@ -207,7 +207,9 @@ else:
 
             devcon = os.environ.get("MEWSIC_TEST_DEVCON") or ""
 
-            def device(on):
+            way = [None]
+
+            def by_devcon(on):
                 """Switch the test machine's sound device off or on, the way unplugging does. (worked, what the tool said)"""
                 if not os.path.isfile(devcon):
                     return False, "no tool at hand to switch the device off"
@@ -217,8 +219,32 @@ else:
                     st = subprocess.run([devcon, "status", "*Scream"], capture_output=True, text=True, timeout=60).stdout
                 except Exception as e:
                     return False, str(e)
-                said = " ".join((r.stdout + " " + st).split())[-260:]
+                said = " ".join((r.stdout + " " + st).split())[-200:]
                 return (("running" in st.lower()) if on else ("disabled" in st.lower())), said
+
+            def by_service(on):
+                """Stop or start Windows' own sound service: every program loses its output at once, as with a driver that falls over."""
+                try:
+                    r = subprocess.run(["net", "start", "audiosrv"] if on else ["net", "stop", "audiosrv", "/y"], capture_output=True, text=True, timeout=120)
+                    time.sleep(1.0)
+                    st = subprocess.run(["sc", "query", "audiosrv"], capture_output=True, text=True, timeout=30).stdout
+                except Exception as e:
+                    return False, str(e)
+                return (("RUNNING" in st) if on else ("STOPPED" in st)), " ".join((r.stdout + " " + r.stderr).split())[-160:]
+
+            def device(on):
+                if on:
+                    return by_service(True) if way[0] == "service" else by_devcon(True)
+                off, said = by_devcon(False)
+                if off:
+                    way[0] = "devcon"
+                    return True, "the device was switched off: " + said
+                by_devcon(True)                    # takes back a "will be disabled at the next restart"
+                off, said2 = by_service(False)
+                if off:
+                    way[0] = "service"
+                    return True, "Windows' sound service was stopped (the device itself only goes off with a restart here): " + said2
+                return False, said + " | " + said2
 
             del events[:]
             pl.play(plan(x))

@@ -32,8 +32,10 @@ TinyTag 2.3.4  (mew/tinytag.py, reads the tags of most kinds of music files)
 
 Quicksand and Nunito  (art/fonts, the typefaces)
   SIL Open Font License 1.1: art/fonts/OFL-license.txt
+  Copyright 2011 The Quicksand Project Authors, Copyright 2014 The Nunito Project Authors.
 
-Not inside, but used while Mewsic runs, from your system: Python, GTK, GStreamer and its plugins, FFmpeg, and Pillow if it is there.
+On Linux, not inside but used while Mewsic runs, from your system: Python, GTK, GStreamer and its plugins, FFmpeg, and Pillow if it
+is there. The Windows version brings its own; there they are listed at the end of this file.
 Looked up only when you ask for it or switched it on: MusicBrainz, Cover Art Archive, Wikimedia Commons, Wikidata, LRCLIB.
 
 
