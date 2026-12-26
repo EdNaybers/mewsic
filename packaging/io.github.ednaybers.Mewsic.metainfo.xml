@@ -63,10 +63,10 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
-    <release version="2.1" date="2026-12-25">
+    <release version="2.1" date="2026-12-26">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1</url>
       <description>
-        <p>Mewsic for Windows. On Linux, Settings and the welcome fit low screens; nothing else changes.</p>
+        <p>Mewsic for Windows. On Linux, scrollbars stay where they are instead of fading in and out, and Settings and the welcome fit low screens.</p>
       </description>
     </release>
     <release version="2.0" date="2026-12-24">

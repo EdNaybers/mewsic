@@ -1,6 +1,6 @@
 # What's new in Mewsic
 
-## 2.1 (December 25, 2026)
+## 2.1 (December 26, 2026)
 
 Mewsic for Windows.
 
