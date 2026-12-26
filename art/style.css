@@ -82,10 +82,12 @@ separator { background: alpha(@mew_line, 0.8); min-height: 1px; min-width: 1px; 
 tooltip, tooltip.background { background: @mew_bg3; color: @mew_text; border: 1px solid @mew_line; border-radius: 10px; box-shadow: none; }
 tooltip label { color: @mew_text; font-size: 12px; }
 scrollbar { background: none; border: none; }
-scrollbar slider { background: alpha(@mew_text, 0.18); border-radius: 99px; min-width: 6px; min-height: 6px; border: 3px solid transparent; }
+/* (margin: GTK's own look lets the slider stand a pixel out of its lane on either side, and so under the window's edge) */
+scrollbar slider { background: alpha(@mew_text, 0.18); border-radius: 99px; min-width: 6px; min-height: 6px; border: 3px solid transparent; margin: 0; }
 scrollbar.vertical slider { min-height: 30px; }
 scrollbar.horizontal slider { min-width: 30px; }
-scrollbar slider:hover { background: alpha(@mew_accent, 0.6); }
+scrolledwindow:hover > scrollbar slider { background: alpha(@mew_text, 0.30); }      /* a little clearer where the pointer is */
+scrolledwindow > scrollbar slider:hover, scrollbar slider:hover { background: alpha(@mew_accent, 0.6); }
 scrolledwindow undershoot, scrolledwindow overshoot { background: none; }
 switch { background: alpha(@mew_text, 0.16); border: none; border-radius: 99px; min-width: 44px; min-height: 24px; }
 switch:checked { background: @mew_fill; }

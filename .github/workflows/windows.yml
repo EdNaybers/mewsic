@@ -3,8 +3,8 @@
 # (windows-results-build, windows-results-windows-2022, windows-results-windows-2025), replaced at every run,
 # so that they can be read with git as well as downloaded from the run's page.
 # A commit whose message has "[hand over]" in it also puts the installer it built on the branch
-# windows-test-files, for fetching it to a computer that is not signed in to GitHub. That branch is
-# deleted again once the file has been fetched.
+# windows-test-files, for fetching it to a computer that is not signed in to GitHub. Delete that branch
+# by hand once the file has been fetched (the repository's page, Branches, the bin beside it).
 name: Windows
 on:
   push:

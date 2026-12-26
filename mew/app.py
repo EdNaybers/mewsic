@@ -300,6 +300,10 @@ class App(Gtk.Application):
             self._no_bus = False
             os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
         uiscale.setup()                 # Windows at 125, 150 or 175 %: see uiscale.py. Before anything is built.
+        # Scrollbars stay where they are. GTK's own way is to fade them in over the list when the pointer moves and out
+        # again after two seconds. Newer GTK also counts every change of layout as the pointer moving, and a playing
+        # song's clock is one: with the pointer resting on a wall of covers the bar came and went every few seconds.
+        Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", False)
         load_fonts()
         self.core = Core()
         self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")) and not plat.WIN)       # it reads what Linux tells about a process
@@ -436,7 +440,7 @@ class App(Gtk.Application):
         return True
 
     def apply_animations(self):
-        """Fades and slides on or off, for everything GTK animates by itself (hover fades, sliding notices, the scrollbar's fade)."""
+        """Fades and slides on or off, for everything GTK animates by itself (hover fades, sliding notices)."""
         Gtk.Settings.get_default().set_property("gtk-enable-animations", bool(self.core.settings.get("animations")))
 
     def _on_governor(self, gov, why):

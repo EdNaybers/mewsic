@@ -70,7 +70,9 @@ def css():
             f"dropdown popover {{ font-size: {p(14)}; }}\n"
             f"dropdown popover contents, popover.mew-pop > contents, popover > contents {{ border-radius: {p(16)}; padding: {p(6)}; }}\n"
             f"dropdown popover listview > row {{ border-radius: {p(10)}; padding: {p(4)} {p(10)}; }}\n"
-            f"dropdown popover listview > row image {{ margin-left: {p(8)}; -gtk-icon-size: {p(16)}; }}\n")
+            f"dropdown popover listview > row image {{ margin-left: {p(8)}; -gtk-icon-size: {p(16)}; }}\n"
+            f"dropdown popover scrollbar slider {{ min-width: {p(6)}; min-height: {p(6)}; border-width: {p(3)}; }}\n"
+            f"dropdown popover scrollbar.vertical slider {{ min-height: {p(30)}; }}\n")
 
 
 def setup():

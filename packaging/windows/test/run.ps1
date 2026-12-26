@@ -104,7 +104,7 @@ function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $r
     $pass = ([regex]::Matches($text, "(?m)^PASS ")).Count; $fail = ([regex]::Matches($text, "(?m)^FAIL ")).Count
     $secs = [math]::Round(((Get-Date) - $t0).TotalSeconds)
     Say "  ${name}: $pass passed, $fail failed, exit $code, $secs s"
-    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |drawing speed:).*$")) { Say "    $($m.Value.Trim())" }
+    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |drawing speed:|scrollbar:|for comparison:).*$")) { Say "    $($m.Value.Trim())" }
     $script:passes += $pass
     foreach ($m in [regex]::Matches($text, "(?m)^FAIL (.*)$")) { [void]$script:fails.Add("${name}: " + $m.Groups[1].Value.Trim()) }
     foreach ($m in [regex]::Matches($text, "(?m)^NOTE (.*)$")) { [void]$script:notes.Add("${name}: " + $m.Groups[1].Value.Trim()) }

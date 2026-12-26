@@ -495,6 +495,77 @@ if W.WIN:
         ctypes.windll.user32.SetCursorPos(40, 400)
 
 
+@step(400)
+def bars_begin():
+    group("scrollbars stay where they are")
+    core().play_random_albums(5)
+    app.nav("queue")
+
+
+@step(1200)
+def bars_place():
+    """The mouse comes to rest on the queue's list while a song plays. Newer GTK takes every change of layout for the pointer
+    moving, and its own fading scrollbars then come and go every few seconds: Mewsic's have to stay put."""
+    sws = [x for x in find_all(app.win, Gtk.ScrolledWindow)
+           if x.get_mapped() and x.get_vscrollbar().get_mapped() and x.get_vadjustment().get_upper() > x.get_vadjustment().get_page_size() + 1]
+    app._watch = None
+    if not sws:
+        print("NOTE nothing scrolls on the queue's page here, so its scrollbar could not be watched", flush=True)
+        return
+    sw = max(sws, key=lambda x: x.get_width() * x.get_height())
+    w = app._watch = {"bar": sw.get_vscrollbar(), "looks": [], "moves": 0, "unmapped": 0, "on": True}
+    m = Gtk.EventControllerMotion(); m.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    m.connect("motion", lambda *_: w.__setitem__("moves", w["moves"] + 1))
+    app.win.add_controller(m)
+    w["bar"].connect("unmap", lambda *_: w.__setitem__("unmapped", w["unmapped"] + 1))
+    if W.WIN:
+        import ctypes
+        x, y = point_on_screen(sw)
+        ctypes.windll.user32.SetCursorPos(x - 6, y - 6); time.sleep(0.1); ctypes.windll.user32.SetCursorPos(x, y)
+
+    def look():
+        if w["on"]:
+            w["looks"].append(round(w["bar"].get_opacity(), 2) if w["bar"].get_mapped() else 0.0)
+        return w["on"]
+    GLib.timeout_add(100, look)
+
+
+@step(6500)
+def bars_judge():
+    w = getattr(app, "_watch", None)
+    if not w:
+        return
+    looks = w["looks"][5:]            # from half a second on
+    faded = sum(1 for o in looks if o < 0.99)
+    ok(core().player.state == "playing", "a song is playing meanwhile (its clock changes the layout several times a second)", core().player.state)
+    ok(bool(looks) and faded == 0 and w["unmapped"] == 0, "with the pointer resting on a list, the list's scrollbar stays where it is",
+       f"faded or gone in {faded} of {len(looks)} looks, taken away {w['unmapped']} times")
+    print(f"scrollbar: steady for {len(looks) / 10:.0f} s with the pointer resting on the list (pointer motions GTK made up meanwhile: {w['moves']})", flush=True)
+    # the same once more with GTK's own fading scrollbars, to see what they do here
+    w["looks"] = []; w["moves"] = 0
+    Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", True)
+    if W.WIN:
+        import ctypes
+        x, y = point_on_screen(w["bar"].get_parent())
+        ctypes.windll.user32.SetCursorPos(x - 6, y - 6); time.sleep(0.1); ctypes.windll.user32.SetCursorPos(x, y)
+
+
+@step(8500)
+def bars_compare():
+    w = getattr(app, "_watch", None)
+    if not w:
+        return
+    w["on"] = False
+    looks = w["looks"]
+    went = sum(1 for a, b in zip(looks, looks[1:]) if a >= 0.99 > b)
+    back = sum(1 for a, b in zip(looks, looks[1:]) if b >= 0.99 > a)
+    print(f"for comparison: GTK's own fading scrollbars in the same spot began to fade {went} times and came back {back} times in {len(looks) / 10:.0f} s (pointer motions GTK made up: {w['moves']})", flush=True)
+    Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", False)
+    if W.WIN:
+        import ctypes
+        ctypes.windll.user32.SetCursorPos(40, 400)
+
+
 @step(600)
 def settings():
     group("settings")

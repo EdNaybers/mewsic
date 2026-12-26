@@ -380,6 +380,8 @@ class WallPage(Gtk.Box):
         self.append(self.bar)
         self.chosen = PickChips(self.picks, self.set_picks); self.append(self.chosen)
         self.grid = AlbumGrid(app, kind=self.WHAT[:-1])
+        # In the lowest window the wall gives up height before the page as a whole has to be scrolled: one scrollbar, not two.
+        self.grid.set_size_request(-1, 96)
         self.empty = app.empty_state()
         self.nothing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
         self.nothing_text = label("", css="dim", wrap=True, xalign=0.5); self.nothing.append(self.nothing_text)
@@ -878,6 +880,8 @@ class ListPage(Gtk.Box):
         self.b_theme = None
         # search results: artists and albums wrap into as many rows as they need and scroll together with the songs under them
         self.slist = TrackList(app, kind="plain", show_cover=True, header=True, on_activate=lambda pos, it: app.core.play_tracks(self.slist.tracks(), start=pos), menu_fn=self._menu)
+        for l in (self.list, self.slist):
+            l.set_size_request(-1, 88)         # in the lowest window the list gives up height before the page as a whole has to be scrolled
         self.only = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)      # results that have no songs: the top section alone
         self.body = Gtk.Stack(vexpand=True)
         for name, w in (("list", self.list), ("slist", self.slist), ("only", self.only)):
@@ -1071,6 +1075,7 @@ class QueuePage(Gtk.Box):
         acts.append(self.endless)
         self.head.append(acts); self.append(self.head)
         self.list = TrackList(app, kind="queue", show_cover=True, on_activate=lambda pos, it: core.play_qid(it.key), menu_fn=self._menu)
+        self.list.set_size_request(-1, 88)     # in the lowest window the list gives up height before the page as a whole has to be scrolled
         self.empty = label("The queue is empty.\nPick an album, or press Play for a few random albums.", css="empty", xalign=0.5, wrap=True); self.empty.set_justify(Gtk.Justification.CENTER); self.empty.set_vexpand(True)
         self.stack = Gtk.Stack(); self.stack.add_named(self.list, "list"); self.stack.add_named(self.empty, "empty"); self.append(self.stack)
         core.connect("queue", lambda *_: self.refresh())
