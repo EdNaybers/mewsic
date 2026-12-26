@@ -1,0 +1,162 @@
+
+== where things are  (+0.0 s)
+Python 3.14.11 | platform win32 | os.sep '\\' | utf8 mode 1 | exe C:\Users\runneradmin\AppData\Local\Programs\Mewsic\mewsic-console.exe
+ROOT C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app | DATA C:\mt\base-data | CACHE C:\mt\base-data | BACKUPS C:\mt\base-data-backups | portable True
+PASS Mewsic finds its own files
+PASS paths are written the Windows way   ['\\']
+PASS text is UTF-8 everywhere (Python's UTF-8 mode)
+PASS the launcher said where it is   [C:\Users\runneradmin\AppData\Local\Programs\Mewsic\mewsic-console.exe C:\Users\runneradmin\AppData\Local\Programs\Mewsic\bin]
+PASS no trace of the build environment in the settings handed down
+PASS starting another program works
+PASS helper programs are started without a console window
+
+== small things that differ between Linux and Windows  (+0.0 s)
+PASS inside(): a folder and what is in it
+PASS inside(): capital letters and both kinds of slashes
+PASS dates without leading zeros   [Fri Jan 2, 7:05 AM]
+PASS a file is replaced even while something reads it   [0.28 s]
+PASS alive(): this process
+PASS alive(): a process that has ended
+PASS file:///C:/... becomes a Windows path   [C:\Music\a b.flac]
+PASS file://server/share becomes a network path   [\\server\share\x.flac]
+PASS a playlist line with a drive letter   [D:\Tunes\x.mp3]
+PASS an internet address is not a file
+
+== tags and covers of every kind of file  (+0.4 s)
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Ada Quill\Harbor Lights (2019)\01 Low Tide.flac]
+PASS flac: title, artist, album, number   [('Low Tide', 'Ada Quill', 'Harbor Lights', 1)]
+PASS flac: length 8 s   [8.0]
+PASS flac: the cover inside the file   [5608 bytes]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Ada Quill\Harbor Lights (2019)\02 Salt and Rope.flac]
+PASS flac: title, artist, album, number   [('Salt and Rope', 'Ada Quill', 'Harbor Lights', 2)]
+PASS flac: length 8 s   [8.0]
+PASS flac: the cover inside the file   [5608 bytes]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Ada Quill\Harbor Lights (2019)\03 The Lamp Room.flac]
+PASS flac: title, artist, album, number   [('The Lamp Room', 'Ada Quill', 'Harbor Lights', 3)]
+PASS flac: length 8 s   [8.0]
+PASS flac: the cover inside the file   [5608 bytes]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS mp3: the file is there   [D:\a\mewsic\mewsic\samples\Music\Björk Ünïcode Ensemble\Ça va – Ünïcode ✓\01 Déjà vu.mp3]
+PASS mp3: title, artist, album, number   [('Déjà vu', 'Björk Ünïcode Ensemble', 'Ça va – Ünïcode ✓', 1)]
+PASS mp3: length 7 s   [7.026938775510204]
+PASS mp3: the cover inside the file   [5868 bytes]
+PASS mp3: the file is there   [D:\a\mewsic\mewsic\samples\Music\Björk Ünïcode Ensemble\Ça va – Ünïcode ✓\02 Smörgåsbord.mp3]
+PASS mp3: title, artist, album, number   [('Smörgåsbord', 'Björk Ünïcode Ensemble', 'Ça va – Ünïcode ✓', 2)]
+PASS mp3: length 7 s   [7.026938775510204]
+PASS mp3: the cover inside the file   [5868 bytes]
+PASS Vorbis: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\01 Vorbis tone.ogg]
+PASS Vorbis: title, artist, album, number   [('Vorbis tone', 'The Format Zoo', 'Every Kind', 1)]
+PASS Vorbis: length 6 s   [6.0]
+PASS Opus: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\02 Opus tone.opus]
+PASS Opus: title, artist, album, number   [('Opus tone', 'The Format Zoo', 'Every Kind', 2)]
+PASS Opus: length 6 s   [6.0]
+PASS AAC: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\03 AAC tone.m4a]
+PASS AAC: title, artist, album, number   [('AAC tone', 'The Format Zoo', 'Every Kind', 3)]
+PASS AAC: length 6 s   [6.0]
+PASS ALAC: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\04 ALAC tone.m4a]
+PASS ALAC: title, artist, album, number   [('ALAC tone', 'The Format Zoo', 'Every Kind', 4)]
+PASS ALAC: length 6 s   [6.0]
+PASS WAV: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\05 WAV tone.wav]
+PASS WAV: title, artist, album, number   [('WAV tone', 'The Format Zoo', 'Every Kind', 5)]
+PASS WAV: length 6 s   [6.0]
+PASS AIFF: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\06 AIFF tone.aiff]
+PASS AIFF: title, artist, album, number   [('AIFF tone', 'The Format Zoo', 'Every Kind', 6)]
+PASS AIFF: length 6 s   [6.0]
+PASS WavPack: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\07 WavPack tone.wv]
+PASS WavPack: title, artist, album, number   [('WavPack tone', 'The Format Zoo', 'Every Kind', 7)]
+PASS WavPack: length 6 s   [6.0]
+PASS WMA: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\08 WMA tone.wma]
+PASS WMA: title, artist, album, number   [('WMA tone', 'The Format Zoo', 'Every Kind', 8)]
+PASS WMA: length 6 s   [5.9990000000000006]
+PASS Matroska: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\09 Matroska tone.mka]
+PASS Matroska: title, artist, album, number   [('Matroska tone', 'The Format Zoo', 'Every Kind', 9)]
+PASS Matroska: length 6 s   [6.0]
+PASS bare AAC: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\10 bare AAC tone.aac]
+PASS bare AAC: no tags, so the name stands in, and the length is read   ['bare AAC tone' 6.030305]
+PASS APE: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\11 Monkey's Audio tone.ape]
+PASS APE: title, artist, album, number   [("Monkey's Audio tone", 'The Format Zoo', 'Every Kind', 11)]
+PASS APE: length 6 s   [6.0]
+PASS DSF: the file is there   [D:\a\mewsic\mewsic\samples\Music\The Format Zoo\Every Kind (2022)\12 DSD silence.dsf]
+PASS DSF: title, artist, album, number   [('DSD silence', 'The Format Zoo', 'Every Kind', 12)]
+PASS DSF: length 4 s   [4.005635]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Hi-Res Trio\Ninety-Six\01 96000.flac]
+PASS flac: title, artist, album, number   [('96 kHz, 24 bit', 'Hi-Res Trio', 'Ninety-Six', 1)]
+PASS flac: length 6 s   [6.0]
+PASS flac 96000 Hz: sample rate and bits   [96000 24]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Hi-Res Trio\Ninety-Six\02 48000.flac]
+PASS flac: title, artist, album, number   [('48 kHz, 24 bit', 'Hi-Res Trio', 'Ninety-Six', 2)]
+PASS flac: length 6 s   [6.0]
+PASS flac 48000 Hz: sample rate and bits   [48000 24]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Hi-Res Trio\Ninety-Six\03 88200.flac]
+PASS flac: title, artist, album, number   [('88 kHz, 16 bit', 'Hi-Res Trio', 'Ninety-Six', 3)]
+PASS flac: length 6 s   [6.0]
+PASS flac 88200 Hz: sample rate and bits   [88200 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Gapless Works\One Long Rise\01 Rise part 1.flac]
+PASS flac: title, artist, album, number   [('Rise, part 1', 'Gapless Works', 'One Long Rise', 1)]
+PASS flac: length 5 s   [5.0]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Gapless Works\One Long Rise\02 Rise part 2.flac]
+PASS flac: title, artist, album, number   [('Rise, part 2', 'Gapless Works', 'One Long Rise', 2)]
+PASS flac: length 5 s   [5.0]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\Gapless Works\One Long Rise\03 Rise part 3.flac]
+PASS flac: title, artist, album, number   [('Rise, part 3', 'Gapless Works', 'One Long Rise', 3)]
+PASS flac: length 5 s   [5.0]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+PASS flac: the file is there   [D:\a\mewsic\mewsic\samples\Music\日本語アーティスト\アルバム\01 曲.flac]
+PASS flac: title, artist, album, number   [('曲のタイトル', '日本語アーティスト', 'アルバム', 1)]
+PASS flac: length 6 s   [6.0]
+PASS flac 44100 Hz: sample rate and bits   [44100 16]
+
+== measuring loudness (ffmpeg)  (+0.6 s)
+ffmpeg: C:\Users\runneradmin\AppData\Local\Programs\Mewsic\bin\ffmpeg.EXE
+PASS ffmpeg is found
+PASS a tone 12 dB louder measures 12 dB louder   [-20.81 -8.81]
+PASS its peak and loudness are where they were put (-8)   [peak -8.0, -8.81 LUFS]
+PASS mp3: loudness measured (about -14.7)   [-15.01]
+PASS AAC: loudness measured (about -14.7)   [-14.71]
+PASS WMA: loudness measured (about -14.7)   [-14.6]
+PASS WavPack: loudness measured (about -14.7)   [-14.61]
+PASS Matroska: loudness measured (about -14.7)   [-14.51]
+PASS Opus: loudness measured (about -14.7)   [-14.71]
+PASS APE: loudness measured (about -14.7)   [-14.41]
+PASS ALAC: loudness measured (about -14.7)   [-14.71]
+
+== the library check  (+1.2 s)
+genres: 5 albums updated in 0.00 s
+PASS 24 tracks found, in 6 albums (and one more for the file without tags)   [24 7 {'added': 24, 'odd': [], 'unread': 0, 'seconds': 0.1}]
+PASS Japanese names come through whole   [{'path': 'D:\\a\\mewsic\\mewsic\\samples\\Music\\日本語アーティスト\\アルバム\\01 曲.flac', 'title': '曲のタイトル', 'artist': '日本語アーティスト', 'album': 'アルバム'}]
+PASS a path with accents, a dash and a check mark   [D:\a\mewsic\mewsic\samples\Music\Björk Ünïcode Ensemble\Ça va – Ünïcode ✓\02 Smörgåsbord.mp3]
+PASS a second check finds nothing changed   [{'unchanged': True, 'seconds': 0.0, 'total': 24}]
+
+== playlist files  (+1.3 s)
+PASS lines written the Windows way and the Linux way both find their songs   [5 found, 1 lost]
+PASS and they are the library's own entries   [[22, 23, 24, 20, 21]]
+
+== backup and restore  (+1.3 s)
+backup: {'name': 'mewsic-backup-2026-12-26_1027.tar.gz', 'size': 6354, 'seconds': 0.07}
+PASS a backup file is written, with a name Windows allows   [mewsic-backup-2026-12-26_1027.tar.gz]
+
+== the cover helper  (+1.4 s)
+helper command: ['C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Mewsic\\mewsic-console.exe', '--helper', 'C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Mewsic\\app\\mew\\coverd.py']
+PASS the helper starts and answers   [{'hello': True, 'pil': True, 'pid': 4976}]
+PASS it has Pillow, for sharp small covers
+job kinds in coverd: ['HAVE_PIL', 'HERE', 'Image', 'ImageOps', 'do', 'io', 'json', 'lowest_priority', 'main', 'make_pil', 'make_pixbuf', 'os', 'source_bytes', 'sys', 'threading', 'time', 'watch_parent', 'write_atomic']
+PASS it makes a small JPEG and a larger PNG from a cover inside a file   [{'id': 1, 'ok': True, 'ms': 54.4, 'src': [600, 600]}]
+PASS and ends when Mewsic lets go of it
+
+== the preset pack  (+1.6 s)
+engine library: C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\lib\libprojectM-4.dll True | pack file: C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\presets\milkdrop.zip True | folder: False
+PASS the MilkDrop engine and presets are there
+PASS the presets are one file with thousands inside   [8723]
+PASS the longest name and the names with unusual letters can be read   [174 characters; 2 unusual]
+
+== https  (+2.4 s)
+PASS Mewsic knows whom to trust
+PASS with a list of certificate authorities   [{'x509': 429, 'crl': 0, 'x509_ca': 423}]
+Windows' own store readable: True | bundled list: True
+PASS a real https request is answered and verified   [b'Design for failure.']
+
+RESULT t_base: 131 passed, 0 failed  (3 s)

@@ -1,0 +1,27 @@
+GStreamer GStreamer 1.28.10 | sink for this run: wasapi2sink
+
+== Windows' sound outputs  (+0.1 s)
+sink element: wasapi2sink | outputs: [('Speakers (Scream (WDM))', True)] | default: {0.0.0.00000000}.{f4d3cb7f-471b-4ef5-a04a-e9d73d6b8622}
+PASS a way out to Windows' sound system exists in this build   [wasapi2sink]
+PASS Windows lists at least one sound output
+PASS and one of them is the default one
+PASS a tone plays through Windows' sound system   [[('start', 'Smörgåsbord')] position 2.50, output lost: False]
+PASS the output says at what rate it takes the sound   [48000 Hz for a 44100 Hz file]
+PASS and the sound really arrives at the output (heard back from it)   [while playing: -28.822486877441406 dB; before: -110.0 dB]
+PASS as the note that was played (440 Hz)   [heard at 457.03125 Hz in most of 24 moments; the loudest single one at 457.03125 Hz]
+PASS a 96 kHz, 24 bit file plays through it as well (converted to the output's rate if need be)   [[('start', '96 kHz, 24 bit')] at 48000 Hz]
+PASS pause holds
+PASS and playing goes on
+
+== an output for Mewsic alone (exclusive)  (+6.2 s)
+PASS the output element is set to exclusive use   [Speakers (Scream (WDM))]
+PASS a 44100 Hz file plays with the output held exclusively   [the device runs at 44100 Hz]
+PASS a 96000 Hz file plays with the output held exclusively   [the device runs at 96000 Hz]
+
+== the sound output goes away in the middle of a song, and comes back (as when headphones are switched off and on)  (+11.6 s)
+output gone (Windows' sound service was stopped (the device itself only goes off with a restart here): The Windows Audio service is stopping. The Windows Audio service was stopped successfully.): after 0.0 s state stopped, position 1.00 -> 0.00, output lost: True, events: [('start', 'Smörgåsbord'), ('error', 'Failed to write to device [Smörgåsbord]')]
+PASS when its output goes away, Mewsic stops and says so, or plays on to the song's end: it does not hang or fall over   [stopped, [('start', 'Smörgåsbord'), ('error', 'Failed to write to device [Smörgåsbord]')]]
+PASS when the output is back, Play plays again   [device: True The Windows Audio service is starting. The Windows Audio service was started successfully.; [('start', 'Smörgåsbord')]; position 1.00]
+PASS the engine shuts down cleanly
+
+RESULT t_player: 16 passed, 0 failed  (26 s)

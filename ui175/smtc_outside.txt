@@ -1,0 +1,18 @@
+﻿
+SESSIONS=1
+SESSION 'io.github.ednaybers.Mewsic'
+FOUND session 'io.github.ednaybers.Mewsic'
+TITLE=Low Tide
+ARTIST=Ada Quill
+ALBUM=Harbor Lights
+ALBUMARTIST=Ada Quill
+TRACK=1
+THUMB=8708 bytes jpeg
+STATUS=Paused
+AFTER-PLAY=Playing accepted=True
+PLAYING-BY-KEY ok
+AFTER-PAUSE=Paused accepted=True
+PAUSED-BY-KEY ok
+AFTER-NEXT=Salt and Rope (was Low Tide) accepted=True
+NEXT-BY-KEY ok
+END=Paused

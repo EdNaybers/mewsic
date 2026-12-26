@@ -1,0 +1,27 @@
+
+== several starts in the same moment, and no Mewsic running yet  (+0.0 s)
+pipe: \\.\pipe\io.github.ednaybers.Mewsic.2.runneradmin
+PASS with no Mewsic running, a start finds none   [False]
+PASS of five starts at once, exactly one becomes the Mewsic that runs, and four hand over to it   [[('handed', 0, ''), ('first', 0, ''), ('handed', 0, ''), ('handed', 0, ''), ('handed', 0, '')]]
+PASS and what the four brought has all arrived at the one   [['from 3968', 'from 7292', 'from 7360', 'from 7364'] / ['from 3968', 'from 7292', 'from 7360', 'from 7364']]
+
+== the Mewsic that runs, and later starts  (+5.2 s)
+PASS this process becomes the Mewsic that runs   ['first' after 0.00 s]
+PASS a second one cannot take its place
+PASS a start that comes before the window is ready is taken all the same   [{'how': 'handed', 'exit': 0}]
+PASS and what it brought is passed on as soon as the app is ready: spaces, Japanese, a network path, a very long name   [[['C:\\Music\\a b.flac', 'D:\\日本語\\曲 ✓.flac', '\\\\server\\share\\long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long]
+PASS a later start hands its file over and ends   [{'how': 'handed', 'exit': 0} 0.11 s]
+PASS a start without files arrives too (it only brings the window to the front)   [{'how': 'handed', 'exit': 0} [[]]]
+PASS six starts at once, one file each: all six arrive   [['handed', 'handed', 'handed', 'handed', 'handed', 'handed'] [['file 5.flac'], ['file 2.flac'], ['file 4.flac'], ['file 1.flac'], ['file 0.flac'], ['file 3.flac']]]
+PASS 120 long names in one start arrive whole   [{'how': 'handed', 'exit': 0}]
+PASS 4,000 names in one message arrive whole   [True, 4000 names]
+
+== starts that misbehave  (+6.0 s)
+handing over: Expecting value: line 1 column 1 (char 0)
+PASS nonsense written into the pipe does no harm: the next start is served   [{'how': 'handed', 'exit': 0} [['after the nonsense.flac']]]
+PASS a start that connects and says nothing holds the others up for a few seconds only   [{'how': 'handed', 'exit': 0} after 3.1 s]
+
+== a Mewsic that is closing  (+9.5 s)
+PASS a start that arrives while Mewsic closes is told to wait for it to end, and then starts itself   [{'how': 'raw', 'r': 7312, 'exit': 0}]
+
+RESULT t_onlyone: 15 passed, 0 failed  (10 s)
