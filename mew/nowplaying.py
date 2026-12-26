@@ -608,31 +608,53 @@ class NowPlaying(Gtk.Box):
         p = self.app.core.player
         s = self.app.core.settings
         rate = t.get("samplerate") or 0
-        if p.exclusive and plat.WIN and self.dev_rate and rate:
-            same = self.dev_rate == rate
+        card = "this output" if plat.WIN else "the sound card"
+        converted = False       # the sample rate is changed on the way out, by Mewsic's resampler or by the sound system
+        if p.exclusive and self.dev_rate and rate:
+            converted = self.dev_rate != rate
             text = f"Exclusive output at {self.dev_rate / 1000:g} kHz"
-            tip = ("Mewsic has this output to itself and plays the track at its own sample rate: nothing is converted. Other apps are silent while it plays." if same else
-                   f"Mewsic has this output to itself. The device does not take {rate / 1000:g} kHz, so Mewsic converts to {self.dev_rate / 1000:g} kHz with its best resampler. Other apps are silent while it plays.")
+            tip = (f"Mewsic has {card} to itself and plays the track at its own sample rate: nothing is converted. Other apps are silent while it plays." if not converted else
+                   f"Mewsic has {card} to itself. The device does not take {rate / 1000:g} kHz, so Mewsic converts to {self.dev_rate / 1000:g} kHz with its best resampler. Other apps are silent while it plays.")
         elif p.exclusive:
             text, tip = "Exclusive output", "Mewsic has the sound card to itself. Other apps are silent while it plays."
         elif self.dev_rate and rate:
             if self.dev_rate == rate:
                 text, tip = f"Sound system at {rate / 1000:g} kHz", "The sound system runs at this track's own sample rate: no resampling."
             else:
+                converted = True
                 text, tip = f"Resampled to {self.dev_rate / 1000:g} kHz", f"The track is {rate / 1000:g} kHz, the sound system is running at {self.dev_rate / 1000:g} kHz, so it converts.\n" + ("Windows runs each output at one rate: Sound settings, the output's properties, Advanced." if plat.WIN else "Turn on 'Follow each track's sample rate' in Settings to avoid that.")
         else:
             text, tip = "", ""
         if text:
             c = label(text, css=("chip", "plain" if "Resampled" in text else "")); c.set_tooltip_text(tip); self.chips.append(c)
-        exact = s.get("leveling_mode") == "off" and p.volume >= 0.999
-        c = label("Untouched samples" if exact else ("Leveled" if s.get("leveling_mode") != "off" else "Volume below 100%"), css=("chip", "alt" if exact else "plain"))
-        c.set_tooltip_text("Leveling is off and volume is at 100%: Mewsic passes the decoded samples on bit for bit." if exact else "Mewsic is changing the level, so samples are no longer bit-identical. The math is done in floating point, so nothing audible is lost.")
+        level = s.get("leveling_mode") == "off" and p.volume >= 0.999      # Mewsic leaves the level alone
+        exact = level and not converted
+        c = label("Untouched samples" if exact else "Level untouched" if level else ("Leveled" if s.get("leveling_mode") != "off" else "Volume below 100%"), css=("chip", "alt" if exact else "plain"))
+        c.set_tooltip_text("Leveling is off and volume is at 100%: Mewsic passes the decoded samples on bit for bit." if exact else
+                           "Leveling is off and volume is at 100%: Mewsic does not change the level. The samples that reach the sound card are still not the file's own, "
+                           "because the sample rate is converted on the way (the chip beside this one says to what)." if level else
+                           "Mewsic is changing the level, so samples are no longer bit-identical. The math is done in floating point, so nothing audible is lost.")
+        self._chip_state = (level, converted, s.get("leveling_mode") != "off")
         self.chips.append(c)
+
+    def refresh_chips(self, probe=False):
+        """The chips say what happens to the sound right now, so they follow the volume, leveling and the output as well as the
+        track. probe: the output itself changed, so the rate it runs at is asked for again."""
+        if not self.track or not (getattr(self, "_visible", False) or self._full):
+            return                  # set_track draws them when the page is opened
+        if probe:
+            self.dev_rate = 0
+            threading.Thread(target=self._probe_output, args=(self.track["id"],), daemon=True).start()
+        p, s = self.app.core.player, self.app.core.settings
+        was = getattr(self, "_chip_state", None)
+        if probe or was is None or (was[0], was[2]) != (s.get("leveling_mode") == "off" and p.volume >= 0.999, s.get("leveling_mode") != "off"):
+            self._chips(self.track)
 
     def _probe_output(self, tid):
         time.sleep(1.5)
         try:
-            rate = (self.app.core.player.sink_rate() if plat.WIN else
+            p = self.app.core.player
+            rate = (p.sink_rate() if plat.WIN or p.exclusive else           # exclusive: what the sound card itself is being fed
                     P.device_rate(self.app.core.settings.get("output_device") if self.app.core.settings.get("output_mode") == "device" else None))
         except Exception:
             rate = 0

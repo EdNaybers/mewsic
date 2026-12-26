@@ -35,12 +35,27 @@ try {
     }
     if (-not $mine) { Log "NOT FOUND"; exit 0 }
     Log "FOUND session '$($mine.SourceAppUserModelId)'"
+    function Until($ms, [scriptblock]$cond) {
+        $end = (Get-Date).AddMilliseconds($ms)
+        while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }
+        return [bool](& $cond)
+    }
     $p = Await ($mine.TryGetMediaPropertiesAsync()) $propsType
     Log "TITLE=$($p.Title)"
     Log "ARTIST=$($p.Artist)"
     Log "ALBUM=$($p.AlbumTitle)"
     Log "ALBUMARTIST=$($p.AlbumArtist)"
     Log "TRACK=$($p.TrackNumber)"
+    # The cover can reach Windows a moment after the title does. Before saying that there is none, look again for up to
+    # five seconds, and write down how long it took (0: it was there at the first look).
+    $waited = 0
+    if (-not $p.Thumbnail) {
+        $t0 = Get-Date
+        $null = Until 5000 { $script:again = Await ($mine.TryGetMediaPropertiesAsync()) $propsType; [bool]$script:again.Thumbnail }
+        if ($script:again -and $script:again.Thumbnail) { $p = $script:again }
+        $waited = [int]((Get-Date) - $t0).TotalMilliseconds
+    }
+    Log "THUMBWAIT=$waited"
     try {
         if ($p.Thumbnail) {
             $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
@@ -60,11 +75,6 @@ try {
     } catch { Log "THUMB=0 error $($_.Exception.Message)" }
     function Status() { $mine.GetPlaybackInfo().PlaybackStatus.ToString() }
     function Title() { (Await ($mine.TryGetMediaPropertiesAsync()) $propsType).Title }
-    function Until($ms, [scriptblock]$cond) {
-        $end = (Get-Date).AddMilliseconds($ms)
-        while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 150 }
-        return [bool](& $cond)
-    }
     Log "STATUS=$(Status)"
     # Mewsic is paused while this runs, so that the song cannot change by itself in between
     $r = Await ($mine.TryPlayAsync()) ([bool])

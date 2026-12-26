@@ -166,12 +166,17 @@ class Player(GObject.GObject):
         self._quiet_start = None      # a plan being started again after a late seek, not to be announced as a new track
         self._handed = set()          # ids of plans given to GStreamer ahead of time (gapless) that have not started yet
         self._tear = threading.Lock()  # see _down(): a tear-down and a hand-over of the next track never overlap
+        self._left = []               # pipelines GStreamer got stuck in: left behind, and held on to so nothing tries to clear them away
         self._spec_want = {}          # who wants spectrum reports, and how many a second
         self._spec_hz = 0
         self._sf = None; self._sf_t = 0.0
         self.output_lost = False      # the last error came from the sound system, not from a file
         self.stuck = False            # it could not be stopped when Mewsic closed
         self._lack = None             # (plan, what is missing) while a missing decoder was reported and it is not clear yet what comes of it
+        self._curve_lock = threading.Lock()     # the gain curve is set from the streaming thread (a new track) and from here (a new plan)
+        self._curve_of = None         # the plan whose curve is in place
+        self._pure = None             # that plan's own curve, while a ramp towards it is laid over it (see update_gain)
+        self._ramp_n = 0
         self._build()
 
     # ---- pipeline
@@ -202,7 +207,7 @@ class Player(GObject.GObject):
                 print("sound output:", e)
             return b
         if mode == "exclusive" and dev:
-            b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! alsasink device={shlex.quote(dev)}", True)
+            b = Gst.parse_bin_from_description(f"audioresample quality=10 ! audioconvert ! alsasink name=out device={shlex.quote(dev)}", True)
             self.exclusive = True
             return b
         sink = Gst.ElementFactory.make("pulsesink", "out")
@@ -271,13 +276,14 @@ class Player(GObject.GObject):
             self.spec.set_property("post-messages", new > 0)
 
     def rebuild_output(self):
-        """Switch sound output. Playback resumes at the same spot."""
+        """Switch sound output. Playback resumes at the same spot: the same track picked up again, not a new play of it."""
         plan, pos, was = self.current, self.position(), self.state
         self._down(Gst.State.NULL)
         self.pipe.get_bus().remove_signal_watch()
         self._build()
         if plan and was in ("playing", "paused"):
             self.play(plan, start_at=pos, paused=(was == "paused"))
+            self._quiet_start = plan                    # as in _restart_at: its start is not announced as a new track
 
     def _apply_float_path(self):
         self._sf = None
@@ -315,26 +321,46 @@ class Player(GObject.GObject):
         return pts[-1][1]
 
     def update_gain(self, plan, ramp=0.4):
-        """Re-apply the gain plan of the playing track (settings changed, or its loudness just got measured), with a short ramp."""
+        """Re-apply the gain plan of the playing track (settings changed, or its loudness just got measured), with a short ramp.
+        The ramp lies over the new plan only while it lasts. After it, and at once when the listener jumps to another place,
+        the plan itself is in place, so that what lies before this spot plays at its own level too, not at the level from
+        before the change."""
         if not self.current or plan.get("track", {}).get("id") != self.current.get("track", {}).get("id"):
             return
         self.current.update(gain_db=plan.get("gain_db"), lift=plan.get("lift"), note=plan.get("note"))
         pos = self.position()
-        now = self.gain_at(pos)
-        new = self._plan_points(self.current)
-        self._curve = new
-        target = self.gain_at(pos + ramp)
-        self._set_curve([(pos, now), (pos + ramp, target)] + [(t, g) for t, g in new if t > pos + ramp])
+        with self._curve_lock:
+            if self._curve_of is not self.current:
+                return                  # the curve in place is the next track's already (a hand-over is under way)
+            now = self.gain_at(pos)
+            new = self._plan_points(self.current)
+            self._curve = new
+            target = self.gain_at(pos + ramp)
+            self._set_curve([(pos, now), (pos + ramp, target)] + [(t, g) for t, g in new if t > pos + ramp])
+            self._pure = new
+            self._ramp_n += 1
+            n = self._ramp_n
+        GLib.timeout_add(int(ramp * 1000) + 400, self._settle, n)
+
+    def _settle(self, n=None):
+        """The ramp of update_gain is over (or the listener jumps elsewhere): the plan's own curve takes its place."""
+        with self._curve_lock:
+            if self._pure is not None and (n is None or n == self._ramp_n):
+                self._set_curve(self._pure)
+                self._pure = None
+        return False
 
     # ---- streaming-thread callbacks
     def _on_event(self, pad, info):
         ev = info.get_event()
-        if ev.type == Gst.EventType.STREAM_START:
+        if ev.type == Gst.EventType.STREAM_START and pad.get_parent() is self.gain:      # (not a pipeline that was left behind, see _renew)
             with self._lock:
                 plan = self._pending.popleft() if self._pending else None
                 self._handed.discard(id(plan))
             if plan is not None:
-                self._set_curve(self._plan_points(plan))
+                with self._curve_lock:
+                    self._curve_of, self._pure = plan, None
+                    self._set_curve(self._plan_points(plan))
                 with self._lock:
                     self._arrived.append(plan)
         return Gst.PadProbeReturn.OK
@@ -380,6 +406,8 @@ class Player(GObject.GObject):
             self.pipe.set_state(state)
 
     def _about_to_finish(self, pipe):
+        if pipe is not self.pipe:
+            return          # a pipeline that was left behind (see _renew)
         if not self._tear.acquire(blocking=False):
             return          # the pipeline is being taken down right now: whatever comes next starts afresh anyway
         try:
@@ -443,11 +471,42 @@ class Player(GObject.GObject):
             message = f"it needs a decoder that is not installed ({lack[1]})."
         with self._lock:
             self._pending.clear(); self._arrived.clear(); self._handed.clear()
-        self._down(Gst.State.READY)
-        bus = self.pipe.get_bus(); bus.set_flushing(True); bus.set_flushing(False)          # one failure posts several errors; the first says the most
+        if output:
+            self._renew()
+        elif self._guarded(Gst.State.READY):
+            bus = self.pipe.get_bus(); bus.set_flushing(True); bus.set_flushing(False)      # one failure posts several errors; the first says the most
+        else:
+            self._renew(stuck=True)
         self._set_state("stopped")
         self.emit("error", message, plan)
         return False
+
+    def _guarded(self, state, limit=2.0):
+        """Take the pipeline down on a thread of its own and wait for that no longer than `limit` seconds. True: it is down.
+        After a failure GStreamer (1.24) can lock up in there for good: the tear-down waits for the thread that carries the
+        sound, and that thread, inside playbin, waits for the tear-down. The window must not hang with them."""
+        pipe, tear = self.pipe, self._tear
+        def go():
+            with tear:
+                pipe.set_state(state)
+        t = threading.Thread(target=go, daemon=True, name="teardown")
+        t.start(); t.join(limit)
+        return not t.is_alive()
+
+    def _renew(self, stuck=False):
+        """A new pipeline in place of this one. After a sound output has refused the sound, playbin (GStreamer 1.24) is left in
+        a state in which the next start can trip it up or lock it; a fresh one has no such past. The old one is taken down
+        for good if it lets itself (stuck: it has already shown that it does not), and otherwise left behind."""
+        old = self.pipe
+        try:
+            old.get_bus().remove_signal_watch()
+        except Exception as e:
+            print("sound:", e)
+        if stuck or not self._guarded(Gst.State.NULL):
+            self._left.append(old)
+            print("sound: a pipeline that would not stop was left behind")
+        self._tear = threading.Lock()
+        self._build()
 
     def _still_lacking(self, plan, before):
         """GStreamer said that a decoder is missing. An error follows as a rule and the queue moves on. Now and then none does, and
@@ -582,6 +641,11 @@ class Player(GObject.GObject):
         with self._lock:
             self._upnext = deque(ready)
 
+    def waiting(self):
+        """The plans kept ready for after the current track that have not been handed to the decoder yet."""
+        with self._lock:
+            return list(self._upnext)
+
     def committed(self):
         """Plans already handed to the decoder (current hand-over in flight). The queue must not re-offer these."""
         with self._lock:
@@ -611,7 +675,7 @@ class Player(GObject.GObject):
         for a window to close, so it gets two seconds, and main() then leaves without it."""
         t = threading.Thread(target=self._down, args=(Gst.State.NULL,), daemon=True)
         t.start(); t.join(2.0)
-        self.stuck = t.is_alive()
+        self.stuck = t.is_alive() or bool(self._left)
         if self._forced_rate:
             _run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"])
             self._forced_rate = 0
@@ -633,6 +697,7 @@ class Player(GObject.GObject):
             handed = bool(self._handed)         # the next track has been given to GStreamer and has not started yet
         if handed and self.current is not None:
             return self._restart_at(max(0.0, seconds))
+        self._settle()
         self._wave.clear()
         self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(max(0, seconds) * SEC))
 

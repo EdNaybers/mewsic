@@ -27,11 +27,8 @@ def default_folder():
 
 def configured_folder(data_dir=None):
     """The backup folder as the settings file names it, read without loading the settings (used before anything else starts)."""
-    try:
-        d = json.load(open(os.path.join(data_dir or config.DATA, "settings.json"), encoding="utf-8")).get("backup_dir")
-    except (OSError, ValueError, AttributeError):
-        d = None
-    return os.path.expanduser(d) if d else default_folder()
+    d = (config.read_settings(os.path.join(data_dir or config.DATA, "settings.json"))[0] or {}).get("backup_dir")
+    return os.path.expanduser(d) if d and isinstance(d, str) else default_folder()
 
 
 def folder(settings=None):
@@ -294,28 +291,113 @@ def prepare_restore(path, data_dir=None, with_settings=False):
         raise
 
 
-def apply_pending(data_dir=None, d=None):
-    """At start-up, before anything is opened: if a restore was prepared, put it in place. What it replaces is moved to
-    <backups>/replaced-<time>/ rather than deleted. Returns a sentence about what happened, or None."""
-    data_dir = data_dir or config.DATA
-    pend = os.path.join(data_dir, PENDING)
-    if not os.path.isdir(pend):
-        return None
+KEPT = "replaced"                       # in the data folder: what restores have replaced, the newest two
+STATE = "restore-state.json"            # there while a restore is being put in place: what it takes to undo it
+OURS = "mewsic-replaced.json"           # inside every folder of replaced files: only a folder with this note is Mewsic's to tidy up
+
+
+def _write_json(path, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f)
+        f.flush()
+        try:
+            os.fsync(f.fileno())
+        except OSError:
+            pass
+    plat.replace(tmp, path)
+
+
+def _aside(data_dir, note):
+    """A new folder for what a restore replaces. It is in the data folder itself, on the same drive as what goes into it, so
+    moving a file there is one step that either happens or does not. Never a folder that is there already."""
+    base = os.path.join(data_dir, KEPT)
+    os.makedirs(base, exist_ok=True)
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    for n in range(10000):
+        p = os.path.join(base, stamp + (f"-{n}" if n else ""))
+        try:
+            os.mkdir(p)
+        except FileExistsError:
+            continue
+        try:
+            _write_json(os.path.join(p, OURS), {"made": time.time(), "from": note.get("from", ""), "by": config.VERSION})
+        except BaseException:
+            shutil.rmtree(p, ignore_errors=True)        # no folder without its note
+            raise
+        return p
+    raise RuntimeError("no room for another folder of replaced files")
+
+
+def _tidy_kept(data_dir, keep=2, never=None):
+    """Keep the newest folders of replaced files. Only folders Mewsic made itself are looked at (they carry its note);
+    anything else in there, and the 'replaced-...' folders older versions left in the backup folder, is left alone."""
+    base = os.path.join(data_dir, KEPT)
+    mine = []
     try:
-        note = json.load(open(os.path.join(pend, "restore.json")))
-        if not os.path.exists(os.path.join(pend, "library.db")):
-            raise RuntimeError("the prepared restore is incomplete")
-        d = d or default_folder()
-        aside = os.path.join(d, "replaced-" + time.strftime("%Y-%m-%d_%H%M%S"))
-        os.makedirs(aside, exist_ok=True)
-        moving = [f for f in os.listdir(pend) if f != "restore.json"]
-        for f in moving + ["library.db-wal", "library.db-shm"]:
-            cur = os.path.join(data_dir, f)
-            if os.path.exists(cur):
-                shutil.move(cur, os.path.join(aside, f))
-        for f in moving:
-            plat.replace(os.path.join(pend, f), os.path.join(data_dir, f))
-        mirror = os.path.join(d, "covers-and-lyrics")
+        names = os.listdir(base)
+    except OSError:
+        return
+    for x in names:
+        p = os.path.join(base, x)
+        try:
+            made = float(json.load(open(os.path.join(p, OURS), encoding="utf-8")).get("made") or 0)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+        if os.path.isdir(p) and not os.path.islink(p):
+            mine.append((made, x, p))
+    mine.sort()
+    for _made, _x, p in mine[:-keep] if keep else mine:
+        if never and os.path.abspath(p) == os.path.abspath(never):
+            continue
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def _where(data_dir, state):
+    """The folder a restore moved the replaced files to. The note names it by its name only, so that a data folder that has
+    been moved since (a portable copy on a stick) is still put right."""
+    return os.path.join(data_dir, KEPT, os.path.basename(state.get("aside") or "") or "-")
+
+
+def _undo(data_dir, state):
+    """Put everything back the way it was before the restore began. Returns the names that could not be put back."""
+    aside, bad = _where(data_dir, state), []
+    for f in state.get("files", ()):
+        cur, old = os.path.join(data_dir, f), os.path.join(aside, f)
+        try:
+            if f in state.get("had", ()):
+                if os.path.exists(old):                 # moved aside already: back over whatever the restore put in its place
+                    plat.replace(old, cur)
+                elif not os.path.lexists(cur) and not f.endswith(("-wal", "-shm")):
+                    bad.append(f)                       # neither where it was nor where it was moved to
+            elif os.path.lexists(cur):                  # there was none before the restore: this one came with it
+                os.remove(cur)
+        except OSError as e:
+            print("restore, putting back", f, ":", e)
+            bad.append(f)
+    return bad
+
+
+def _index_tracks(path):
+    """The number of tracks in an index file, read without changing anything beside it."""
+    uri = path.replace("\\", "/").replace("%", "%25").replace("?", "%3f").replace("#", "%23")
+    c = sqlite3.connect("file:" + uri + "?mode=ro&immutable=1", uri=True, timeout=10)
+    try:
+        return c.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
+    finally:
+        c.close()
+
+
+def _said(note):
+    when = plat.strftime("%b %-d, %-I:%M %p", time.localtime(note["when"])) if note.get("when") else note.get("from", "")
+    return f"Restored the backup from {when}: {note.get('tracks', '?')} tracks" + (", with its settings" if note.get("with_settings") else "")
+
+
+def _finish(data_dir, d, state):
+    """After the restored files are in place and checked: fetched covers and lyrics come back, the leftovers go."""
+    extra = ""
+    mirror = os.path.join(d, "covers-and-lyrics")
+    try:
         for sub in ("art", "lyrics"):                            # fetched covers and lyrics that have gone missing come back too
             if os.path.isdir(os.path.join(mirror, sub)):
                 for root, _dirs, files in os.walk(os.path.join(mirror, sub)):
@@ -324,17 +406,89 @@ def apply_pending(data_dir=None, d=None):
                         if not os.path.exists(dst):
                             os.makedirs(os.path.dirname(dst), exist_ok=True)
                             shutil.copy2(os.path.join(root, f), dst)
+    except OSError as e:                                         # the index is back all the same: say so, and where the rest is
+        print("restore, covers and lyrics:", e)
+        extra = f" Some fetched covers or lyrics could not be copied back ({e.strerror or e}); they are still in {mirror}."
+    shutil.rmtree(os.path.join(data_dir, PENDING), ignore_errors=True)
+    try:
+        os.remove(os.path.join(data_dir, STATE))
+    except OSError:
+        pass
+    aside = _where(data_dir, state)
+    _tidy_kept(data_dir, never=aside)
+    return _said(state.get("note") or {}) + f". What it replaced is kept in {aside}." + extra
+
+
+def apply_pending(data_dir=None, d=None):
+    """At start-up, before anything is opened: if a restore was prepared, put it in place. What it replaces is moved to
+    <data>/replaced/<time>/ rather than deleted. If that does not go through to the end, or was cut short the last time
+    (a power cut, a full disk), everything is put back as it was. Returns a sentence about what happened, or None."""
+    data_dir = data_dir or config.DATA
+    d = d or default_folder()
+    pend = os.path.join(data_dir, PENDING)
+    state_path = os.path.join(data_dir, STATE)
+    if os.path.exists(state_path):                   # the last start did not get to the end of a restore
+        try:
+            state = json.load(open(state_path, encoding="utf-8"))
+            if not isinstance(state, dict):
+                raise ValueError("not a state")
+        except (OSError, ValueError) as e:
+            print("restore, reading what was under way:", e)
+            state = None
+        if state and state.get("phase") == "done":   # everything was in place already: only the tidying up was missing
+            return _finish(data_dir, d, state)
+        bad = _undo(data_dir, state) if state else []
         shutil.rmtree(pend, ignore_errors=True)
-        olds = sorted(x for x in os.listdir(d) if x.startswith("replaced-"))
-        for x in olds[:-2]:                                      # keep the two newest "replaced" folders
-            shutil.rmtree(os.path.join(d, x), ignore_errors=True)
-        when = plat.strftime("%b %-d, %-I:%M %p", time.localtime(note["when"])) if note.get("when") else note.get("from", "")
-        return f"Restored the backup from {when}: {note.get('tracks', '?')} tracks" + (", with its settings" if note.get("with_settings") else "") + \
-               f". What it replaced is kept in {aside}."
+        if bad:
+            return (f"A restore was cut short, and {', '.join(bad)} could not be put back. The files from before the restore are in "
+                    f"{_where(data_dir, state)}. Mewsic tries again at its next start.")
+        try:
+            os.remove(state_path)
+        except OSError:
+            pass
+        return "A restore was cut short before it was finished. Your library is as it was before; the restore can be started again in Settings."
+    if not os.path.isdir(pend):
+        return None
+    state = None
+    try:
+        note = json.load(open(os.path.join(pend, "restore.json"), encoding="utf-8"))
+        if not os.path.exists(os.path.join(pend, "library.db")):
+            raise RuntimeError("the prepared restore is incomplete")
+        staged = sorted((f for f in os.listdir(pend) if f != "restore.json"), key=lambda f: f != "library.db")
+        files = ["library.db-wal", "library.db-shm"] + staged          # the index and the two files that belong to it go together
+        aside = _aside(data_dir, note)
+        state = {"phase": "swapping", "aside": os.path.basename(aside), "files": files, "staged": staged, "note": note,
+                 "had": [f for f in files if os.path.lexists(os.path.join(data_dir, f))]}
+        _write_json(state_path, state)                                 # from here on a start that finds this knows what to undo
+        for f in files:
+            cur = os.path.join(data_dir, f)
+            if os.path.lexists(cur):
+                plat.replace(cur, os.path.join(aside, f))
+        for f in staged:
+            plat.replace(os.path.join(pend, f), os.path.join(data_dir, f))
+        n = _index_tracks(os.path.join(data_dir, "library.db"))        # is it really there, and is it the one that was checked?
+        if note.get("tracks") is not None and n != note["tracks"]:
+            raise RuntimeError(f"the index that arrived holds {n} tracks, not the {note['tracks']} of the backup")
+        state["phase"] = "done"
+        _write_json(state_path, state)
+        return _finish(data_dir, d, state)
     except Exception as e:
         print("restore:", type(e).__name__, e)
+        why = (e.strerror if isinstance(e, OSError) and e.strerror else str(e)) or type(e).__name__
+        if state is None:                                # nothing had been touched yet
+            shutil.rmtree(pend, ignore_errors=True)
+            return f"The restore could not be completed ({why}). Nothing was changed."
+        bad = _undo(data_dir, state)
         shutil.rmtree(pend, ignore_errors=True)
-        return f"The restore could not be completed ({e}). Nothing was changed."
+        if bad:                                          # the note stays, so that the next start tries once more
+            return (f"The restore could not be completed ({why}), and {', '.join(bad)} could not be put back. The files from before "
+                    f"the restore are in {_where(data_dir, state)}. Mewsic tries again at its next start.")
+        try:
+            os.remove(state_path)
+        except OSError:
+            pass
+        shutil.rmtree(_where(data_dir, state), ignore_errors=True)   # empty again but for its note
+        return f"The restore could not be completed ({why}). Your library is as it was before."
 
 
 def fmt_size(n):

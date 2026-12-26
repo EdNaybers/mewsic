@@ -30,6 +30,8 @@ class Core(GObject.GObject):
         "queue": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "library": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "loudness": (GObject.SignalFlags.RUN_FIRST, None, (int, int)),
+        "loudness-idle": (GObject.SignalFlags.RUN_FIRST, None, (int,)),      # measuring stopped with this many tracks left whose files are away
+        "output": (GObject.SignalFlags.RUN_FIRST, None, ()),                 # the sound goes somewhere else now
         "art": (GObject.SignalFlags.RUN_FIRST, None, (str, object)),
         "playlists": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "gain": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
@@ -45,11 +47,14 @@ class Core(GObject.GObject):
         # an older index is about to get new columns: keep a copy of it as it was (once per upgrade, about a second)
         self.upgrade_backup = backup.before_upgrade(d=backup.folder(self.settings), schema_ver=SCHEMA_VER, label=f"before-{config.VERSION}")
         self.db = Database(config.data_path("library.db"))
+        self.settings_note = self._settings_check()
         self.scanner = Scanner(self.db)
         self.player = Player(self.settings)
         self.loud = loudness.LoudnessScanner(self.db, self.settings.get("loudness_workers"),
                                              progress=lambda d, l: GLib.idle_add(self._loud_progress, d, l),
-                                             measured=lambda tid: GLib.idle_add(self._measured, tid))
+                                             measured=lambda tid: GLib.idle_add(self._measured, tid),
+                                             ended=lambda away: GLib.idle_add(self._loud_ended, away))
+        self._away_told, self._drive_trouble = 0, False
         self.items, self.order, self.cur = [], [], None
         self.perf = None             # the performance log, set by the app
         self.resume_pos = 0.0
@@ -94,6 +99,40 @@ class Core(GObject.GObject):
             self.perf.note(text)
 
     notice_actions = ()
+
+    def _settings_check(self):
+        """What to tell the user when the settings did not come from the settings file as it should be: "" when all is well.
+        The music folders are also noted in the index, because they are the one setting whose loss would cost more than
+        setting it again: a library check with other folders takes every track for removed. So when the settings are gone
+        altogether, the folders come back from there."""
+        s, note = self.settings, ""
+        dirs = s.get("library_dirs")
+        kept = self.db.meta("library_dirs")
+        known = isinstance(kept, list) and all(isinstance(x, str) for x in kept)
+        if s.recovered == "lost":
+            if known and kept:
+                s.d["library_dirs"] = kept
+                note = ("The settings file could not be read, and neither could the copy Mewsic keeps of it, so the settings are back at their defaults. "
+                        "The music folders were noted in the index and are in place again: your library, playlists and play counts are as they were.")
+            else:
+                note = ("The settings file could not be read, and neither could the copy Mewsic keeps of it, so the settings are back at their defaults. "
+                        "Mewsic no longer knows your music folders: add them again in Settings. Until then the library is left exactly as it is.")
+        elif s.recovered == "backup":
+            note = "The settings file could not be read. Mewsic went back to its copy of the settings as they were before the last change."
+            if known and isinstance(dirs, list):
+                s.d["library_dirs"] = kept              # (if that last change was to the music folders, the index has it)
+        elif isinstance(dirs, list) and dirs != kept:
+            self.db.set_meta("library_dirs", dirs)
+        if s.dropped:
+            k = len(s.dropped)
+            note += (" " if note else "") + (f"{k} setting{'s' if k != 1 else ''} in the settings file had a value Mewsic cannot use and {'are' if k != 1 else 'is'} "
+                                             f"back at {'their' if k != 1 else 'its'} default: {', '.join(s.dropped[:6])}{'...' if k > 6 else ''}.")
+        if s.recovered or s.dropped:
+            try:
+                s.save()                    # a file that reads is in place again
+            except OSError as e:
+                print("settings:", e)
+        return note
 
     def notify(self, text, kind="info", actions=()):
         """The line at the bottom of the window. actions: [(label, what to do)], small buttons in it such as Undo."""
@@ -268,7 +307,7 @@ class Core(GObject.GObject):
             return []
         if base not in order:
             return order[:n]
-        if rep == "one":
+        if rep == "one" and base not in skip:      # (a track that is being taken out of the queue does not repeat: the next one follows)
             return [base] * n
         p = order.index(base)
         out = order[p + 1:p + 1 + n]
@@ -292,7 +331,7 @@ class Core(GObject.GObject):
         as_album = mode == "album" or (mode == "auto" and self._album_context(it))
         p = loudness.plan(self.db, t, mode, self.target(), self.settings.get("leveling_prevent_clip"), self.settings.get("dynamics"), as_album)
         p.update(uri=Gst.filename_to_uri(t["path"]), qid=it["qid"], track=t)
-        if p.get("pending"):
+        if p.get("pending") or p.get("open_end"):       # not measured yet, or measured before 2.1.1: its last moments still to be looked at
             self.loud.prioritize([t if t.get("outside") else t["id"]])
         return p
 
@@ -333,11 +372,18 @@ class Core(GObject.GObject):
         if not it:
             return
         if not os.path.exists(it["t"]["path"]):
-            self.notify(f"File is missing: {it['t']['path']}", "warn")
             self._errors += 1
-            nxt = self._next_qids(qid, 1)
+            nxt = self._next_qids(qid, 1, skip={qid})       # (with Repeat one as well: on to the next, not this one again)
             if nxt and self._errors < 4:
+                self.notify(f"File is missing: {it['t']['path']}", "warn")
                 return self.play_qid(nxt[0])
+            k, self._errors = self._errors, 0               # given up: the next press of Play starts counting afresh
+            self.notify(f"File is missing: {it['t']['path']}" if k < 2 else
+                        f"{k} files in a row are missing, the last of them {it['t']['path']}. Is their drive connected?", "warn")
+            if self.item(self.cur) is None:                 # nothing of this queue is playing: whatever still sounds is from an earlier one
+                self.cur = None
+                self.player.stop()
+                self.emit("track", None)
             return
         self._user_jump = True
         self._credit_current()
@@ -419,6 +465,8 @@ class Core(GObject.GObject):
         self.emit("gain", plan)
         self.refresh_upcoming()
         self._fill_endless()
+        if plan.get("pending") or plan.get("open_end"):     # planned before it was measured, or before its last moments were looked at:
+            self._measured(it["t"]["id"])                   # that may have arrived while it waited its turn
 
     def _on_ended(self, _p):
         """The stream ran out. Normally that means the queue is finished; if tracks remain (a hand-over was missed), carry on."""
@@ -432,7 +480,11 @@ class Core(GObject.GObject):
         self._session_dirty = True
 
     def _on_error(self, _p, message, plan):
-        if self.player.output_lost and not self.player.exclusive:
+        if self.player.output_lost:
+            # It is not the file: the next one would fail the same way. The queue stays where it is, whichever kind of output it is.
+            if self.player.exclusive:
+                return self.notify(f"Nothing can play right now: the sound card does not take the sound ({message.rstrip('. ')}). Exclusive output needs the card to itself and connected: "
+                                   "is another app playing sound, or is the device unplugged? Press Play again when it is free, or switch the output back in Settings.", "warn")
             return self.notify(f"Nothing can play right now: {'Windows sound' if plat.WIN else 'the sound system (PipeWire or PulseAudio)'} does not take the sound ({message.rstrip('. ')}). Press Play again when it is back, or pick another output in Settings.", "warn")
         name = (plan or {}).get("track", {}).get("title", "this track")
         hint = " Exclusive output needs the sound card to itself: is another app playing sound? You can switch the output back in Settings." if self.player.exclusive else ""
@@ -449,6 +501,21 @@ class Core(GObject.GObject):
             plan = self.make_plan(it)
             self.player.update_gain(plan, ramp=1.5)
             self.emit("gain", self.player.current)
+        elif any(p.get("track", {}).get("id") == tid for p in self.player.waiting()):
+            self.refresh_upcoming()             # one of the next tracks, not handed to the sound system yet: it gets its new plan
+        return False
+
+    def _loud_ended(self, away):
+        """A run of measuring has nothing more to do. Tracks whose files were not there are still unmeasured: the count comes
+        off the screen, and it is said once (not when the library check has just said that a drive is not there)."""
+        if away:
+            self.emit("loudness-idle", away)
+            if away != self._away_told and not self._drive_trouble:
+                self.notify(f"{away:,} track{'s' if away != 1 else ''} could not be measured for leveling: {'their files are' if away != 1 else 'its file is'} not there right now. "
+                            "Mewsic tries again at the next library check.", "warn")
+            self._away_told = away
+        else:
+            self._away_told = 0
         return False
 
     def _loud_progress(self, done, left):
@@ -461,6 +528,8 @@ class Core(GObject.GObject):
     def _on_setting(self, key, value):
         if key == "lookup_few" and value:
             GLib.idle_add(lambda: self.few_soon() and False)
+        if key == "library_dirs" and isinstance(value, list):
+            self.db.set_meta("library_dirs", value)         # see _settings_check
         if key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics"):
             self.player.set_float_path(self.settings.get("leveling_mode") != "off")
             it = self.current()
@@ -470,30 +539,50 @@ class Core(GObject.GObject):
             self.refresh_upcoming()
             if key == "leveling_mode":
                 if value == "off":
-                    self.loud.halt()
+                    self.loud.halt()            # off means off: nothing is read for leveling, and nothing that was on its way starts it again
                 elif self.db.loudness_left(loudness.SCAN_VER) and (self.loud.stop.is_set() or not self.loud.running):
                     self.loud.set_workers(self.settings.get("loudness_workers"))
         elif key == "volume":
             self.player.set_volume(value)
         elif key == "loudness_workers":
-            self.loud.set_workers(value, then_start=bool(self.db.loudness_left(loudness.SCAN_VER)))
+            self.loud.set_workers(value, then_start=self.settings.get("leveling_mode") != "off" and bool(self.db.loudness_left(loudness.SCAN_VER)))
         elif key == "native_rate" and not value:
             self.player._release_rate()
         elif key in ("repeat", "endless"):
             self.refresh_upcoming(); self._fill_endless()
 
-    def set_output(self, mode, device):
-        """Switch the sound output (one rebuild of the audio path; playback carries on at the same spot)."""
+    def set_output(self, mode, device, label=""):
+        """Switch the sound output (one rebuild of the audio path; playback carries on at the same spot). label: the device's
+        name as the list shows it, kept so that Settings can still name it on a day it is not connected."""
         if (mode, device) == (self.settings.get("output_mode"), self.settings.get("output_device")):
             return
-        self.settings.d["output_mode"], self.settings.d["output_device"] = mode, device
+        self.settings.d["output_mode"], self.settings.d["output_device"], self.settings.d["output_label"] = mode, device, label
         self.settings.save()
         self.player.rebuild_output()
         self.player.set_float_path(self.settings.get("leveling_mode") != "off")
         self.refresh_upcoming()
+        self.emit("output")
 
     # ------------------------------------------------------------ library actions
+    def by_album(self, source):
+        """Whether a list ("smart:random_albums", "pl:12") is made of whole albums, each in track order: Random albums, Newest
+        albums and the auto playlists of those two kinds. Shuffle would take the albums apart."""
+        kind = ""
+        try:
+            if source.startswith("smart:"):
+                kind = source[6:]
+            elif source.startswith("pl:"):
+                p = self.db.playlist(int(source[3:]))
+                if p and p["kind"] == "smart":
+                    kind = json.loads(p["rule"] or "{}").get("kind") or ""
+        except (ValueError, TypeError, AttributeError):
+            pass
+        return kind in ("random_albums", "newest_albums")
+
     def play_tracks(self, tracks, start=0, source=""):
+        if self.settings.get("shuffle") and self.by_album(source):
+            self.settings.set("shuffle", False)          # as with the Random albums button: whole albums in order is the point of such a list
+            self.notify("Shuffle is switched off: this list is whole albums, each in track order.", "info")
         self.set_queue(list(tracks), start=start, source=source)
 
     def play_album(self, aid, start=0):
@@ -953,11 +1042,14 @@ class Core(GObject.GObject):
         if not dirs:
             return self.notify("No music folder set yet. Open Settings and add one.", "warn")
         if self.scanner.running:
+            if forget_missing:      # said, because the user has just agreed to something that now does not happen
+                self.notify("The library is being checked right now. Press Forget missing tracks again when that has finished.", "info")
             return
         def done(s):
             def fin():
                 if s.get("error") == "stopped":
                     return False
+                self._drive_trouble = bool(s.get("held") or s.get("missing_dirs") or s.get("unread"))
                 if s.get("error"):
                     self.notify(f"Library scan stopped: {s['error']}", "warn")
                 else:
@@ -968,7 +1060,9 @@ class Core(GObject.GObject):
                         n_ = lambda n, what: f"{n:,} {what}{'' if n == 1 else 's'}"
                         self.notify(f"Library checked: {n_(s['total'], 'track')} in {n_(s['albums'], 'album')} ({s['added']:,} new, {s['changed']:,} changed, {s['removed']:,} gone).{miss}{more}", "warn" if miss else "ok")
                     if s.get("held"):
-                        self.notify(f"{s['held']} tracks could not be found this time. That is a large part of the library, so they are kept, with their loudness "
+                        e = s.get("held_empty") or []
+                        why = (f"The folder {e[0]} holds no music right now" if len(e) == 1 else f"{len(e)} music folders, {e[0]} among them, hold no music right now") if e else "That is a large part of a music folder"
+                        self.notify(f"{s['held']:,} track{'s' if s['held'] != 1 else ''} could not be found this time. {why}, so {'they are' if s['held'] != 1 else 'it is'} kept, with loudness "
                                     "measurements and playlist places, in case a drive was not ready. If you did remove them: Settings, Music library, Forget missing tracks.", "warn")
                     elif s.get("odd") and (not quiet or s["added"]):
                         k = len(s["odd"]); print("names that are not valid text, left out:", *s["odd"][:200], sep="\n  ")

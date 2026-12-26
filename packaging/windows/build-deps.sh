@@ -64,7 +64,7 @@ if [ ! -s "$OWN/bin/ffmpeg.exe" ] || [ "$(cat "$OWN/ffmpeg.version" 2>/dev/null)
           --enable-parser="$(echo $PARSERS | tr ' ' ,)"
           --enable-muxer=null,image2,image2pipe
           --enable-encoder=pcm_s16le
-          --enable-filter=ebur128,aresample,aformat,anull,volume,atrim,asetpts
+          --enable-filter=ebur128,aresample,aformat,anull,volume,atrim,asetpts,apad
           --extra-version=mewsic-lgpl
           --logfile=config.log)
     "../ffmpeg-$FFVER/configure" "${args[@]}" || { tail -60 config.log; exit 1; }

@@ -1,10 +1,10 @@
 """Paths and settings. Settings are only ever written by the app (atomic write, one backup kept)."""
-import os, json, threading, copy
+import os, json, threading, copy, shutil
 from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
-VERSION = "2.1"
+VERSION = "2.1.1"
 AUTHOR = "Ed Naybers"
 PACKAGE = "mewsic-player"             # the name of the .deb: another program has "mewsic"
 HOMEPAGE = "https://github.com/EdNaybers/mewsic"
@@ -77,6 +77,7 @@ DEFAULTS = {
     "dynamics": "natural",           # natural | gentle | strong  (quiet-passage lift)
     "output_mode": "auto",           # auto | device | exclusive
     "output_device": "",
+    "output_label": "",              # that device as the list named it when it was chosen
     "native_rate": False,
     "shuffle": False,
     "repeat": "off",                 # off | all | one
@@ -117,30 +118,75 @@ DEFAULTS = {
 }
 
 
+def _read(path):
+    """The settings in a file, or None when it is not there or does not hold settings (damaged, cut short, or something
+    else than a list of settings, such as the word null)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def read_settings(path):
+    """(settings as they stand in the file or None, where they came from). Where from: "" is the file itself. Without one,
+    "newer" is what was being written when Mewsic was cut off between setting the old file aside and putting the new one in
+    its place, as versions before 2.1.1 did (only a complete one reads); "backup" is the copy of the settings as they were
+    before the last change; "lost" means that there were settings and none of them can be read; "new" that there never were any."""
+    if not any(os.path.exists(path + x) for x in ("", ".bak", ".tmp")):
+        return None, "new"
+    d = _read(path)
+    if d is not None:
+        return d, ""
+    for name, how in ((".tmp", "newer"), (".bak", "backup")):
+        if name == ".tmp" and os.path.exists(path):
+            continue                    # the file is there but damaged: a half-written newer one is no better
+        d = _read(path + name)
+        if d is not None:
+            return d, how
+    return None, "lost"
+
+
+_ALSO = {"leveling_target": (int, float), "copies_base": (int, float)}       # settings that are a word or a number
+
+
+def _fits(key, v):
+    """Whether a value read from the file is of the kind the setting has. One that is not (a file edited by hand, or damaged
+    in a way that still reads) is left out, and the setting keeps its default, instead of tripping Mewsic up somewhere later."""
+    d = DEFAULTS[key]
+    if key == "library_dirs":
+        return v is None or (isinstance(v, list) and all(isinstance(x, str) for x in v))
+    if key == "window":
+        return isinstance(v, list) and len(v) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:2]) and isinstance(v[2], bool)
+    if isinstance(v, _ALSO.get(key, ())) and not isinstance(v, bool):
+        return True
+    if isinstance(d, bool):
+        return isinstance(v, bool)
+    if isinstance(d, (int, float)):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return d is None or isinstance(v, type(d))
+
+
 class Settings:
     def __init__(self, path=None):
         self.path = path or data_path("settings.json")
         self._lock = threading.RLock()
         self._listeners = []
         self.d = copy.deepcopy(DEFAULTS)
-        self.fresh = not os.path.exists(self.path) and not os.path.exists(self.path + ".bak")          # nobody has used Mewsic here before
-        loaded = {}
-        try:
-            with open(self.path, encoding="utf-8") as f:
-                loaded = json.load(f)
-            if isinstance(loaded, dict):
-                self.d.update(loaded)
-                if "resizing" not in loaded:        # up to 1.7 sizes could simply be changed: whoever has done so is not asked about it now
-                    self.d["resizing"] = "sharp" if loaded.get("zoom_main", 100) != 100 or loaded.get("cover_size", 176) != 176 else "ask"
-        except FileNotFoundError:
-            pass
-        except Exception:
-            try:  # damaged file: fall back to the backup the app keeps
-                with open(self.path + ".bak", encoding="utf-8") as f:
-                    self.d.update(json.load(f))
-            except Exception:
-                pass
-        if self.d.get("library_dirs") is None and not self.fresh and "welcomed" not in loaded:          # settings from before 2.0, never changed
+        loaded, how = read_settings(self.path)
+        self.fresh = how == "new"                           # nobody has used Mewsic here before
+        self.recovered = "" if self.fresh else how          # "", "newer", "backup" or "lost" (see read_settings): for a word to the user
+        loaded = loaded or {}
+        self.dropped = sorted(k for k, v in loaded.items() if k in DEFAULTS and not _fits(k, v))       # values of the wrong kind: left at their defaults
+        self.d.update({k: v for k, v in loaded.items() if k not in self.dropped})
+        if loaded and "resizing" not in loaded:        # up to 1.7 sizes could simply be changed: whoever has done so is not asked about it now
+            self.d["resizing"] = "sharp" if self.d.get("zoom_main", 100) != 100 or self.d.get("cover_size", 176) != 176 else "ask"
+        if how == "lost":
+            # No guess at the music folders: a library check with other folders than the library's own takes every track for
+            # removed. Core looks the folders up in the index (Core._settings_check); failing that, the user is asked.
+            self.d["library_dirs"] = []
+        elif self.d.get("library_dirs") is None and not self.fresh and "welcomed" not in loaded:        # settings from before 2.0, never changed
             self.d["library_dirs"] = default_library()
         if self.d.get("theme") == "sakura":      # 1.1: the pink theme became the purple one
             self.d["theme"] = "wisteria"
@@ -166,14 +212,18 @@ class Settings:
         self._listeners.append(fn)
 
     def save(self):
+        """Written beside the file and put in its place in one step, so there is never a moment without a settings file. What
+        was there before is kept as a copy (.bak), but only if it reads: a damaged file never takes the place of a good copy."""
         with self._lock:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.d, f, indent=1, sort_keys=True)
-            json.load(open(tmp, encoding="utf-8"))  # verify it parses before replacing
-            if os.path.exists(self.path):
+            if _read(tmp) is None:              # verify it reads before it replaces anything
+                raise OSError(f"the settings could not be written to {tmp}")
+            if _read(self.path) is not None:
                 try:
-                    plat.replace(self.path, self.path + ".bak")
+                    shutil.copyfile(self.path, self.path + ".bak.tmp")
+                    plat.replace(self.path + ".bak.tmp", self.path + ".bak")
                 except OSError:
                     pass
             plat.replace(tmp, self.path)

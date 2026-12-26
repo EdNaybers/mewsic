@@ -1,5 +1,30 @@
 # What's new in Mewsic
 
+## 2.1.1 (December 26, 2026)
+
+Repairs. Most of them need a bad day to show: a full disk, a power cut, a drive that is not connected. All of them were in 2.0 as well.
+
+What could be lost:
+
+- **Restore** could delete folders in the backup folder that were not Mewsic's, if their names began with `replaced-`. What a restore replaces now goes into Mewsic's own data folder, and only folders Mewsic made itself are ever tidied away.
+- A restore that failed halfway could leave Mewsic without an index while saying that nothing was changed. Now a restore that cannot be finished is undone at once, and one that is cut short by a power cut is undone at the next start.
+- **A drive that is not connected**, with its folder still there but empty, cost its tracks their play counts, loudness data and playlist places at the next library check. An empty music folder now counts as not ready, and its tracks are kept. Forget missing tracks, in Settings, shows what it would drop, folder by folder, and asks first.
+- **Gentle and Strong lift** did not look at the last half second of a file, so a loud ending after a quiet passage could be pushed past full scale. The measurement now reaches the last sample. Tracks measured by an earlier version get a short look at their end the first time they are about to play; nothing is measured again in bulk.
+- Reordering a playlist, or removing an entry, could leave it empty if the write failed. It now happens whole or not at all.
+- A missing settings file made Mewsic start from scratch although it keeps a copy, and one holding the word `null` kept it from starting. A missing or damaged file is now replaced from the copy, and the music folders are also noted in the index.
+- A playlist file's entry for a file outside the library could be matched to another recording of the same name in the library.
+
+Playing:
+
+- Taking the playing track out of the queue with Repeat one on left it playing.
+- A queue of files that are not there left the earlier queue playing behind an empty page.
+- Random albums and Newest albums, played with Shuffle on, had their albums taken apart. Shuffle goes off for such a list.
+- Switching the sound output counted the playing track as played once more.
+- After a change of level while a track played, a rewind brought the old level back.
+- An exclusive output that is busy or unplugged made Mewsic call four songs unplayable and move on, and could make it hang or close. It stays on the track and says what is wrong. Settings names a chosen output that is not connected instead of showing the system's default.
+- "Untouched samples" could stand beside "Resampled to 48 kHz". With a conversion on the way out it says "Level untouched".
+- With leveling off, a change of the number of tracks measured at once started measuring all the same. A track about to play could be measured twice. Tracks whose files were away while measuring ran were filed as unreadable for good.
+
 ## 2.1 (December 26, 2026)
 
 Mewsic for Windows.

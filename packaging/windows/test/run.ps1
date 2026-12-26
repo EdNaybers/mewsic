@@ -201,6 +201,11 @@ $r = Join-Path $Results "base"; New-Item -ItemType Directory -Force -Path $r | O
 $null = Run-Py "t_base" $console "$here\t_base.py" "" 240 @{ MEWSIC_DATA = "$work\base-data" } $r
 $null = Run-Py "t_player" $console "$here\t_player.py" "" 300 @{ MEWSIC_DATA = "$work\player-data" } $r
 $null = Run-Py "t_onlyone" $console "$here\t_onlyone.py" "" 180 @{ MEWSIC_DATA = "$work\onlyone-data" } $r
+# what 2.1.1 mended: a restore that fails at any step, music whose drive is not connected, playlists, settings; the lift and the
+# end of a file; the queue and the engine. Each makes its own music and keeps to folders of its own.
+$null = Run-Py "t_keep" $console "$here\t_keep.py" "" 420 @{} $r
+$null = Run-Py "t_ends" $console "$here\t_ends.py" "" 600 @{} $r
+$null = Run-Py "t_queue" $console "$here\t_queue.py" "" 480 @{} $r
 
 Group "through Windows' sound system"
 $need = @{ MEWSIC_DATA = "$work\player-data" }

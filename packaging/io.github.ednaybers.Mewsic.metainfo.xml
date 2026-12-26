@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.1.1" date="2026-12-26">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1.1</url>
+      <description>
+        <p>Repairs. A restore that fails is undone and deletes nothing that is not Mewsic's. Music on a drive that is not connected keeps its play counts and playlist places. Quiet-passage lift no longer pushes the end of a track past full scale. Playlists and settings survive a write that fails, and an output that is busy or unplugged no longer skips through the queue.</p>
+      </description>
+    </release>
     <release version="2.1" date="2026-12-26">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1</url>
       <description>

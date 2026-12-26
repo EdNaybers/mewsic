@@ -1,5 +1,5 @@
 """SQLite library. One connection shared across threads behind a lock; rows come back as plain dicts."""
-import sqlite3, threading, time, json, re, unicodedata
+import sqlite3, threading, time, json, re, unicodedata, contextlib
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks(
@@ -105,6 +105,7 @@ def genre_where(genre, col=""):
 class Database:
     def __init__(self, path):
         self.lock = threading.RLock()
+        self._tx = False            # inside tx(): a transaction is open (always with the lock held)
         self.con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.con.row_factory = sqlite3.Row
         with self.lock:
@@ -150,14 +151,31 @@ class Database:
             return self.con.execute(sql, args)
 
     def many(self, sql, rows):
+        with self.tx() as con:
+            con.executemany(sql, rows)
+
+    @contextlib.contextmanager
+    def tx(self):
+        """Several writes that stand or fall together: `with db.tx() as con:` and then con.execute(...). If anything in the
+        block fails, nothing of it is kept, and no other thread reads or writes in between. One inside another is part of
+        the outer one."""
         with self.lock:
-            self.con.execute("BEGIN")
+            if self._tx:
+                yield self.con
+                return
+            self.con.execute("BEGIN IMMEDIATE")
+            self._tx = True
             try:
-                self.con.executemany(sql, rows)
+                yield self.con
                 self.con.execute("COMMIT")
-            except Exception:
-                self.con.execute("ROLLBACK")
+            except BaseException:
+                try:
+                    self.con.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
                 raise
+            finally:
+                self._tx = False
 
     def meta(self, key, default=None):
         v = self.val("SELECT value FROM meta WHERE key=?", (key,))
@@ -189,10 +207,11 @@ class Database:
         for i in range(0, len(ids), 500):
             chunk = ids[i:i + 500]
             lost += self.q(f"SELECT artist, album, title, loved FROM tracks WHERE loved IS NOT NULL AND id IN ({','.join('?' * len(chunk))})", chunk)
-        if lost:
-            self.many("INSERT OR REPLACE INTO lost_hearts(key, at) VALUES(?,?)", [(heart_key(t), t["loved"]) for t in lost])
-        self.many("DELETE FROM tracks WHERE id=?", [(i,) for i in ids])
-        self.many("DELETE FROM playlist_items WHERE track_id=?", [(i,) for i in ids])
+        with self.tx() as con:              # a track never goes without its places in playlists going too, or the other way round
+            if lost:
+                con.executemany("INSERT OR REPLACE INTO lost_hearts(key, at) VALUES(?,?)", [(heart_key(t), t["loved"]) for t in lost])
+            con.executemany("DELETE FROM tracks WHERE id=?", [(i,) for i in ids])
+            con.executemany("DELETE FROM playlist_items WHERE track_id=?", [(i,) for i in ids])
 
     def reclaim_hearts(self, paths):
         """Give newly added files the hearts their earlier copies had. Returns how many came back."""
@@ -482,13 +501,13 @@ class Database:
         self.x("UPDATE tracks SET skip_count=skip_count+1 WHERE id=?", (tid,))
 
     # ---- loudness
-    def loudness_todo(self, ver, limit=200, first_ids=()):
+    def loudness_todo(self, ver, limit=200, first_ids=(), offset=0):
         rows = []
         if first_ids:
             ids = ",".join(str(int(i)) for i in first_ids)
             rows = self.q(f"SELECT id, path, album_id, duration FROM tracks WHERE scan_ver<? AND id IN ({ids})", (ver,))
         if len(rows) < limit:
-            rows += self.q("SELECT id, path, album_id, duration FROM tracks WHERE scan_ver<? ORDER BY album_id, discno, trackno LIMIT ?", (ver, limit))
+            rows += self.q("SELECT id, path, album_id, duration FROM tracks WHERE scan_ver<? ORDER BY album_id, discno, trackno, id LIMIT ? OFFSET ?", (ver, limit, offset))
         return rows
 
     def loudness_left(self, ver):
@@ -497,8 +516,12 @@ class Database:
     def set_loudness(self, tid, lufs, peak, lra, hist, prof, ver):
         self.x("UPDATE tracks SET lufs=?, peak=?, lra=?, hist=?, prof=?, scan_ver=? WHERE id=?", (lufs, peak, lra, hist, prof, ver, tid))
 
+    def set_profile(self, tid, prof, ver, was):
+        """A profile that got its last point: only for a track that still has the measurement it was made from."""
+        self.x("UPDATE tracks SET prof=?, scan_ver=? WHERE id=? AND scan_ver=?", (prof, ver, tid, was))
+
     def loudness_blobs(self, tid):
-        return self.q1("SELECT lufs, peak, lra, hist, prof FROM tracks WHERE id=?", (tid,))
+        return self.q1("SELECT lufs, peak, lra, hist, prof, scan_ver FROM tracks WHERE id=?", (tid,))
 
     def album_hists(self, aid):
         return self.q("SELECT id, lufs, peak, hist, scan_ver FROM tracks WHERE album_id=?", (aid,))
@@ -536,22 +559,27 @@ class Database:
         self.x("UPDATE playlists SET rule=? WHERE id=?", (json.dumps(rule), pid))
 
     def delete_playlist(self, pid):
-        self.x("DELETE FROM playlist_items WHERE playlist_id=?", (pid,))
-        self.x("DELETE FROM playlists WHERE id=?", (pid,))
+        with self.tx() as con:
+            con.execute("DELETE FROM playlist_items WHERE playlist_id=?", (pid,))
+            con.execute("DELETE FROM playlists WHERE id=?", (pid,))
 
     def playlist_track_ids(self, pid):
         with self.lock:
             return [r[0] for r in self.con.execute("SELECT track_id FROM playlist_items WHERE playlist_id=? ORDER BY pos", (pid,))]
 
     def set_playlist_items(self, pid, track_ids):
-        with self.lock:
-            self.con.execute("DELETE FROM playlist_items WHERE playlist_id=?", (pid,))
-        self.many("INSERT INTO playlist_items(playlist_id,pos,track_id) VALUES(?,?,?)", [(pid, i, t) for i, t in enumerate(track_ids)])
+        """Puts this list in the place of what the playlist holds: all of it, or, if it cannot be written, nothing, and the
+        playlist is as it was."""
+        rows = [(pid, i, t) for i, t in enumerate(track_ids)]
+        with self.tx() as con:
+            con.execute("DELETE FROM playlist_items WHERE playlist_id=?", (pid,))
+            con.executemany("INSERT INTO playlist_items(playlist_id,pos,track_id) VALUES(?,?,?)", rows)
 
     def add_to_playlist(self, pid, track_ids):
         """At its end. Returns the position of the first one."""
-        start = (self.val("SELECT COALESCE(MAX(pos),-1) FROM playlist_items WHERE playlist_id=?", (pid,))) + 1
-        self.many("INSERT INTO playlist_items(playlist_id,pos,track_id) VALUES(?,?,?)", [(pid, start + i, t) for i, t in enumerate(track_ids)])
+        with self.tx() as con:
+            start = con.execute("SELECT COALESCE(MAX(pos),-1) FROM playlist_items WHERE playlist_id=?", (pid,)).fetchone()[0] + 1
+            con.executemany("INSERT INTO playlist_items(playlist_id,pos,track_id) VALUES(?,?,?)", [(pid, start + i, t) for i, t in enumerate(track_ids)])
         return start
 
     def take_from_playlist(self, pid, start, track_ids):

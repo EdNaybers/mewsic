@@ -155,6 +155,99 @@ def group_albums(rows):
     return out
 
 
+def root_of(path, roots):
+    """The music folder a file belongs to (the innermost one, where one music folder lies inside another), or ''."""
+    best = ""
+    for r in roots:
+        if path.startswith(r) and len(r) > len(best):
+            best = r
+    return best
+
+
+def keep_back(have, seen, gone, roots, arrived=()):
+    """Which of the tracks that were not found this time stay in the index all the same. have: {path: (id, mtime, size)} as
+    indexed; seen: paths found now; gone: ids not found; roots: the music folders, each ending in a separator; arrived:
+    (path, size) of the files found now that the index does not know yet. Returns (ids to keep, [folders that hold no music
+    at all right now]).
+
+    Each music folder is judged on its own. A folder that is there but holds no music at all is what a drive that is not
+    connected looks like (its mount point stays behind, empty), however few tracks it had: they are all kept. So are a folder's
+    missing tracks when they are more than a fifth of it and more than 200, and all missing tracks when together they are that
+    large a part of the whole library. Two kinds are never kept. Tracks that are in no music folder any more: their folder
+    was taken off the list in Settings, and that was the user's word. And a folder's missing tracks when nine in ten of them
+    have turned up somewhere else under the same file name and size: those were moved, which no missing drive looks like."""
+    had, found, lost = {}, {}, {}
+    for p, v in have.items():
+        r = root_of(p, roots)
+        had[r] = had.get(r, 0) + 1
+        if v[0] in gone:
+            lost.setdefault(r, []).append((v[0], os.path.basename(p), v[2]))
+    for p in seen:
+        r = root_of(p, roots)
+        found[r] = found.get(r, 0) + 1
+    inside = sum(len(ids) for r, ids in lost.items() if r)
+    whole = inside > max(200, sum(n for r, n in had.items() if r) // 5)
+    pool = {}
+    for p, size in arrived:
+        k = (os.path.basename(p), size)
+        pool[k] = pool.get(k, 0) + 1
+    keep, empty = set(), []
+    for r, rows in lost.items():
+        if not r:
+            continue
+        if not (whole or not found.get(r) or len(rows) > max(200, had[r] // 5)):
+            continue
+        twins = 0
+        for _i, name, size in rows:
+            if pool.get((name, size), 0) > 0:
+                pool[(name, size)] -= 1
+                twins += 1
+        if twins * 10 >= len(rows) * 9:
+            continue                    # moved to another place in the library
+        if not found.get(r):
+            empty.append(r.rstrip(os.sep) or r)
+        keep.update(i for i, _n, _s in rows)
+    return keep, sorted(empty)
+
+
+def gone_tracks(have, seen, dirs, unread):
+    """(ids, music folders each ending in a separator): the indexed tracks that a look through the music folders did not
+    find, as far as that says they are gone. Never a track of a music folder that is not there at all (unplugged, not
+    mounted), nor one below a folder that would not open this time. A track that is in no music folder any more does count."""
+    alive_roots = tuple(os.path.join(d, "") for d in dirs if os.path.isdir(d))
+    all_roots = tuple(os.path.join(d, "") for d in dirs)
+    unread_roots = tuple(os.path.join(d, "") for d in unread)
+    gone = [v[0] for p, v in have.items() if p not in seen and (p.startswith(alive_roots) or not p.startswith(all_roots))
+            and not (unread_roots and p.startswith(unread_roots))]
+    return gone, all_roots
+
+
+def missing_now(db, dirs, stop=None):
+    """For the question before 'Forget missing tracks': what a library check told to forget would drop right now, found the
+    way that check finds it. Returns {"gone": {music folder or '': how many}, "empty": [music folders that are there but hold
+    no music at all], "spared": {folder: how many are missing there but stay, because the folder itself is not there or
+    would not open}}, or None when it was stopped."""
+    stop = stop or threading.Event()
+    files, _images, unread = walk(dirs, stop, [])
+    if stop.is_set():
+        return None
+    have = db.existing_files()
+    seen = {p for p, _m, size in files if size > 0 or p in have}
+    gone, roots = gone_tracks(have, seen, dirs, unread)
+    gone = set(gone)
+    name = lambda r: (r.rstrip(os.sep) or r) if r else ""
+    out, left, spared = {}, {}, {}
+    for p, v in have.items():
+        r = root_of(p, roots)
+        if v[0] in gone:
+            out[name(r)] = out.get(name(r), 0) + 1
+        elif p in seen:
+            left[r] = left.get(r, 0) + 1
+        else:
+            spared[name(r)] = spared.get(name(r), 0) + 1
+    return {"gone": out, "empty": sorted(name(r) for r in roots if name(r) in out and not left.get(r)), "spared": spared}
+
+
 class Scanner:
     """Runs one scan at a time on a worker thread. progress(text) and done(summary) are called from that thread."""
 
@@ -197,18 +290,16 @@ class Scanner:
             if have and int(self.db.meta("tags_ver", 1) or 1) < tags.VER:          # since 2.0 covers inside MP3, M4A, Ogg and other files are seen as well
                 todo += [f for f in files if f[0] not in fresh and not f[0].lower().endswith(".flac")]
             seen = {p for p, _, _ in files}
-            # never drop tracks because a whole library folder is unplugged or unmounted
-            alive_roots = tuple(os.path.join(d, "") for d in dirs if os.path.isdir(d))
-            all_roots = tuple(os.path.join(d, "") for d in dirs)
-            unread_roots = tuple(os.path.join(d, "") for d in unread)       # ... nor because a folder would not open this time
-            gone = [v[0] for p, v in have.items() if p not in seen and (p.startswith(alive_roots) or not p.startswith(all_roots))
-                    and not (unread_roots and p.startswith(unread_roots))]
+            # never drop tracks because a whole library folder is unplugged or unmounted, nor because a folder would not open this time
+            gone, all_roots = gone_tracks(have, seen, dirs, unread)
             summary["unread"] = len(unread); summary["closed"] = sorted(unread)[:50]
-            # A large part of the library vanishing at once is far more often a drive that was not ready than a real clear-out.
-            # Those tracks carry loudness measurements, play counts and playlist places, so they stay until the user says otherwise.
-            if gone and not getattr(self, "force", False) and len(gone) > max(200, len(have) // 5):
-                summary["held"] = len(gone)
-                gone = []
+            # Music vanishing in bulk is far more often a drive that was not ready than a real clear-out. Those tracks carry
+            # loudness measurements, play counts and playlist places, so they stay until the user says otherwise (keep_back).
+            if gone and not getattr(self, "force", False):
+                keep, empty = keep_back(have, seen, set(gone), all_roots, [(p, s) for p, _m, s in files if p not in have])
+                if keep:
+                    summary["held"] = len(keep); summary["held_empty"] = empty
+                    gone = [i for i in gone if i not in keep]
             # Nothing added, changed or removed, and the same cover image files as last time: the albums cannot have changed
             # either, so the regrouping (about a second of work on a large library, at every start) is skipped.
             sig = hashlib.sha1(repr(sorted((d, sorted(n)) for d, n in images.items())).encode("utf-8", "replace")).hexdigest()

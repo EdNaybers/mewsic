@@ -114,9 +114,10 @@ class SettingsWindow(Gtk.Window):
         self.box.append(row)
         self.row("In the library now", f"{c['tracks']} tracks, {c['albums']} albums, {c['artists']} artists, {fmt_long(c['duration'])} of music. Mewsic only reads your music files. Covers it fetches, loudness data and playlists live in {config.DATA}.")
         self.switch("scan_on_start", "Check for new music when Mewsic starts", "A quick look for added or removed files each time Mewsic opens.")
-        self.row("Missing tracks", "Tracks whose files are gone are dropped from the library at each check. The exception: if more than a fifth of the library is missing at once, Mewsic keeps those tracks, "
-                 "with their loudness measurements and playlist places, because a drive that was not ready looks exactly the same. If you really did remove that much music, this drops it.",
-                 button("trash", "Forget missing tracks", tip="Check the folders now and drop every track whose file is gone, however many there are", cb=lambda: core.rescan(forget_missing=True)))
+        self.row("Missing tracks", "Tracks whose files are gone are dropped from the library at each check. The exception: when a music folder holds no music at all, or more than a fifth of it "
+                 "and more than 200 tracks are missing at once, Mewsic keeps those tracks, with their loudness measurements and playlist places, because a drive that was not ready looks "
+                 "exactly the same. If you really did remove that music, this shows what would go, folder by folder, and drops it when you say so.",
+                 button("trash", "Forget missing tracks", tip="Look for every track whose file is gone, show how many there are in each folder, and drop them if you agree", cb=self._forget_missing))
 
         self.section("Backups")
         self.switch("backup_auto", "Back up once a day", "Mewsic keeps a copy of its index (loudness measurements, play counts, playlists, hearts, genres), its settings and the queue: "
@@ -140,13 +141,19 @@ class SettingsWindow(Gtk.Window):
         opts = [(("auto", ""), "Follow the system's default output")]
         opts += [(("device", o["name"]), f"Always use: {o['label']}") for o in outs["shared"]]
         opts += [(("exclusive", o["name"]), f"Exclusive: {o['label']}") for o in outs["exclusive"]]
-        dd = Gtk.DropDown.new_from_strings([o[1] for o in opts])
         cur = (s.get("output_mode"), s.get("output_device") if s.get("output_mode") != "auto" else "")
+        if not cur[1]:
+            cur = ("auto", "")
+        elif cur not in [o[0] for o in opts]:
+            # The output Mewsic is set to is not there right now. It still is what Mewsic will try, so the list says so,
+            # instead of showing the system's default as if that had been chosen.
+            opts.append((cur, f"Not connected: {s.get('output_label') or cur[1]}" + (" (exclusive)" if cur[0] == "exclusive" else "")))
+        dd = Gtk.DropDown.new_from_strings([o[1] for o in opts])
         vals = [o[0] for o in opts]
-        dd.set_selected(vals.index(cur) if cur in vals else 0)
+        dd.set_selected(vals.index(cur))
         def set_out(d, _p):
             mode, dev = vals[d.get_selected()]
-            core.set_output(mode, dev)
+            core.set_output(mode, dev, opts[d.get_selected()][1].split(": ", 1)[-1] if mode != "auto" else "")
             if mode == "exclusive":
                 core.notify("Exclusive output: Mewsic now talks to the sound card directly. Other apps stay silent while it plays, and playing fails if another app is using the card."
                             if not plat.WIN else "Exclusive output: Mewsic now has this output to itself. Other apps stay silent while it plays, and playing fails if another app holds the output.", "info")
@@ -321,8 +328,9 @@ class SettingsWindow(Gtk.Window):
         if path:
             try:
                 os.makedirs(path, exist_ok=True)
-                probe = os.path.join(path, ".mewsic-write-test")
-                open(probe, "w").close(); os.remove(probe)
+                import tempfile
+                with tempfile.NamedTemporaryFile(dir=path, prefix=".mewsic-write-test-"):      # a file of its own, never one that is there
+                    pass
             except OSError as e:
                 return self.app.core.notify(f"Mewsic cannot write to {path} ({e.strerror or e}). The backup folder was not changed.", "warn")
         self.s.set("backup_dir", path)
@@ -370,16 +378,18 @@ class SettingsWindow(Gtk.Window):
         box.append(label(f"Restore the backup from {backup.fmt_when(b['when'])}?", css="h2", wrap=True))
         box.append(label("Mewsic's index goes back to what it was then: loudness measurements, play counts, playlists, hearts and genres"
                          + (f" ({i['tracks']} tracks)" if i else "") + ". Mewsic closes and starts again, then checks the music folder, so music added since is picked up and measured.\n\n"
-                         "Nothing is deleted: the index being replaced is moved into the backup folder, in a folder named replaced-(date). Your music files are not touched.", wrap=True))
+                         f"Nothing is deleted: the index being replaced is moved to {os.path.join(config.DATA, backup.KEPT)}, in a folder named after the date, and the two newest of those are kept. "
+                         "If the restore cannot be finished, everything is put back as it was. Your music files are not touched.", wrap=True))
         sw = Gtk.Switch(active=False, valign=Gtk.Align.CENTER)
         r = Gtk.Box(spacing=12); l = label("Also bring back the settings as they were then (theme, folders, output)", wrap=True); l.set_hexpand(True); r.append(l); r.append(sw); box.append(r)
         row = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         def go():
+            with_settings = sw.get_active()            # asked here, while the window is still there
             w.close()
             app.core.notify("Preparing the restore...", "busy")
             def work():
                 try:
-                    backup.prepare_restore(b["path"], with_settings=sw.get_active()); err = None
+                    backup.prepare_restore(b["path"], with_settings=with_settings); err = None
                 except Exception as e:
                     err = str(e) or type(e).__name__
                 def fin():
@@ -392,6 +402,40 @@ class SettingsWindow(Gtk.Window):
             threading.Thread(target=work, daemon=True).start()
         row.append(button(text="Cancel", cb=w.close)); row.append(button(text="Restore and restart", css="go", cb=go))
         box.append(row); w.present()
+
+    def _forget_missing(self):
+        """Says first what would go, folder by folder: after this there is no way back but a backup."""
+        app, core = self.app, self.app.core
+        from .scanner import missing_now
+        core.notify("Looking for tracks whose files are not there...", "busy")
+        def work():
+            try:
+                m, why = missing_now(core.db, core.settings.get("library_dirs") or []), "stopped"
+            except Exception as e:
+                m, why = None, str(e) or type(e).__name__
+            def fin():
+                if m is None:
+                    core.notify(f"The music folders could not be checked: {why}", "warn")
+                    return False
+                gone, empty, spared = m["gone"], m["empty"], m["spared"]
+                n, kept = sum(gone.values()), sum(spared.values())
+                stay = ""
+                if kept:
+                    r = max(spared, key=spared.get)
+                    stay = (f"{kept:,} more {'are' if kept != 1 else 'is'} missing in {r}" + (f" and {len(spared) - 1} other folder{'s' if len(spared) > 2 else ''}" if len(spared) > 1 else "") +
+                            ", which cannot be looked into right now (not there, or closed to Mewsic). Those stay in the library until the folder is back, or until you take it off the list above.")
+                if not n:
+                    core.notify("Nothing to forget: every track in the library has its file." if not kept else "Nothing to forget. " + stay, "ok" if not kept else "info")
+                    return False
+                lines = [f"{k:,} in {r or 'folders that are no longer on the list of music folders'}" + (" (this folder holds no music right now: is its drive connected?)" if r in empty else "")
+                         for r, k in sorted(gone.items(), key=lambda x: -x[1])]
+                core.notify(f"{n:,} track{'s' if n != 1 else ''} without {'their files' if n != 1 else 'its file'} right now.", "info")
+                app.confirm(f"Forget {n:,} track{'s' if n != 1 else ''} whose file{'s are' if n != 1 else ' is'} not there right now?\n\n" + "\n".join(lines[:8]) + ("\n..." if len(lines) > 8 else "") +
+                            "\n\nTheir play counts, loudness measurements and places in playlists go with them. The music files themselves are not touched." + ("\n\n" + stay if stay else ""),
+                            lambda: core.rescan(forget_missing=True), yes="Forget them")
+                return False
+            GLib.idle_add(fin)
+        threading.Thread(target=work, daemon=True, name="missing").start()
 
     def _folders(self):
         clear(self.folders)

@@ -370,6 +370,8 @@ class App(Gtk.Application):
         self.bar.set_track(self.core.current())
         if self.core.restore_note:
             self.core.notify(self.core.restore_note, "ok" if self.core.restore_note.startswith("Restored") else "warn")
+        elif self.core.settings_note:
+            self.core.notify(self.core.settings_note, "warn")
         if not plat.WIN:              # the media keys and the desktop's sound applet, by way of the session's message bus (MPRIS)
             try:
                 from .mpris import Mpris
@@ -923,6 +925,8 @@ class App(Gtk.Application):
         c.connect("playlists", lambda *_: self._refresh_playlists())
         c.connect("queue", lambda *_: self.bar.sync_modes())
         c.connect("loudness", self._on_loudness)
+        c.connect("loudness-idle", lambda *_a: self.scan_box.set_visible(False))
+        c.connect("output", lambda *_a: "now" in self.pages and self.pages["now"].refresh_chips(probe=True))
         c.connect("art", self._on_art)
         c.connect("loved", self._on_loved)
         c.connect("genres", lambda *_: "genres" in self.pages and self.pages["genres"].on_genres())
@@ -1012,6 +1016,8 @@ class App(Gtk.Application):
         self.scan_bar.set_fraction(done / total if total else 0)
 
     def _on_setting(self, key, value):
+        if key in ("volume", "leveling_mode", "native_rate") and "now" in self.pages:
+            self.pages["now"].refresh_chips(probe=key == "native_rate")      # what the chips say depends on these
         if key == "theme":
             self._by_hand = self.core.started
             w = getattr(self, "_settings_win", None)

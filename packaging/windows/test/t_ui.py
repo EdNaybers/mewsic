@@ -310,6 +310,10 @@ if W.WIN:
            "; ".join(l for l in lines if l.startswith(("TITLE", "ARTIST", "ALBUM", "STATUS"))))
         m = re.search(r"^THUMB=(\d+) bytes (\w+)", txt, re.M)
         ok(bool(m) and int(m.group(1)) > 500 and m.group(2) in ("jpeg", "png"), "and gets the cover as a picture", "; ".join(l for l in lines if l.startswith("THUMB")))
+        late = re.search(r"^THUMBWAIT=(\d+)", txt, re.M)
+        if late and int(late.group(1)) > 0:
+            print(f"NOTE the cover was not in Windows' media panel at the other program's first look; it was {int(late.group(1))} ms later" if m else
+                  f"NOTE the cover did not reach Windows' media panel within {int(late.group(1))} ms of the other program's first look", flush=True)
         ok("PAUSED-BY-KEY ok" in lines, "a press of 'pause' from outside pauses Mewsic")
         ok("PLAYING-BY-KEY ok" in lines, "a press of 'play' starts it again")
         ok("NEXT-BY-KEY ok" in lines and t_now and t_now["t"].get("title") == "Salt and Rope", "a press of 'next' goes to the next song", f"{app._before} -> {(core().player.state, t_now and t_now['t'].get('title'))}")

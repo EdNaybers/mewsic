@@ -163,7 +163,7 @@ class Matcher:
     """Finds playlist entries in the library. Surest way first: the very path; the same file name in the same folder(s) somewhere
     else; the same name with another ending (an MP3 that has since been replaced by a FLAC); the artist and title."""
     def __init__(self, db):
-        self.rows = db.q("SELECT id, path, title, artist, albumartist, album, duration FROM tracks")
+        self.rows = db.q("SELECT id, path, title, artist, albumartist, album, duration, size FROM tracks")
         self.path, self.low, self.name, self.stem, self.tag = {}, {}, defaultdict(list), defaultdict(list), defaultdict(list)
         for r in self.rows:
             parts = _parts(r["path"])
@@ -185,10 +185,18 @@ class Matcher:
     def find(self, e, base):
         """(library row or None, how: 'path' | 'moved' | 'tags')"""
         p = full_path(e, base)
+        own = None
         if p:
             r = self.path.get(p) or self.low.get("/".join(_parts(p)))
             if r:
                 return r, "path"
+            # The entry names a file that is there, outside the library. That file is what the list means, so nothing is
+            # guessed from its name or tags: a library track stands in for it only when it is a copy of that very file
+            # (found the usual ways, and of the same size to the byte). Otherwise it is reported as outside the library.
+            try:
+                own = os.path.getsize(p) if os.path.isfile(p) else None
+            except OSError:
+                own = None
         raw = e.get("path") or ""
         if raw.lower().startswith("file:"):
             raw = local_path(raw) or raw
@@ -198,6 +206,8 @@ class Matcher:
                 want = parts[:-1] + [key]
                 best = []
                 for r in table.get(key, ()):
+                    if own is not None and r["size"] != own:
+                        continue
                     have = r["_p"][:-1] + [key]
                     best.append((_tail(want, have), r))
                 if not best:
@@ -215,7 +225,7 @@ class Matcher:
             hits = list(self.tag.get((artist, title), ())) if artist else []
             if not hits and e.get("albumartist"):
                 hits = list(self.tag.get((norm(e["albumartist"]), title), ()))
-            hits = list({r["id"]: r for r in hits if self._near(e, r, 6) is not False}.values())
+            hits = list({r["id"]: r for r in hits if self._near(e, r, 6) is not False and (own is None or r["size"] == own)}.values())
             if e.get("_among"):
                 hits = [r for r in hits if r["id"] in e["_among"]] or hits
             if len(hits) > 1:
