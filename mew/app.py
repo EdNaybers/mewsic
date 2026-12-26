@@ -301,8 +301,10 @@ class App(Gtk.Application):
             os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
         uiscale.setup()                 # Windows at 125, 150 or 175 %: see uiscale.py. Before anything is built.
         # Scrollbars stay where they are. GTK's own way is to fade them in over the list when the pointer moves and out
-        # again two seconds later, whether the pointer is still moving or not; the next movement brings them back.
-        # With the mouse on a wall of covers the bar came and went every few seconds.
+        # again two seconds later, whether the pointer is still moving or not; the next movement brings them back. On
+        # Wayland GTK also takes every new layout of the window for a movement, and a playing song's clock makes four
+        # a second. So with the mouse on a wall of covers, moving or lying still, the bar went away and came back
+        # every two seconds or so.
         Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", False)
         load_fonts()
         self.core = Core()

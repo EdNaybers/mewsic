@@ -505,8 +505,9 @@ def bars_begin():
 @step(1200)
 def bars_place():
     """The mouse is put on the queue's list while a song plays: first it lies still, then it moves about. GTK's own scrollbars fade
-    in when the pointer moves and out again two seconds later, whether it is still moving or not, and are back at the next movement:
-    over a list they come and go every few seconds. Mewsic's have to stay put. Afterwards the same is watched with GTK's own."""
+    in when the pointer moves and out again two seconds later, whether it is still moving or not, and are back at the next movement.
+    On Wayland GTK also takes every new layout of the window for a movement, and a playing song's clock makes four a second. Either
+    way they come and go every two seconds or so. Mewsic's have to stay put. Afterwards the same is watched with GTK's own."""
     import math
     sws = [x for x in find_all(app.win, Gtk.ScrolledWindow)
            if x.get_mapped() and x.get_vscrollbar().get_mapped() and x.get_vadjustment().get_upper() > x.get_vadjustment().get_page_size() + 1]
@@ -515,11 +516,16 @@ def bars_place():
         print("NOTE nothing scrolls on the queue's page here, so its scrollbar could not be watched", flush=True)
         return
     sw = max(sws, key=lambda x: x.get_width() * x.get_height())
-    w = app._watch = {"bar": sw.get_vscrollbar(), "looks": [], "moves": 0, "unmapped": 0, "on": True, "wander": False, "n": 0}
+    w = app._watch = {"bar": sw.get_vscrollbar(), "seen": [], "moves": 0, "unmapped": 0, "wander": False, "n": 0, "t0": time.monotonic(), "o0": 1.0}
     m = Gtk.EventControllerMotion(); m.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
     m.connect("motion", lambda *_: w.__setitem__("moves", w["moves"] + 1))
     app.win.add_controller(m)
-    w["bar"].connect("unmap", lambda *_: w.__setitem__("unmapped", w["unmapped"] + 1))
+    w["bar"].connect("unmap", lambda *_: w["seen"].append((time.monotonic(), 0.0)) or w.__setitem__("unmapped", w["unmapped"] + 1))
+    w["bar"].connect("map", lambda b: w["seen"].append((time.monotonic(), b.get_opacity())))
+    w["bar"].connect("notify::opacity", lambda b, _p: w["seen"].append((time.monotonic(), b.get_opacity())))      # every change, however short
+
+    def begin():
+        w["seen"] = []; w["t0"] = time.monotonic(); w["o0"] = w["bar"].get_opacity() if w["bar"].get_mapped() else 0.0
 
     def rest():
         """The real mouse comes to lie on the list. What it took to get there is not counted."""
@@ -528,49 +534,55 @@ def bars_place():
             import ctypes
             x, y = point_on_screen(sw)
             ctypes.windll.user32.SetCursorPos(x - 6, y - 6); time.sleep(0.1); ctypes.windll.user32.SetCursorPos(x, y)
-        w["looks"] = []
-        GLib.timeout_add(500, lambda: w.__setitem__("moves", 0) and False)
+        GLib.timeout_add(500, lambda: (begin(), w.__setitem__("moves", 0)) and False)
 
     def move():
         """The real mouse goes round and round on the list, a little at a time."""
-        w["wander"] = True; w["looks"] = []
+        w["wander"] = True; w["moves"] = 0
+        begin()
         if not W.WIN:
             return
         import ctypes
         cx, cy = point_on_screen(sw)
 
         def one():
-            if not (w["wander"] and w["on"]):
+            if not w["wander"]:
                 return False
             w["n"] += 1
             ctypes.windll.user32.SetCursorPos(int(cx + 16 * math.cos(w["n"] * 0.3)), int(cy + 10 * math.sin(w["n"] * 0.3)))
             return True
         GLib.timeout_add(50, one)
     w["rest"], w["move"] = rest, move
-
-    def look():
-        if w["on"]:
-            w["looks"].append(round(w["bar"].get_opacity(), 2) if w["bar"].get_mapped() else 0.0)
-        return w["on"]
     rest()
-    GLib.timeout_add(100, look)
 
 
-def bars_fades(looks):
-    """How often the bar began to fade, how often it came back, and for how many of the looks it was not fully there."""
-    return (sum(1 for a, b in zip(looks, looks[1:]) if a >= 0.99 > b), sum(1 for a, b in zip(looks, looks[1:]) if b >= 0.99 > a), sum(1 for o in looks if o < 0.99))
+def bars_seen(w):
+    """What the bar did since the watch began: how often it went away (began to fade, or was taken off), how often it came back,
+    the longest time it was less than fully there in milliseconds, and how long the watch was in seconds."""
+    now = time.monotonic(); went = back = 0; longest = 0.0; since = None if w["o0"] >= 0.99 else w["t0"]; o = w["o0"]
+    for t, v in w["seen"]:
+        if o >= 0.99 > v:
+            went += 1; since = t
+        elif v >= 0.99 > o:
+            back += 1
+            if since is not None:
+                longest = max(longest, t - since); since = None
+        o = v
+    if since is not None and went:
+        longest = max(longest, now - since)
+    return went, back, round(longest * 1000), now - w["t0"]
 
 
-@step(6500)
+@step(6800)
 def bars_still():
     w = getattr(app, "_watch", None)
     if not w:
         return
-    looks = w["looks"][5:]            # from half a second on
-    w["still"] = (len(looks), w["moves"])
+    went, _back, _ms, secs = bars_seen(w)
+    w["still"] = secs
     ok(core().player.state == "playing", "a song is playing meanwhile", core().player.state)
-    ok(bool(looks) and bars_fades(looks)[2] == 0 and w["unmapped"] == 0, "with the mouse lying still on a list, the list's scrollbar stays where it is",
-       f"faded or gone in {bars_fades(looks)[2]} of {len(looks)} looks, taken away {w['unmapped']} times")
+    ok(went == 0 and w["o0"] >= 0.99 and w["unmapped"] == 0 and w["bar"].get_mapped(), "with the mouse lying still on a list, the list's scrollbar stays where it is",
+       f"went away {went} times in {secs:.0f} s, taken off {w['unmapped']} times")
     w["move"]()
 
 
@@ -579,24 +591,24 @@ def bars_moving():
     w = getattr(app, "_watch", None)
     if not w:
         return
-    looks = w["looks"][5:]
-    ok(bool(looks) and bars_fades(looks)[2] == 0 and w["unmapped"] == 0, "with the mouse moving over the list, it stays where it is as well",
-       f"faded or gone in {bars_fades(looks)[2]} of {len(looks)} looks, taken away {w['unmapped']} times")
-    print(f"scrollbar: steady for {w['still'][0] / 10:.0f} s with the mouse lying still on the list and for {len(looks) / 10:.0f} s with it moving there", flush=True)
+    went, _back, _ms, secs = bars_seen(w)
+    ok(went == 0 and w["o0"] >= 0.99 and w["unmapped"] == 0 and w["bar"].get_mapped(), "with the mouse moving over the list, it stays where it is as well",
+       f"went away {went} times in {secs:.0f} s, taken off {w['unmapped']} times, {w['moves']} pointer motions")
+    print(f"scrollbar: there for all of {w['still']:.0f} s with the mouse lying still on the list, and for all of {secs:.0f} s with it moving there"
+          f" ({w['moves']} pointer motions)", flush=True)
     # the same once more with GTK's own fading scrollbars, to see what they do here
     Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", True)
     w["rest"]()
 
 
-@step(8500)
+@step(9000)
 def bars_compare_still():
     w = getattr(app, "_watch", None)
     if not w:
         return
-    looks = w["looks"]
-    went, back, _n = bars_fades(looks)
-    print(f"for comparison: GTK's own fading scrollbar, mouse lying still: began to fade {went} times and came back {back} times in {len(looks) / 10:.0f} s"
-          f" (pointer motions that arrived while it lay still: {w['moves']})", flush=True)
+    went, back, ms, secs = bars_seen(w)
+    print(f"for comparison: GTK's own fading scrollbar, mouse lying still: went away {went} times and came back {back} times in {secs:.0f} s"
+          f" ({w['moves']} pointer motions arrived while it lay still)", flush=True)
     w["move"]()
 
 
@@ -605,11 +617,10 @@ def bars_compare_moving():
     w = getattr(app, "_watch", None)
     if not w:
         return
-    looks = w["looks"]
-    went, back, away = bars_fades(looks)
-    print(f"for comparison: GTK's own fading scrollbar, mouse moving: began to fade {went} times and came back {back} times in {len(looks) / 10:.0f} s"
-          f" (not fully there for {away / 10:.1f} s of them)", flush=True)
-    w["on"] = False; w["wander"] = False
+    went, back, ms, secs = bars_seen(w)
+    print(f"for comparison: GTK's own fading scrollbar, mouse moving: went away {went} times and came back {back} times in {secs:.0f} s,"
+          f" for {ms} ms at the longest ({w['moves']} pointer motions)", flush=True)
+    w["wander"] = False
     Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", False)
     if W.WIN:
         import ctypes

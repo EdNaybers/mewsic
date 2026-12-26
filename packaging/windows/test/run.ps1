@@ -87,7 +87,7 @@ Check ($setup -ne $null -and $zip -ne $null) "the installer and the portable zip
 if ($setup) { Say "installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB" }
 if ($zip) { Say "portable: $($zip.Name), $([math]::Round($zip.Length / 1MB, 1)) MB" }
 
-function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $resultsDir) {
+function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $resultsDir, $again = $false) {
     # one of the Python tests, on the Python inside Mewsic. Returns the number of failed checks (or 99).
     $out = Join-Path $resultsDir "$name.out.txt"; $err = Join-Path $resultsDir "$name.err.txt"
     $env:MEWSIC_TEST_RESULTS = $resultsDir
@@ -103,6 +103,20 @@ function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $r
     $etext = ""; if (Test-Path $err) { $etext = [System.IO.File]::ReadAllText($err, [System.Text.Encoding]::UTF8) }
     $pass = ([regex]::Matches($text, "(?m)^PASS ")).Count; $fail = ([regex]::Matches($text, "(?m)^FAIL ")).Count
     $secs = [math]::Round(((Get-Date) - $t0).TotalSeconds)
+    if (-not $again -and $fail -gt 0 -and $text -match "Failed to write to device") {
+        # The machine's sound device gave up in the middle of the test. These machines have a virtual sound card, and now and then it
+        # does that; Mewsic says so, as it should, and what was being tested then cannot be judged. The test is run once more, and
+        # what the second run finds is what counts. The first run's output is kept beside it.
+        Say "  ${name}: $pass passed, $fail failed, exit $code, $secs s; the machine's sound device gave up meanwhile (Failed to write to device), so once more"
+        foreach ($m in [regex]::Matches($text, "(?m)^FAIL .*$")) { Say "    the first time: $($m.Value.Trim())" }
+        Copy-Item $out (Join-Path $resultsDir "$name.first.out.txt") -Force -ErrorAction SilentlyContinue
+        [void]$script:notes.Add("${name}: the machine's sound device gave up during the first run (Failed to write to device); the test was run once more")
+        if ($envExtra.ContainsKey("MEWSIC_DATA") -and $envExtra["MEWSIC_DATA"] -and (Test-Path $envExtra["MEWSIC_DATA"])) {
+            Remove-Item $envExtra["MEWSIC_DATA"] -Recurse -Force -ErrorAction SilentlyContinue      # the second run starts as the first did
+        }
+        Start-Sleep -Seconds 3
+        return (Run-Py $name $console $script $extraArgs $timeoutSec $envExtra $resultsDir $true)
+    }
     Say "  ${name}: $pass passed, $fail failed, exit $code, $secs s"
     foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |drawing speed:|scrollbar:|for comparison:).*$")) { Say "    $($m.Value.Trim())" }
     $script:passes += $pass
