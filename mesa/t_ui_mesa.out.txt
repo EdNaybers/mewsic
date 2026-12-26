@@ -1,0 +1,150 @@
+genres: 5 albums updated in 0.00 s
+
+== start  (+3.2 s)
+display GdkWin32Display | renderer CairoRenderer | GTK 4.24.2 | window 1380 x 880 | scale 1
+PASS the window is up
+text widths: Nunito Semi-Bold: 136 (drawn for 136), Nunito Bold: 139 (drawn for 139), Nunito Ultra-Bold: 146 (drawn for 146), Quicksand Bold: 147 (drawn for 147)
+PASS bold words are as wide as their letters were drawn, not squeezed   [{'Nunito Semi-Bold': 136, 'Nunito Bold': 139, 'Nunito Ultra-Bold': 146, 'Quicksand Bold': 147}]
+Windows' scaling: 96 dots per inch (100 %) | awareness 1 | GTK draws at scale 1 | text at 96 dots per inch
+PASS Windows lets Mewsic draw at the screen's own sharpness, instead of blowing up a smaller picture   [1 (0 would be: blown up)]
+PASS at 100 % nothing is made larger   [factor 1.0 at 96 dots per inch]
+PASS Mewsic knows its own window among those Windows lists for it   [852328 'gdkSurfaceToplevel']
+PASS no first-start setup, since settings were there
+PASS the test collection is read in   [0.1 s]
+
+== looks  (+4.9 s)
+PASS Mewsic's own typefaces are in use   [85 families; Nunito True, Quicksand True]
+PASS Mewsic's own icons are found
+PASS the albums are there   [7]
+screen pictures: 1920x1080
+shot 01_albums True
+PASS small copies of the covers have been made by the helper   [0.2 s]
+
+== random albums  (+6.1 s)
+PASS the cover helper runs, with Pillow   [True]
+shot 02_albums_with_covers True
+PASS random albums: something is playing   [0.1 s]
+PASS the queue holds whole albums, each one in one piece   [['Ça va – Ünïcode ✓', 'One Long Rise', 'Every Kind']]
+PASS and every album runs from its first song to its last   [{'Ça va – Ünïcode ✓': [1, 2], 'One Long Rise': [1, 2, 3], 'Every Kind': [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]}]
+PASS sound is running   [1.30 s]
+notices so far: [('quiet', 'Loudness measured for all tracks. Leveling target: -18.0 LUFS (chosen to fit your library).'), ('ok', 'Playing 3 random albums: Ça va – Ünïcode ✓, One Long Rise, Every Kind')]
+shot 03_queue_after_random_albums True
+
+== now playing  (+10.0 s)
+shot 04_now_playing True
+PASS the window's title names the song   [Déjà vu · Björk Ünïcode Ensemble · Mewsic]
+
+== Windows' media controls  (+10.4 s)
+PASS an album with a cover is put on for this   [0.1 s]
+PASS Mewsic hands Windows the song's cover as well   [0.1 s]
+PASS Mewsic is connected to Windows' media controls
+read back: {'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}
+PASS Windows holds the song's title and artist, and that it is playing   [{'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}]
+PASS pausing in Mewsic is seen by Windows   [0.1 s]
+PASS the outside check of the media controls has finished   [1.0 s]
+--- what another program sees of Mewsic through Windows' media controls ---
+﻿
+SESSIONS=1
+SESSION ''
+UNNAMED the only media session there is carries no app name
+FOUND session ''
+TITLE=Low Tide
+ARTIST=Ada Quill
+ALBUM=Harbor Lights
+ALBUMARTIST=Ada Quill
+TRACK=1
+THUMB=3583 bytes jpeg
+STATUS=Paused
+AFTER-PLAY=Playing accepted=True
+PLAYING-BY-KEY ok
+AFTER-PAUSE=Paused accepted=True
+PAUSED-BY-KEY ok
+AFTER-NEXT=Salt and Rope (was Low Tide) accepted=True
+NEXT-BY-KEY ok
+END=Paused
+---
+PASS another program finds Mewsic among Windows' media sessions
+NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+PASS and reads title, artist and album there   [TITLE=Low Tide; ARTIST=Ada Quill; ALBUM=Harbor Lights; ALBUMARTIST=Ada Quill; STATUS=Paused]
+PASS and gets the cover as a picture   [THUMB=3583 bytes jpeg]
+PASS a press of 'pause' from outside pauses Mewsic
+PASS a press of 'play' starts it again
+PASS a press of 'next' goes to the next song   [('paused', 17) -> ('paused', 'Salt and Rope')]
+PASS Mewsic counted those presses   [4]
+PASS random albums are on again   [0.1 s]
+
+== a real mouse click and real key presses  (+13.9 s)
+PASS a click on the play button, made with the real mouse, pauses or plays   [0.1 s]
+PASS the space bar, pressed for real, does the same   [0.1 s]
+PASS the keyboard's own play/pause key reaches Mewsic   [paused]
+
+== themes  (+17.8 s)
+PASS theme winterbirch is on
+shot 05_theme_winterbirch True
+PASS theme synthwave is on
+shot 06_theme_synthwave True
+PASS theme serotonin is on
+shot 07_theme_serotonin True
+PASS theme deepwood is on
+shot 08_theme_deepwood True
+PASS theme parchment is on
+shot 09_theme_parchment True
+
+== visualizers  (+24.7 s)
+PASS the visualizer 'warp' is drawing   [(57.92671416136851, 64.0, 63.67830280150439)]
+drawing speed: 58 of the 64 pictures a second that were due, in a window of 1380 x 880 dots (CairoRenderer)
+shot 10_visualizer True
+milkdrop preset: Fractal/Nested Spiral/va ultramix2 - 434_1.milk
+milkdrop preset: Dancer/Glowsticks Mirror/142.milk
+MilkDrop:  | view True | engine True | running True | preset 142
+PASS MilkDrop draws (the engine started in Mewsic's window and a preset is running)
+projectM 4.1.8
+shot 11_milkdrop True
+PASS another preset loads from the pack   [142; None]
+shot 12_milkdrop_next_preset True
+
+== what opens over the window: the theme list, a hint  (+37.3 s)
+PASS the palette button's list of themes opens
+shot 13_theme_list True
+theme list: 460 x 762 at 970, 22 against a window of 1380 x 880
+PASS and sits against the window, at a size one can read   [460x762 at 970,22]
+PASS and is not taller than the window   [762 in 880]
+shot 14_hint_under_the_mouse True
+
+== scrollbars stay where they are  (+41.2 s)
+PASS a song is playing meanwhile   [playing]
+PASS with the mouse lying still on a list, the list's scrollbar stays where it is   [went away 0 times in 6 s, taken off 0 times]
+PASS with the mouse moving over the list, it stays where it is as well   [went away 0 times in 7 s, taken off 0 times, 127 pointer motions]
+scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 8 s (0 pointer motions arrived while it lay still)
+for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 59 ms at the longest (167 pointer motions)
+
+== settings  (+74.1 s)
+PASS the Settings window opens
+shot 15_settings True
+PASS it explains opening music files the Windows way
+PASS and says nothing about Linux's sound system   [[]]
+PASS the Linux-only performance log is not offered
+PASS it says File Explorer, not file manager   [[]]
+backup: mewsic-backup-2026-12-26_1033.tar.gz (8 kB, 0.07 s)
+PASS a list of choices in Settings drops down
+shot 16_settings_list_open True
+
+== Windows' own folder chooser  (+77.8 s)
+PASS asking for a music folder opens Windows' folder chooser   [0.2 s]
+chooser: [(393782, 'Choose your music folder')]
+shot 17_folder_chooser True
+PASS closed without a choice, it goes away   [0.1 s]
+PASS and nothing has changed: Mewsic carries on   [[]]
+
+== search  (+80.6 s)
+shot 18_search True
+PASS a file handed to Mewsic plays at once   [0.1 s]
+
+== closing  (+82.8 s)
+shot 19_opened_file True
+PASS Mewsic had nothing to complain about along the way   [[]]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS and left its settings and session behind for next time
+
+RESULT t_ui: 61 passed, 0 failed  (83 s)

@@ -1,0 +1,19 @@
+﻿
+SESSIONS=1
+SESSION ''
+UNNAMED the only media session there is carries no app name
+FOUND session ''
+TITLE=Low Tide
+ARTIST=Ada Quill
+ALBUM=Harbor Lights
+ALBUMARTIST=Ada Quill
+TRACK=1
+THUMB=6308 bytes jpeg
+STATUS=Paused
+AFTER-PLAY=Playing accepted=True
+PLAYING-BY-KEY ok
+AFTER-PAUSE=Paused accepted=True
+PAUSED-BY-KEY ok
+AFTER-NEXT=Salt and Rope (was Low Tide) accepted=True
+NEXT-BY-KEY ok
+END=Paused

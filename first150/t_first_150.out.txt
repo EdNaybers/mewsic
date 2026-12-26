@@ -1,0 +1,37 @@
+PASS this is a first start: nothing is stored yet   [C:\mt\first150-data]
+screen scaling: Windows asks for 1.5 times the size GTK draws at; Mewsic makes up the difference
+PASS the welcome comes up by itself   [0.1 s]
+
+== where is the music  (+3.0 s)
+proposed: ['C:\\Users\\runneradmin\\Music'] | default: ['C:\\Users\\runneradmin\\Music']
+PASS it proposes the folder this system calls Music   [['C:\\Users\\runneradmin\\Music']]
+PASS and says that the music is only read
+PASS and where it keeps its own things   [C:\mt\first150-data]
+shot 01_welcome_music
+PASS the folder it is given is counted   [0.1 s]
+the page says: ['Welcome to Mewsic', 'A music player for the music you own. First: where is it?', 'D:\\a\\mewsic\\mewsic\\samples\\Music', '24 music files', 'Add a folder', 'Mewsic only reads your music. It never changes, renames or moves a file. What it keeps (its index, playlists, hearts and settings) is in C:\\mt\\first150-data.', 'Next', 'Welcome to Mewsic']
+shot 02_welcome_music_folder_added
+
+== a look  (+5.5 s)
+PASS the looks are the second step
+PASS a look that is clicked is tried on at once   [synthwave]
+shot 03_welcome_look
+
+== a few choices  (+7.7 s)
+PASS the choices are the third step
+PASS it does not offer to become the app that opens music files (on Windows that is the person's own choice, in Windows' settings)
+PASS and uses no word that belongs to Linux   [[]]
+PASS the last button says Start listening   [Start listening]
+shot 04_welcome_choices
+genres: 5 albums updated in 0.00 s
+PASS after Start listening the folder is read in   [0.1 s]
+
+== afterwards  (+10.5 s)
+PASS the choice is kept   [['D:\\a\\mewsic\\mewsic\\samples\\Music']]
+PASS the albums are there
+shot 05_after_welcome
+PASS nothing went wrong along the way   [[]]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS and a second start will not ask again
+
+RESULT t_first: 18 passed, 0 failed  (11 s)

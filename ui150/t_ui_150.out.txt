@@ -1,0 +1,153 @@
+screen scaling: Windows asks for 1.5 times the size GTK draws at; Mewsic makes up the difference
+genres: 5 albums updated in 0.00 s
+
+== start  (+2.2 s)
+display GdkWin32Display | renderer CairoRenderer | GTK 4.24.2 | window 1920 x 1020 | scale 1
+PASS the window is up
+text widths: Nunito Semi-Bold: 136 (drawn for 136), Nunito Bold: 139 (drawn for 139), Nunito Ultra-Bold: 146 (drawn for 146), Quicksand Bold: 147 (drawn for 147)
+PASS bold words are as wide as their letters were drawn, not squeezed   [{'Nunito Semi-Bold': 136, 'Nunito Bold': 139, 'Nunito Ultra-Bold': 146, 'Quicksand Bold': 147}]
+Windows' scaling: 144 dots per inch (150 %) | awareness 1 | GTK draws at scale 1 | text at 144 dots per inch
+PASS Windows lets Mewsic draw at the screen's own sharpness, instead of blowing up a smaller picture   [1 (0 would be: blown up)]
+PASS this run is on a screen set to 150 %   [144 dots per inch]
+PASS everything is shown 1.5 times as large: GTK's whole step (1) times what Mewsic adds (1.5)   [1 x 1.5]
+PASS Mewsic knows its own window among those Windows lists for it   [918064 'gdkSurfaceToplevel']
+PASS no first-start setup, since settings were there
+PASS the test collection is read in   [0.1 s]
+
+== looks  (+3.8 s)
+PASS Mewsic's own typefaces are in use   [85 families; Nunito True, Quicksand True]
+PASS Mewsic's own icons are found
+PASS the albums are there   [7]
+screen pictures: 1920x1080
+shot 01_albums True
+PASS small copies of the covers have been made by the helper   [0.1 s]
+
+== random albums  (+4.6 s)
+PASS the cover helper runs, with Pillow   [True]
+shot 02_albums_with_covers True
+PASS random albums: something is playing   [0.1 s]
+PASS the queue holds whole albums, each one in one piece   [['Ninety-Six', 'Ça va – Ünïcode ✓', 'Every Kind']]
+PASS and every album runs from its first song to its last   [{'Ninety-Six': [1, 2, 3], 'Ça va – Ünïcode ✓': [1, 2], 'Every Kind': [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]}]
+PASS sound is running   [1.30 s]
+notices so far: [('quiet', 'Loudness measured for all tracks. Leveling target: -18.0 LUFS (chosen to fit your library).'), ('ok', 'Playing 3 random albums: Ninety-Six, Ça va – Ünïcode ✓, Every Kind')]
+shot 03_queue_after_random_albums True
+
+== now playing  (+8.4 s)
+shot 04_now_playing True
+PASS the window's title names the song   [96 kHz, 24 bit · Hi-Res Trio · Mewsic]
+
+== Windows' media controls  (+8.8 s)
+PASS an album with a cover is put on for this   [0.1 s]
+PASS Mewsic hands Windows the song's cover as well   [0.1 s]
+PASS Mewsic is connected to Windows' media controls
+read back: {'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}
+PASS Windows holds the song's title and artist, and that it is playing   [{'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}]
+PASS pausing in Mewsic is seen by Windows   [0.1 s]
+PASS the outside check of the media controls has finished   [1.0 s]
+--- what another program sees of Mewsic through Windows' media controls ---
+﻿
+SESSIONS=1
+SESSION ''
+UNNAMED the only media session there is carries no app name
+FOUND session ''
+TITLE=Low Tide
+ARTIST=Ada Quill
+ALBUM=Harbor Lights
+ALBUMARTIST=Ada Quill
+TRACK=1
+THUMB=6308 bytes jpeg
+STATUS=Paused
+AFTER-PLAY=Playing accepted=True
+PLAYING-BY-KEY ok
+AFTER-PAUSE=Paused accepted=True
+PAUSED-BY-KEY ok
+AFTER-NEXT=Salt and Rope (was Low Tide) accepted=True
+NEXT-BY-KEY ok
+END=Paused
+---
+PASS another program finds Mewsic among Windows' media sessions
+NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+PASS and reads title, artist and album there   [TITLE=Low Tide; ARTIST=Ada Quill; ALBUM=Harbor Lights; ALBUMARTIST=Ada Quill; STATUS=Paused]
+PASS and gets the cover as a picture   [THUMB=6308 bytes jpeg]
+PASS a press of 'pause' from outside pauses Mewsic
+PASS a press of 'play' starts it again
+PASS a press of 'next' goes to the next song   [('paused', 17) -> ('paused', 'Salt and Rope')]
+PASS Mewsic counted those presses   [4]
+PASS random albums are on again   [0.1 s]
+
+== a real mouse click and real key presses  (+12.3 s)
+PASS a click on the play button, made with the real mouse, pauses or plays   [0.1 s]
+PASS the space bar, pressed for real, does the same   [0.1 s]
+PASS the keyboard's own play/pause key reaches Mewsic   [paused]
+
+== themes  (+16.1 s)
+PASS theme winterbirch is on
+shot 05_theme_winterbirch True
+PASS theme synthwave is on
+shot 06_theme_synthwave True
+PASS theme serotonin is on
+shot 07_theme_serotonin True
+PASS theme deepwood is on
+shot 08_theme_deepwood True
+PASS theme parchment is on
+shot 09_theme_parchment True
+
+== visualizers  (+23.0 s)
+PASS the visualizer 'warp' is drawing   [(59.53528434093669, 64.0, 64.14717256453038)]
+drawing speed: 60 of the 64 pictures a second that were due, in a window of 1920 x 1020 dots (CairoRenderer)
+shot 10_visualizer True
+MilkDrop: error: It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none.
+(Windows said: libEGL not available) | view False | engine False | running False | preset Border-magic
+NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none.
+(Windows said: libEGL not available)
+shot 11_milkdrop True
+
+== what opens over the window: the theme list, a hint  (+35.3 s)
+PASS the palette button's list of themes opens
+shot 12_theme_list True
+theme list: 641 x 923 at 1308, 34 against a window of 1920 x 1020
+PASS and sits against the window, at a size one can read   [641x923 at 1308,34]
+PASS and is not taller than the window   [923 in 1020]
+shot 13_hint_under_the_mouse True
+
+== scrollbars stay where they are  (+39.2 s)
+PASS a song is playing meanwhile   [playing]
+PASS with the mouse lying still on a list, the list's scrollbar stays where it is   [went away 0 times in 6 s, taken off 0 times]
+PASS with the mouse moving over the list, it stays where it is as well   [went away 0 times in 7 s, taken off 0 times, 127 pointer motions]
+scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 9 s (0 pointer motions arrived while it lay still)
+for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 67 ms at the longest (167 pointer motions)
+
+== settings  (+72.0 s)
+PASS the Settings window opens
+shot 14_settings True
+PASS it explains opening music files the Windows way
+PASS and says nothing about Linux's sound system   [[]]
+PASS the Linux-only performance log is not offered
+PASS it says File Explorer, not file manager   [[]]
+PASS a list of choices in Settings drops down
+shot 15_settings_list_open True
+
+== Windows' own folder chooser  (+75.6 s)
+PASS asking for a music folder opens Windows' folder chooser   [0.4 s]
+backup: mewsic-backup-2026-12-26_1034.tar.gz (8 kB, 0.08 s)
+chooser: [(393402, 'Choose your music folder')]
+shot 16_folder_chooser True
+PASS closed without a choice, it goes away   [0.1 s]
+PASS and nothing has changed: Mewsic carries on   [[]]
+
+== search  (+78.5 s)
+shot 17_search True
+PASS a file handed to Mewsic plays at once   [0.1 s]
+
+== closing  (+80.7 s)
+shot 18_opened_file True
+PASS without a graphics chip, Mewsic says once and plainly why MilkDrop stays off   [[('warn', 'MilkDrop could not start: the driver of the graphics chip does not offer OpenGL 3.3 here.')]]
+the page says: MilkDrop could not start on this graphics setup. | It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here. | A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none. | (Windows said: libEGL not available) |  | Every other scene still works: pick one from the list above.
+PASS Mewsic had nothing to complain about along the way   [[]]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS and left its settings and session behind for next time
+
+RESULT t_ui: 61 passed, 0 failed  (81 s)
