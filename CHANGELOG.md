@@ -11,7 +11,7 @@ Mewsic for Windows.
 - **Exclusive output** gives Mewsic a sound output to itself and plays each track at its own sample rate.
 - On screens set to 125, 150 or 175 %, as most laptops are, Mewsic is shown at that size, and sharp.
 - MilkDrop and its 8,700 presets, the themes, the lyrics, the loudness: all of it, the same as on Linux.
-- Scrollbars stay where they are. They used to fade in and out, and with a song playing and the pointer resting on the covers they came and went every few seconds.
+- Scrollbars stay where they are. They used to fade in when the mouse moved and out again two seconds later, moving or not, so over the covers they came and went every few seconds.
 - On Linux, Settings, the welcome and the picture finder also open lower on a low screen instead of reaching past its edge.
 
 ## 2.0 (December 24, 2026)
