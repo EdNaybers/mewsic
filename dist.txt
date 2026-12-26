@@ -1,0 +1,5 @@
+      12.0 MB  ffmpeg-9.1.tar.xz  sha256 1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
+       0.2 MB  gst-libav-1.28.10.tar.xz  sha256 0a1988dff6fee52a238544187c58a843091d054b2c93bcb559cb505153930153
+      60.1 MB  Mewsic-2.1-portable.zip  sha256 1056c667cda6f21a494a95266a15a7d6d0f8fed93361b33cc091e635a8fdb264
+      39.1 MB  Mewsic-2.1-setup.exe  sha256 f0683d1a4a4066d5bdbe29e170553a15fe6e6b3120d700819a868164c96f79ee
+       0.0 MB  SOURCES.txt  sha256 f9cf117cd56980ae5a711fe2578291faf6a181a72476548bb1df00e0aa734bee

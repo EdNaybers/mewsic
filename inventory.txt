@@ -1,0 +1,554 @@
+Mewsic 2.1 for Windows, put together 2026-12-26 10:24 UTC
+Python 3.14.11, MSYS2 prefix D:/a/_temp/msys64/ucrt64
+
+size: 241.3 MB in 1944 files
+  Mewsic.exe                    0.1 MB
+  app                         115.2 MB
+  bin                          84.5 MB
+  etc                           0.2 MB
+  lib                          40.1 MB
+  mewsic-console.exe            0.1 MB
+  share                         1.2 MB
+
+notes:
+  presets: 8723 in one file (103 MB), 63 pictures for them
+  typelibs: 20 (GLib, GLibWin32, GModule, GObject, Gdk, GdkPixbuf, GdkWin32, Gio, GioWin32, Graphene, Gsk, Gst, GstController, Gtk, HarfBuzz, Pango, PangoCairo, cairo, freetype2, win32)
+  libraries named by them: libcairo-gobject-2.dll, libgdk_pixbuf-2.0-0.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libgraphene-1.0-0.dll, libgstcontroller-1.0-0.dll, libgstreamer-1.0-0.dll, libgtk-4-1.dll, libharfbuzz-0.dll, libharfbuzz-gobject-0.dll, libpango-1.0-0.dll, libpangocairo-1.0-0.dll
+  picture readers: libpixbufloader-bmp.dll, libpixbufloader-gif.dll, libpixbufloader-ico.dll, libpixbufloader-jpeg.dll, libpixbufloader-png.dll, libpixbufloader-tiff.dll, pixbufloader_svg.dll; listed in loaders.cache: 7
+  stand-in libimagequant.dll: 12 functions (liq_attr_create, liq_attr_destroy, liq_get_palette, liq_image_create_rgba, liq_image_destroy, liq_quantize_image, liq_result_destroy, liq_set_dithering_level, liq_set_max_colors, liq_set_output_gamma, liq_version, liq_write_remapped_image_rows)
+  stand-in libjbig-0.dll: 10 functions (jbg_dec_free, jbg_dec_getimage, jbg_dec_getsize, jbg_dec_in, jbg_dec_init, jbg_enc_free, jbg_enc_init, jbg_enc_out, jbg_newlen, jbg_strerror)
+  stand-in liblzo2-2.dll: 2 functions (lzo2a_999_compress, lzo2a_decompress)
+  ffmpeg version 9.1-mewsic-lgpl Copyright (c) 2000-2026 the FFmpeg developers
+  720 Python files, 720 of them ready-compiled
+
+problems:
+  none
+
+packages and the files taken from each:
+
+mingw-w64-ucrt-x86_64-brotli 1.2.1-2  [spdx:MIT]  license files copied: 1
+    bin/libbrotlicommon.dll
+    bin/libbrotlidec.dll
+
+mingw-w64-ucrt-x86_64-bzip2 1.0.8-4  [custom]  license files copied: 1
+    bin/libbz2-1.dll
+
+mingw-w64-ucrt-x86_64-cairo 1.18.6-2  [spdx:LGPL-2.1-or-later OR MPL-1.1]  license files copied: 3
+    bin/libcairo-2.dll
+    bin/libcairo-gobject-2.dll
+    bin/libcairo-script-interpreter-2.dll
+
+mingw-w64-ucrt-x86_64-expat 2.11.0-1  [spdx:MIT]  license files copied: 1
+    bin/libexpat-1.dll
+
+mingw-w64-ucrt-x86_64-flac 1.5.0-3  [spdx:BSD-3-Clause AND GPL-2.0-or-later]  license files copied: 2
+    bin/libFLAC.dll
+
+mingw-w64-ucrt-x86_64-fontconfig 2.18.4-1  [custom]  license files copied: 1
+    bin/libfontconfig-1.dll
+
+mingw-w64-ucrt-x86_64-freetype 2.15.0-1  [spdx:GPL-2.0-or-later OR FTL]  license files copied: 2
+    bin/libfreetype-6.dll
+
+mingw-w64-ucrt-x86_64-fribidi 1.0.18-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libfribidi-0.dll
+
+mingw-w64-ucrt-x86_64-gdk-pixbuf2 2.44.8-2  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libgdk_pixbuf-2.0-0.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-bmp.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-gif.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-ico.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-jpeg.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-png.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-tiff.dll
+    lib/girepository-1.0/GdkPixbuf-2.0.typelib
+
+mingw-w64-ucrt-x86_64-gettext-runtime 1.0-1  [spdx:GPL-3.0-or-later AND LGPL-2.1-or-later]  license files copied: 4
+    bin/libintl-8.dll
+
+mingw-w64-ucrt-x86_64-glew 2.3.1-4  [Modified BSD/MIT/GPL]  license files copied: 1
+    bin/glew32.dll
+
+mingw-w64-ucrt-x86_64-glib2 2.90.3-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/gspawn-win64-helper-console.exe
+    bin/gspawn-win64-helper.exe
+    bin/libgio-2.0-0.dll
+    bin/libgirepository-2.0-0.dll
+    bin/libglib-2.0-0.dll
+    bin/libgmodule-2.0-0.dll
+    bin/libgobject-2.0-0.dll
+    lib/girepository-1.0/GLib-2.0.typelib
+    lib/girepository-1.0/GLibWin32-2.0.typelib
+    lib/girepository-1.0/GModule-2.0.typelib
+    lib/girepository-1.0/GObject-2.0.typelib
+    lib/girepository-1.0/Gio-2.0.typelib
+    lib/girepository-1.0/GioWin32-2.0.typelib
+
+mingw-w64-ucrt-x86_64-gobject-introspection-runtime 1.86.0-4  [spdx:LGPL-2.0-only]  license files copied: 1
+    lib/girepository-1.0/cairo-1.0.typelib
+    lib/girepository-1.0/freetype2-2.0.typelib
+    lib/girepository-1.0/win32-1.0.typelib
+
+mingw-w64-ucrt-x86_64-graphene 1.10.8-3  [spdx:MIT]  license files copied: 1
+    bin/libgraphene-1.0-0.dll
+    lib/girepository-1.0/Graphene-1.0.typelib
+
+mingw-w64-ucrt-x86_64-graphite2 1.3.15-1  [spdx:LGPL-2.1-or-later]  license files copied: 2
+    bin/libgraphite2.dll
+
+mingw-w64-ucrt-x86_64-gst-plugins-bad 1.28.10-2  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    lib/gstreamer-1.0/libgstaiff.dll
+    lib/gstreamer-1.0/libgstopusparse.dll
+    lib/gstreamer-1.0/libgstwasapi.dll
+    lib/gstreamer-1.0/libgstwasapi2.dll
+
+mingw-w64-ucrt-x86_64-gst-plugins-bad-libs 1.28.10-2  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libgstd3d12-1.0-0.dll
+    bin/libgstd3dshader-1.0-0.dll
+    bin/libgstplay-1.0-0.dll
+
+mingw-w64-ucrt-x86_64-gst-plugins-base 1.28.10-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libgstallocators-1.0-0.dll
+    bin/libgstaudio-1.0-0.dll
+    bin/libgstfft-1.0-0.dll
+    bin/libgstgl-1.0-0.dll
+    bin/libgstpbutils-1.0-0.dll
+    bin/libgstriff-1.0-0.dll
+    bin/libgstrtp-1.0-0.dll
+    bin/libgstrtsp-1.0-0.dll
+    bin/libgstsdp-1.0-0.dll
+    bin/libgsttag-1.0-0.dll
+    bin/libgstvideo-1.0-0.dll
+    lib/gstreamer-1.0/libgstaudioconvert.dll
+    lib/gstreamer-1.0/libgstaudioresample.dll
+    lib/gstreamer-1.0/libgstaudiotestsrc.dll
+    lib/gstreamer-1.0/libgstogg.dll
+    lib/gstreamer-1.0/libgstopus.dll
+    lib/gstreamer-1.0/libgstplayback.dll
+    lib/gstreamer-1.0/libgsttypefindfunctions.dll
+    lib/gstreamer-1.0/libgstvolume.dll
+    lib/gstreamer-1.0/libgstvorbis.dll
+
+mingw-w64-ucrt-x86_64-gst-plugins-good 1.28.10-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    lib/gstreamer-1.0/libgstapetag.dll
+    lib/gstreamer-1.0/libgstaudioparsers.dll
+    lib/gstreamer-1.0/libgstautodetect.dll
+    lib/gstreamer-1.0/libgstdirectsound.dll
+    lib/gstreamer-1.0/libgstflac.dll
+    lib/gstreamer-1.0/libgsticydemux.dll
+    lib/gstreamer-1.0/libgstid3demux.dll
+    lib/gstreamer-1.0/libgstisomp4.dll
+    lib/gstreamer-1.0/libgstmatroska.dll
+    lib/gstreamer-1.0/libgstmpg123.dll
+    lib/gstreamer-1.0/libgstspectrum.dll
+    lib/gstreamer-1.0/libgstwavpack.dll
+    lib/gstreamer-1.0/libgstwavparse.dll
+
+mingw-w64-ucrt-x86_64-gst-plugins-ugly 1.28.10-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    lib/gstreamer-1.0/libgstasf.dll
+
+mingw-w64-ucrt-x86_64-gstreamer 1.28.10-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libgstbase-1.0-0.dll
+    bin/libgstcontroller-1.0-0.dll
+    bin/libgstreamer-1.0-0.dll
+    lib/girepository-1.0/Gst-1.0.typelib
+    lib/girepository-1.0/GstController-1.0.typelib
+    lib/gstreamer-1.0/libgstcoreelements.dll
+
+mingw-w64-ucrt-x86_64-gtk4 4.24.2-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libgtk-4-1.dll
+    lib/girepository-1.0/Gdk-4.0.typelib
+    lib/girepository-1.0/GdkWin32-4.0.typelib
+    lib/girepository-1.0/Gsk-4.0.typelib
+    lib/girepository-1.0/Gtk-4.0.typelib
+    share/glib-2.0/schemas/org.gtk.gtk4.Inspector.gschema.xml
+    share/glib-2.0/schemas/org.gtk.gtk4.Settings.ColorChooser.gschema.xml
+    share/glib-2.0/schemas/org.gtk.gtk4.Settings.Debug.gschema.xml
+    share/glib-2.0/schemas/org.gtk.gtk4.Settings.EmojiChooser.gschema.xml
+    share/glib-2.0/schemas/org.gtk.gtk4.Settings.FileChooser.gschema.xml
+
+mingw-w64-ucrt-x86_64-harfbuzz 15.2.0-3  [spdx:MIT]  license files copied: 1
+    bin/libharfbuzz-0.dll
+    bin/libharfbuzz-gobject-0.dll
+    bin/libharfbuzz-subset-0.dll
+    lib/girepository-1.0/HarfBuzz-0.0.typelib
+
+mingw-w64-ucrt-x86_64-lerc 4.3.1-1  [spdx:Apache-2.0]  license files copied: 1
+    bin/libLerc.dll
+
+mingw-w64-ucrt-x86_64-libdatrie 0.2.14-1  [LGPL]  license files copied: 1
+    bin/libdatrie-1.dll
+
+mingw-w64-ucrt-x86_64-libdeflate 1.27-1  [spdx:MIT]  license files copied: 1
+    bin/libdeflate.dll
+
+mingw-w64-ucrt-x86_64-libepoxy 1.5.10-7  [spdx:MIT]  license files copied: 1
+    bin/libepoxy-0.dll
+
+mingw-w64-ucrt-x86_64-libffi 3.8.3-1  [spdx:MIT]  license files copied: 1
+    bin/libffi-8.dll
+
+mingw-w64-ucrt-x86_64-libgcc 16.2.0-8  [spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later]  license files copied: 2
+    bin/libgcc_s_seh-1.dll
+
+mingw-w64-ucrt-x86_64-libiconv 1.19.1-1  [spdx:LGPL-2.1-or-later  documentation:spdx:GPL-3.0-or-later]  license files copied: 4
+    bin/libiconv-2.dll
+
+mingw-w64-ucrt-x86_64-libjpeg-turbo 3.2.2-1  [custom:BSD-like]  license files copied: 4
+    bin/libjpeg-8.dll
+
+mingw-w64-ucrt-x86_64-libogg 1.3.6-1  [spdx:BSD-3-Clause]  license files copied: 1
+    bin/libogg-0.dll
+
+mingw-w64-ucrt-x86_64-libpng 1.6.59-2  [custom]  license files copied: 1
+    bin/libpng16-16.dll
+
+mingw-w64-ucrt-x86_64-librsvg 2.63.5-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/librsvg-2-2.dll
+    lib/gdk-pixbuf-2.0/2.10.0/loaders/pixbufloader_svg.dll
+
+mingw-w64-ucrt-x86_64-libstdc++ 16.2.0-8  [spdx:GPL-3.0-or-later WITH GCC-exception-3.1 AND GFDL-1.3-or-later]  license files copied: 2
+    bin/libstdc++-6.dll
+
+mingw-w64-ucrt-x86_64-libthai 0.1.30-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libthai-0.dll
+
+mingw-w64-ucrt-x86_64-libtiff 4.7.2-2  [spdx:MIT]  license files copied: 1
+    bin/libtiff-6.dll
+
+mingw-w64-ucrt-x86_64-libvorbis 1.3.7-3  [custom]  license files copied: 1
+    bin/libvorbis-0.dll
+    bin/libvorbisenc-2.dll
+
+mingw-w64-ucrt-x86_64-libwebp 1.6.0-1  [spdx:BSD-3-Clause]  license files copied: 1
+    bin/libsharpyuv-0.dll
+    bin/libwebp-7.dll
+    bin/libwebpdemux-2.dll
+    bin/libwebpmux-3.dll
+
+mingw-w64-ucrt-x86_64-libwinpthread 14.0.0.r777.g38da246f8-2  [spdx:MIT AND BSD-3-Clause]  license files copied: 1
+    bin/libwinpthread-1.dll
+
+mingw-w64-ucrt-x86_64-libxml2 2.15.4-3  [spdx:MIT]  license files copied: 1
+    bin/libxml2-16.dll
+
+mingw-w64-ucrt-x86_64-mpdecimal 4.0.1-3  [spdx:BSD-2-Clause]  license files copied: 1
+    bin/libmpdec-4.dll
+
+mingw-w64-ucrt-x86_64-mpg123 1.34.1-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    bin/libmpg123-0.dll
+
+mingw-w64-ucrt-x86_64-openjpeg2 2.5.4-2  [spdx:BSD-2-Clause]  license files copied: 1
+    bin/libopenjp2-7.dll
+
+mingw-w64-ucrt-x86_64-openssl 4.1.1-3  [spdx:Apache-2.0]  license files copied: 1
+    bin/libcrypto-4-x64.dll
+    bin/libssl-4-x64.dll
+
+mingw-w64-ucrt-x86_64-opus 1.6.1-2  [spdx:BSD-3-Clause]  license files copied: 1
+    bin/libopus-0.dll
+
+mingw-w64-ucrt-x86_64-orc 0.4.44-1  [custom]  license files copied: 1
+    bin/liborc-0.4-0.dll
+
+mingw-w64-ucrt-x86_64-pango 1.59.0-1  [spdx:LGPL-2.1]  license files copied: 1
+    bin/libpango-1.0-0.dll
+    bin/libpangocairo-1.0-0.dll
+    bin/libpangoft2-1.0-0.dll
+    bin/libpangowin32-1.0-0.dll
+    lib/girepository-1.0/Pango-1.0.typelib
+    lib/girepository-1.0/PangoCairo-1.0.typelib
+
+mingw-w64-ucrt-x86_64-pcre2 10.50-2  [spdx:BSD-3-Clause]  license files copied: 1
+    bin/libpcre2-8-0.dll
+
+mingw-w64-ucrt-x86_64-pixman 0.46.4-3  [spdx:MIT]  license files copied: 1
+    bin/libpixman-1-0.dll
+
+mingw-w64-ucrt-x86_64-python 3.14.11-1  [spdx:PSF-2.0]  license files copied: 1
+    bin/libpython3.14.dll
+    lib/python3.14/EXTERNALLY-MANAGED
+    lib/python3.14/LICENSE.txt
+    lib/python3.14/Tools/i18n/msgfmt.py
+    lib/python3.14/Tools/i18n/pygettext.py
+    lib/python3.14/Tools/scripts/README
+    lib/python3.14/Tools/scripts/checkpip.py
+    lib/python3.14/Tools/scripts/combinerefs.py
+    lib/python3.14/Tools/scripts/divmod_threshold.py
+    lib/python3.14/Tools/scripts/long_conv_tables.py
+    lib/python3.14/Tools/scripts/sortperf.py
+    lib/python3.14/Tools/scripts/summarize_stats.py
+    lib/python3.14/Tools/scripts/var_access_benchmark.py
+    lib/python3.14/__future__.py
+    lib/python3.14/__hello__.py
+    lib/python3.14/_aix_support.py
+    lib/python3.14/_android_support.py
+    lib/python3.14/_apple_support.py
+    lib/python3.14/_ast_unparse.py
+    lib/python3.14/_collections_abc.py
+    lib/python3.14/_colorize.py
+    lib/python3.14/_compat_pickle.py
+    lib/python3.14/_ios_support.py
+    lib/python3.14/_markupbase.py
+    lib/python3.14/_opcode_metadata.py
+    lib/python3.14/_osx_support.py
+    lib/python3.14/_py_abc.py
+    lib/python3.14/_py_warnings.py
+    lib/python3.14/_pydatetime.py
+    lib/python3.14/_pydecimal.py
+    lib/python3.14/_pyio.py
+    lib/python3.14/_pylong.py
+    lib/python3.14/_pyrepl/__init__.py
+    lib/python3.14/_pyrepl/__main__.py
+    lib/python3.14/_pyrepl/_module_completer.py
+    lib/python3.14/_pyrepl/_threading_handler.py
+    lib/python3.14/_pyrepl/base_eventqueue.py
+    lib/python3.14/_pyrepl/commands.py
+    lib/python3.14/_pyrepl/completing_reader.py
+    lib/python3.14/_pyrepl/console.py
+    ... and 576 more
+
+mingw-w64-ucrt-x86_64-python-cairo 1.29.2-1  [spdx:LGPL-2.1-only OR MPL-1.1]  license files copied: 3
+    lib/python3.14/site-packages/cairo/__init__.py
+    lib/python3.14/site-packages/cairo/__init__.pyi
+    lib/python3.14/site-packages/cairo/_cairo.cp314-mingw_x86_64_ucrt_gnu.pyd
+    lib/python3.14/site-packages/cairo/py.typed
+
+mingw-w64-ucrt-x86_64-python-gobject 3.58.2-1  [spdx:LGPL-2.1-or-later]  license files copied: 1
+    lib/python3.14/site-packages/gi/__init__.py
+    lib/python3.14/site-packages/gi/_constants.py
+    lib/python3.14/site-packages/gi/_enum.py
+    lib/python3.14/site-packages/gi/_error.py
+    lib/python3.14/site-packages/gi/_gi.cp314-mingw_x86_64_ucrt_gnu.pyd
+    lib/python3.14/site-packages/gi/_gi_cairo.cp314-mingw_x86_64_ucrt_gnu.pyd
+    lib/python3.14/site-packages/gi/_gtktemplate.py
+    lib/python3.14/site-packages/gi/_ossighelper.py
+    lib/python3.14/site-packages/gi/_propertyhelper.py
+    lib/python3.14/site-packages/gi/_signalhelper.py
+    lib/python3.14/site-packages/gi/_signature.py
+    lib/python3.14/site-packages/gi/docstring.py
+    lib/python3.14/site-packages/gi/events.py
+    lib/python3.14/site-packages/gi/importer.py
+    lib/python3.14/site-packages/gi/module.py
+    lib/python3.14/site-packages/gi/overrides/GIMarshallingTests.py
+    lib/python3.14/site-packages/gi/overrides/GLib.py
+    lib/python3.14/site-packages/gi/overrides/GLibUnix.py
+    lib/python3.14/site-packages/gi/overrides/GObject.py
+    lib/python3.14/site-packages/gi/overrides/Gdk.py
+    lib/python3.14/site-packages/gi/overrides/GdkPixbuf.py
+    lib/python3.14/site-packages/gi/overrides/Gio.py
+    lib/python3.14/site-packages/gi/overrides/GioUnix.py
+    lib/python3.14/site-packages/gi/overrides/Gtk.py
+    lib/python3.14/site-packages/gi/overrides/Pango.py
+    lib/python3.14/site-packages/gi/overrides/__init__.py
+    lib/python3.14/site-packages/gi/repository/__init__.py
+    lib/python3.14/site-packages/gi/types.py
+
+mingw-w64-ucrt-x86_64-python-pillow 13.0.0-1  [spdx:MIT-CMU]  license files copied: 1
+    lib/python3.14/site-packages/PIL/AvifImagePlugin.py
+    lib/python3.14/site-packages/PIL/BdfFontFile.py
+    lib/python3.14/site-packages/PIL/BlpImagePlugin.py
+    lib/python3.14/site-packages/PIL/BmpImagePlugin.py
+    lib/python3.14/site-packages/PIL/BufrStubImagePlugin.py
+    lib/python3.14/site-packages/PIL/ContainerIO.py
+    lib/python3.14/site-packages/PIL/CurImagePlugin.py
+    lib/python3.14/site-packages/PIL/DcxImagePlugin.py
+    lib/python3.14/site-packages/PIL/DdsImagePlugin.py
+    lib/python3.14/site-packages/PIL/EpsImagePlugin.py
+    lib/python3.14/site-packages/PIL/ExifTags.py
+    lib/python3.14/site-packages/PIL/FitsImagePlugin.py
+    lib/python3.14/site-packages/PIL/FliImagePlugin.py
+    lib/python3.14/site-packages/PIL/FontFile.py
+    lib/python3.14/site-packages/PIL/FpxImagePlugin.py
+    lib/python3.14/site-packages/PIL/FtexImagePlugin.py
+    lib/python3.14/site-packages/PIL/GbrImagePlugin.py
+    lib/python3.14/site-packages/PIL/GdImageFile.py
+    lib/python3.14/site-packages/PIL/GifImagePlugin.py
+    lib/python3.14/site-packages/PIL/GimpGradientFile.py
+    lib/python3.14/site-packages/PIL/GimpPaletteFile.py
+    lib/python3.14/site-packages/PIL/GribStubImagePlugin.py
+    lib/python3.14/site-packages/PIL/Hdf5StubImagePlugin.py
+    lib/python3.14/site-packages/PIL/IcnsImagePlugin.py
+    lib/python3.14/site-packages/PIL/IcoImagePlugin.py
+    lib/python3.14/site-packages/PIL/ImImagePlugin.py
+    lib/python3.14/site-packages/PIL/Image.py
+    lib/python3.14/site-packages/PIL/ImageChops.py
+    lib/python3.14/site-packages/PIL/ImageCms.py
+    lib/python3.14/site-packages/PIL/ImageColor.py
+    lib/python3.14/site-packages/PIL/ImageDraw.py
+    lib/python3.14/site-packages/PIL/ImageDraw2.py
+    lib/python3.14/site-packages/PIL/ImageEnhance.py
+    lib/python3.14/site-packages/PIL/ImageFile.py
+    lib/python3.14/site-packages/PIL/ImageFilter.py
+    lib/python3.14/site-packages/PIL/ImageFont.py
+    lib/python3.14/site-packages/PIL/ImageGrab.py
+    lib/python3.14/site-packages/PIL/ImageMath.py
+    lib/python3.14/site-packages/PIL/ImageMode.py
+    lib/python3.14/site-packages/PIL/ImageMorph.py
+    ... and 65 more
+
+mingw-w64-ucrt-x86_64-sqlite 3.55.0-1  [PublicDomain]  license files copied: 1
+    bin/libsqlite3-0.dll
+
+mingw-w64-ucrt-x86_64-vulkan-loader 1~1.4.370.0-1  [spdx:Apache-2.0]  license files copied: 1
+    bin/vulkan-1.dll
+
+mingw-w64-ucrt-x86_64-wavpack 5.9.0-1  [spdx:BSD-3-Clause]  license files copied: 1
+    bin/libwavpack-1.dll
+
+mingw-w64-ucrt-x86_64-xz 5.8.5-1  [spdx:0BSD AND LGPL-2.1-or-later AND GPL-2.0-or-later]  license files copied: 5
+    bin/liblzma-5.dll
+
+mingw-w64-ucrt-x86_64-zlib 1.4-3  [spdx:Zlib]  license files copied: 1
+    bin/libz-1.dll
+    bin/zlib1.dll
+
+mingw-w64-ucrt-x86_64-zstd 1.6.0-1  [spdx:BSD-3-Clause OR GPL-2.0-or-later]  license files copied: 1
+    bin/libzstd.dll
+
+the 45 largest files:
+    104.9 MB  app/presets/milkdrop.zip
+     12.6 MB  bin/libgtk-4-1.dll
+     11.0 MB  bin/librsvg-2-2.dll
+      5.7 MB  bin/libcrypto-4-x64.dll
+      5.6 MB  bin/libpython3.14.dll
+      2.8 MB  bin/libharfbuzz-subset-0.dll
+      2.7 MB  bin/avcodec-63.dll
+      2.7 MB  bin/libstdc++-6.dll
+      2.2 MB  bin/swscale-10.dll
+      1.9 MB  bin/libharfbuzz-0.dll
+      1.9 MB  bin/libgio-2.0-0.dll
+      1.8 MB  lib/gdk-pixbuf-2.0/2.10.0/loaders/pixbufloader_svg.dll
+      1.8 MB  bin/libepoxy-0.dll
+      1.6 MB  bin/libsqlite3-0.dll
+      1.6 MB  bin/libglib-2.0-0.dll
+      1.5 MB  bin/libgstreamer-1.0-0.dll
+      1.3 MB  app/lib/libprojectM-4.dll
+      1.2 MB  bin/libxml2-16.dll
+      1.2 MB  bin/libcairo-2.dll
+      1.1 MB  bin/libssl-4-x64.dll
+      1.1 MB  bin/libiconv-2.dll
+      1.1 MB  bin/avutil-61.dll
+      1.0 MB  bin/libjpeg-8.dll
+      0.9 MB  bin/libgstvideo-1.0-0.dll
+      0.9 MB  bin/libzstd.dll
+      0.9 MB  app/presets/textures/pano_earth.jpg
+      0.8 MB  bin/libLerc.dll
+      0.8 MB  bin/libfreetype-6.dll
+      0.8 MB  bin/avformat-63.dll
+      0.8 MB  lib/python3.14/lib-dynload/unicodedata.cp314-mingw_x86_64_ucrt_gnu.pyd
+      0.7 MB  bin/libwebp-7.dll
+      0.7 MB  bin/libpixman-1-0.dll
+      0.7 MB  lib/gstreamer-1.0/libgstisomp4.dll
+      0.7 MB  bin/libpcre2-8-0.dll
+      0.7 MB  lib/gstreamer-1.0/libgstplayback.dll
+      0.6 MB  bin/vulkan-1.dll
+      0.6 MB  bin/libtiff-6.dll
+      0.6 MB  bin/libgstaudio-1.0-0.dll
+      0.6 MB  bin/liborc-0.4-0.dll
+      0.6 MB  bin/libvorbisenc-2.dll
+      0.6 MB  lib/girepository-1.0/Gtk-4.0.typelib
+      0.5 MB  bin/libgstbase-1.0-0.dll
+      0.5 MB  app/presets/textures/bw3.jpg
+      0.5 MB  app/presets/textures/pano_earth_spec.jpg
+      0.5 MB  bin/libopenjp2-7.dll
+
+libraries in bin and what each asks for:
+  avcodec-63.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, avutil-61.dll, kernel32.dll, swresample-7.dll
+  avfilter-12.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, avutil-61.dll, kernel32.dll, swresample-7.dll
+  avformat-63.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, avcodec-63.dll, avutil-61.dll, kernel32.dll, libz-1.dll
+  avutil-61.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, bcrypt.dll, kernel32.dll, libwinpthread-1.dll
+  ffmpeg.exe: api-ms-win-crt-conio-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, avcodec-63.dll, avfilter-12.dll, avformat-63.dll, avutil-61.dll, kernel32.dll, libz-1.dll, shell32.dll, swresample-7.dll, swscale-10.dll
+  ffprobe.exe: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, avcodec-63.dll, avfilter-12.dll, avformat-63.dll, avutil-61.dll, kernel32.dll, shell32.dll, swresample-7.dll, swscale-10.dll
+  glew32.dll: opengl32.dll
+  gspawn-win64-helper-console.exe: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-process-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, shell32.dll
+  gspawn-win64-helper.exe: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-process-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, shell32.dll
+  libFLAC.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libogg-0.dll, libwinpthread-1.dll
+  libLerc.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libstdc++-6.dll
+  libbrotlicommon.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, kernel32.dll
+  libbrotlidec.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libbrotlicommon.dll
+  libbz2-1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libcairo-2.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, gdi32.dll, kernel32.dll, libfontconfig-1.dll, libfreetype-6.dll, libgcc_s_seh-1.dll, libpixman-1-0.dll, libpng16-16.dll, libstdc++-6.dll, msimg32.dll, ole32.dll, user32.dll, zlib1.dll
+  libcairo-gobject-2.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, kernel32.dll, libcairo-2.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll
+  libcairo-script-interpreter-2.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libcairo-2.dll, libfontconfig-1.dll, libfreetype-6.dll, liblzo2-2.dll, zlib1.dll
+  libcrypto-4-x64.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, bcrypt.dll, crypt32.dll, kernel32.dll, user32.dll, ws2_32.dll
+  libdatrie-1.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libdeflate.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libepoxy-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libexpat-1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libffi-8.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libfontconfig-1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-multibyte-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libexpat-1.dll, libfreetype-6.dll, libgcc_s_seh-1.dll, libintl-8.dll
+  libfreetype-6.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libbrotlidec.dll, libbz2-1.dll, libharfbuzz-0.dll, libpng16-16.dll, zlib1.dll
+  libfribidi-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libgcc_s_seh-1.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, kernel32.dll, libwinpthread-1.dll
+  libgdk_pixbuf-2.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, gdiplus.dll, kernel32.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libintl-8.dll, libjpeg-8.dll, libpng16-16.dll, libtiff-6.dll, ole32.dll
+  libgio-2.0-0.dll: advapi32.dll, api-ms-win-crt-conio-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, dnsapi.dll, iphlpapi.dll, kernel32.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libintl-8.dll, libz-1.dll, ole32.dll, shell32.dll, shlwapi.dll, user32.dll, ws2_32.dll
+  libgirepository-2.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libffi-8.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll
+  libglib-2.0-0.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-process-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libintl-8.dll, libpcre2-8-0.dll, ole32.dll, shell32.dll, user32.dll, ws2_32.dll
+  libgmodule-2.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll
+  libgobject-2.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libffi-8.dll, libglib-2.0-0.dll
+  libgraphene-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll
+  libgraphite2.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libstdc++-6.dll
+  libgstallocators-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstreamer-1.0-0.dll
+  libgstaudio-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll, libgsttag-1.0-0.dll, libintl-8.dll, liborc-0.4-0.dll
+  libgstbase-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstreamer-1.0-0.dll
+  libgstcontroller-1.0-0.dll: api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstreamer-1.0-0.dll
+  libgstd3d12-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, d3d12.dll, dxgi.dll, kernel32.dll, libgcc_s_seh-1.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libgstd3dshader-1.0-0.dll, libgstreamer-1.0-0.dll, libgstvideo-1.0-0.dll, libstdc++-6.dll, libwinpthread-1.dll
+  libgstd3dshader-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgstreamer-1.0-0.dll, libstdc++-6.dll, libwinpthread-1.dll
+  libgstfft-1.0-0.dll: api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll
+  libgstgl-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, gdi32.dll, kernel32.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll, libgstvideo-1.0-0.dll, opengl32.dll, user32.dll
+  libgstpbutils-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstaudio-1.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll, libgsttag-1.0-0.dll, libgstvideo-1.0-0.dll, libintl-8.dll
+  libgstplay-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstpbutils-1.0-0.dll, libgstreamer-1.0-0.dll, libgsttag-1.0-0.dll, libgstvideo-1.0-0.dll
+  libgstreamer-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libintl-8.dll, ws2_32.dll
+  libgstriff-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstaudio-1.0-0.dll, libgstreamer-1.0-0.dll, libgsttag-1.0-0.dll
+  libgstrtp-1.0-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll
+  libgstrtsp-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstreamer-1.0-0.dll, ws2_32.dll
+  libgstsdp-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstpbutils-1.0-0.dll, libgstreamer-1.0-0.dll, libgstrtp-1.0-0.dll
+  libgsttag-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll, libintl-8.dll, libz-1.dll
+  libgstvideo-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libgstbase-1.0-0.dll, libgstreamer-1.0-0.dll, liborc-0.4-0.dll
+  libgtk-4-1.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, comctl32.dll, comdlg32.dll, crypt32.dll, d3d11.dll, d3d12.dll, dcomp.dll, dwmapi.dll, dxgi.dll, gdi32.dll, hid.dll, imm32.dll, kernel32.dll, libcairo-2.dll, libcairo-gobject-2.dll, libcairo-script-interpreter-2.dll, libepoxy-0.dll, libfontconfig-1.dll, libfribidi-0.dll, libgcc_s_seh-1.dll, libgdk_pixbuf-2.0-0.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgmodule-2.0-0.dll, libgobject-2.0-0.dll, libgraphene-1.0-0.dll, libgstallocators-1.0-0.dll, libgstd3d12-1.0-0.dll, libgstgl-1.0-0.dll, libgstplay-1.0-0.dll, libgstreamer-1.0-0.dll, libgstvideo-1.0-0.dll, libharfbuzz-0.dll, libharfbuzz-subset-0.dll, libintl-8.dll, libjpeg-8.dll, libpango-1.0-0.dll, libpangocairo-1.0-0.dll, libpangoft2-1.0-0.dll, libpangowin32-1.0-0.dll, libpng16-16.dll, libtiff-6.dll, ole32.dll, opengl32.dll, setupapi.dll, shcore.dll, shell32.dll, user32.dll, vulkan-1.dll, winmm.dll, winspool.drv
+  libharfbuzz-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, dwrite.dll, gdi32.dll, kernel32.dll, libfreetype-6.dll, libgcc_s_seh-1.dll, libglib-2.0-0.dll, libgraphite2.dll, rpcrt4.dll, user32.dll, usp10.dll
+  libharfbuzz-gobject-0.dll: api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, kernel32.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libharfbuzz-0.dll
+  libharfbuzz-subset-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libharfbuzz-0.dll
+  libiconv-2.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libimagequant.dll: 
+  libintl-8.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libiconv-2.dll
+  libjbig-0.dll: 
+  libjpeg-8.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  liblzma-5.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  liblzo2-2.dll: 
+  libmpdec-4.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll
+  libmpg123-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, shlwapi.dll
+  libogg-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, kernel32.dll
+  libopenjp2-7.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll
+  libopus-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  liborc-0.4-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libpango-1.0-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libfribidi-0.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libharfbuzz-0.dll, libthai-0.dll
+  libpangocairo-1.0-0.dll: api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libcairo-2.dll, libfontconfig-1.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libharfbuzz-0.dll, libpango-1.0-0.dll, libpangoft2-1.0-0.dll, libpangowin32-1.0-0.dll
+  libpangoft2-1.0-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libfontconfig-1.dll, libfreetype-6.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libharfbuzz-0.dll, libpango-1.0-0.dll
+  libpangowin32-1.0-0.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, dwrite.dll, gdi32.dll, kernel32.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libharfbuzz-0.dll, libpango-1.0-0.dll, user32.dll
+  libpcre2-8-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libpixman-1-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libpng16-16.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, zlib1.dll
+  libpython3.14.dll: advapi32.dll, api-ms-win-core-path-l1-1-0.dll, api-ms-win-crt-conio-l1-1-0.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-process-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, bcrypt.dll, kernel32.dll, libgcc_s_seh-1.dll, version.dll, ws2_32.dll
+  librsvg-2-2.dll: api-ms-win-core-synch-l1-2-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, bcryptprimitives.dll, kernel32.dll, libcairo-2.dll, libcairo-gobject-2.dll, libgcc_s_seh-1.dll, libgdk_pixbuf-2.0-0.dll, libgio-2.0-0.dll, libglib-2.0-0.dll, libgobject-2.0-0.dll, libpango-1.0-0.dll, libpangocairo-1.0-0.dll, libxml2-16.dll, ntdll.dll, userenv.dll, ws2_32.dll
+  libsharpyuv-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libsqlite3-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libssl-4-x64.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libcrypto-4-x64.dll, ws2_32.dll
+  libstdc++-6.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libgcc_s_seh-1.dll, libwinpthread-1.dll
+  libthai-0.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libdatrie-1.dll, shlwapi.dll
+  libtiff-6.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libdeflate.dll, libjbig-0.dll, libjpeg-8.dll, liblerc.dll, liblzma-5.dll, libwebp-7.dll, libzstd.dll, zlib1.dll
+  libvorbis-0.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libogg-0.dll
+  libvorbisenc-2.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libvorbis-0.dll
+  libwavpack-1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libwebp-7.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libsharpyuv-0.dll
+  libwebpdemux-2.dll: api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libwebp-7.dll
+  libwebpmux-3.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll, libwebp-7.dll
+  libwinpthread-1.dll: api-ms-win-core-synch-l1-2-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libxml2-16.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-environment-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, bcrypt.dll, kernel32.dll, libiconv-2.dll, zlib1.dll
+  libz-1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  libzstd.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll
+  swresample-7.dll: api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, avutil-61.dll, kernel32.dll
+  swscale-10.dll: api-ms-win-crt-math-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, avutil-61.dll, kernel32.dll, libgcc_s_seh-1.dll
+  vulkan-1.dll: advapi32.dll, api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, cfgmgr32.dll, kernel32.dll
+  zlib1.dll: api-ms-win-crt-convert-l1-1-0.dll, api-ms-win-crt-filesystem-l1-1-0.dll, api-ms-win-crt-heap-l1-1-0.dll, api-ms-win-crt-locale-l1-1-0.dll, api-ms-win-crt-private-l1-1-0.dll, api-ms-win-crt-runtime-l1-1-0.dll, api-ms-win-crt-stdio-l1-1-0.dll, api-ms-win-crt-string-l1-1-0.dll, api-ms-win-crt-time-l1-1-0.dll, api-ms-win-crt-utility-l1-1-0.dll, kernel32.dll

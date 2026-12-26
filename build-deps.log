@@ -1,0 +1,17 @@
+
+=== FFmpeg 9.1 (LGPL, audio only)
+ffmpeg version 9.1-mewsic-lgpl Copyright (c) 2000-2026 the FFmpeg developers
+built with gcc 16.2.0 (Rev8, Built by MSYS2 project)
+configuration: --prefix='D:/a/mewsic/mewsic/_own' --target-os=mingw32 --arch=x86_64 --cc=gcc --cxx=g++ --enable-shared --disable-static --enable-pic --enable-runtime-cpudetect --disable-debug --disable-doc --disable-ffplay --disable-avdevice --disable-network --disable-autodetect --enable-zlib --disable-everything --enable-protocol='file,pipe' --enable-demuxer='aac,ac3,aiff,amr,ape,asf,au,caf,dff,dsf,dts,dtshd,eac3,flac,loas,matroska,mlp,mov,mp3,mpc,mpc8,ogg,oma,shorten,tak,truehd,tta,w64,wav,wv,xwma' --enable-decoder='aac,aac_fixed,aac_latm,ac3,ac3_fixed,adpcm_ima_qt,adpcm_ima_wav,adpcm_ms,alac,als,amrnb,amrwb,ape,atrac1,atrac3,atrac3al,atrac3p,atrac3pal,cook,dca,dsd_lsbf,dsd_lsbf_planar,dsd_msbf,dsd_msbf_planar,dst,eac3,flac,gsm,gsm_ms,mlp,mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,mpc7,mpc8,opus,ralf,shorten,speex,tak,truehd,tta,vorbis,wavpack,wmalossless,wmapro,wmav1,wmav2,wmavoice,pcm*' --enable-parser='aac,aac_latm,ac3,cook,dca,flac,gsm,mlp,mpegaudio,opus,tak,vorbis' --enable-muxer='null,image2,image2pipe' --enable-encoder=pcm_s16le --enable-filter='ebur128,aresample,aformat,anull,volume,atrim,asetpts' --extra-version=mewsic-lgpl --logfile=config.log
+
+=== gst-libav 1.28.10 against that FFmpeg
+-rwxr-xr-x 1 runneradmin None 407218 Dec 25 06:37 /d/a/mewsic/mewsic/_own/lib/gstreamer-1.0/libgstlibav.dll
+
+=== projectM 4.1.8 with Mewsic's changes
+-rwxr-xr-x 1 runneradmin None 1731843 Dec 25 06:38 /d/a/mewsic/mewsic/_own/bin/libprojectM-4.dll
+
+=== done
+1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz  https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz  matches the checksum MSYS2 recorded
+0a1988dff6fee52a238544187c58a843091d054b2c93bcb559cb505153930153  gst-libav-1.28.10.tar.xz  https://gstreamer.freedesktop.org/src/gst-libav/gst-libav-1.28.10.tar.xz  matches the checksum MSYS2 recorded
+9.2M	/d/a/mewsic/mewsic/_own/bin
+1.2M	/d/a/mewsic/mewsic/_own/lib

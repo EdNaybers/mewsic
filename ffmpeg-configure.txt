@@ -1,0 +1,27 @@
+FFmpeg 9.1, configured for Mewsic with:
+  --prefix=D:/a/mewsic/mewsic/_own
+  --target-os=mingw32
+  --arch=x86_64
+  --cc=gcc
+  --cxx=g++
+  --enable-shared
+  --disable-static
+  --enable-pic
+  --enable-runtime-cpudetect
+  --disable-debug
+  --disable-doc
+  --disable-ffplay
+  --disable-avdevice
+  --disable-network
+  --disable-autodetect
+  --enable-zlib
+  --disable-everything
+  --enable-protocol=file,pipe
+  --enable-demuxer=aac,ac3,aiff,amr,ape,asf,au,caf,dff,dsf,dts,dtshd,eac3,flac,loas,matroska,mlp,mov,mp3,mpc,mpc8,ogg,oma,shorten,tak,truehd,tta,w64,wav,wv,xwma
+  --enable-decoder=aac,aac_fixed,aac_latm,ac3,ac3_fixed,adpcm_ima_qt,adpcm_ima_wav,adpcm_ms,alac,als,amrnb,amrwb,ape,atrac1,atrac3,atrac3al,atrac3p,atrac3pal,cook,dca,dsd_lsbf,dsd_lsbf_planar,dsd_msbf,dsd_msbf_planar,dst,eac3,flac,gsm,gsm_ms,mlp,mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,mpc7,mpc8,opus,ralf,shorten,speex,tak,truehd,tta,vorbis,wavpack,wmalossless,wmapro,wmav1,wmav2,wmavoice,pcm*
+  --enable-parser=aac,aac_latm,ac3,cook,dca,flac,gsm,mlp,mpegaudio,opus,tak,vorbis
+  --enable-muxer=null,image2,image2pipe
+  --enable-encoder=pcm_s16le
+  --enable-filter=ebur128,aresample,aformat,anull,volume,atrim,asetpts
+  --extra-version=mewsic-lgpl
+  --logfile=config.log
