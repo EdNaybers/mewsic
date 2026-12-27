@@ -162,7 +162,21 @@ if W.WIN:
         st = ctx.cert_store_stats()
         ok(st.get("x509_ca", 0) > 50, "with a list of certificate authorities", str(st))
         print("Windows' own store readable:", hasattr(ssl, "enum_certificates"), "| bundled list:", os.path.isfile(os.path.join(plat.HOME, "etc", "ssl", "cert.pem")))
-    body = attempt("a real https request", online.http, "https://api.github.com/zen", 20)
-    ok(bool(body) and len(body) > 5, "a real https request is answered and verified", repr(body)[:80])
+    import urllib.error
+
+    def asked(fetch=online.http):
+        """What came back from a real server. The address is GitHub's, which lets one address ask only so often in an
+        hour, and the test machines share theirs with many others: now and then the answer is a refusal ("403: rate
+        limit exceeded"). A refusal is an answer all the same, and it came over a connection whose certificate was
+        checked, which is the whole point here. Anything that is not an answer (no connection, a certificate that is
+        not trusted, a timeout) is still an error and fails."""
+        try:
+            return "answered", fetch("https://api.github.com/zen", 20)
+        except urllib.error.HTTPError as e:
+            return "refused", f"HTTP {e.code} {e.reason}"
+
+    how, body = attempt("a real https request", asked) or ("", None)
+    ok(how == "refused" or (how == "answered" and bool(body) and len(body) > 5), "a real https request is answered and verified", f"{how} {body!r}"[:100])
+    print("https:", how, repr(body)[:100])
 
 W.done()
