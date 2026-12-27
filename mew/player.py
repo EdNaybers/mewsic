@@ -277,6 +277,7 @@ class Player(GObject.GObject):
         self._handed = set()          # ids of plans given to GStreamer ahead of time (gapless) that have not started yet
         self._tear = threading.Lock()  # see _down(): a tear-down and a hand-over of the next track never overlap
         self._left = []               # pipelines GStreamer got stuck in: left behind, and held on to so nothing tries to clear them away
+        self._settling = 0.0          # until then (time.monotonic) the track that began last is still being set up inside playbin
         self._spec_want = {}          # who wants spectrum reports, and how many a second
         self._spec_hz = 0
         self._sf = None; self._sf_t = 0.0
@@ -389,9 +390,7 @@ class Player(GObject.GObject):
     def rebuild_output(self):
         """Switch sound output. Playback resumes at the same spot: the same track picked up again, not a new play of it."""
         plan, pos, was = self.current, self.position(), self.state
-        self._down(Gst.State.NULL)
-        self.pipe.get_bus().remove_signal_watch()
-        self._build()
+        self._renew()
         if plan and was in ("playing", "paused"):
             self.play(plan, start_at=pos, paused=(was == "paused"))
             self._quiet_start = plan                    # as in _restart_at: its start is not announced as a new track
@@ -514,9 +513,36 @@ class Player(GObject.GObject):
         GStreamer 1.24 can lock up for good if the main thread tears the pipeline down while one of GStreamer's own threads is
         inside the 'about to finish' call giving it the next uri: each ends up waiting for a lock the other holds. So the two are
         kept apart with one lock of our own. This side waits for a hand-over in progress to finish; the other side (below) does
-        not wait at all, it simply hands over nothing while a tear-down is under way."""
-        with self._tear:
-            self.pipe.set_state(state)
+        not wait at all, it simply hands over nothing while a tear-down is under way.
+
+        That lock does not cover everything. GStreamer can also lock up inside the tear-down by itself, when it meets the
+        output being set up for a track that is just beginning (the last two seconds of the one before, the first moments
+        of a new one): the main thread, taking the pads down, waits for the thread that carries the sound, and that one,
+        inside playbin's sink, waits for a lock the tear-down holds. Random playing at speed, on tracks a few seconds long,
+        ran into it in about one run in three (300 quick actions each), in 2.1 as in every version before; pressing Next in
+        the wrong hundredth of a second does the same. The window then stood still for good. So every tear-down is made on a
+        thread of its own and given two seconds: if it has not come back by then, this pipeline is left where it is and a
+        new one takes its place. Two seconds of silence instead of a Mewsic that has to be ended by hand."""
+        if not self._guarded(state):
+            self._renew(stuck=True)
+
+    def _halt(self):
+        """Stop what plays, to start something else or for good.
+
+        While a track is just beginning inside playbin (a start that has not come through yet, the hand-over to the next
+        track, the half second after either) playbin is busy setting its output up on its own threads. Stopping it in that
+        moment is what can lock it up (see _down), and when it does not lock up it can be left with a wrong idea of its own
+        output, which GStreamer answers at the next start by ending the whole program (gstplaybin3.c, reconfigure_output:
+        "assertion failed: (combine->sinkpad == NULL)"; seen once in some fifteen runs of random clicking). So a playbin
+        that is stopped in such a moment is not started again: it is taken down for good and a fresh one stands in its
+        place. Stopped at any other time, in the middle of a track, it is kept and used again, as before. (A fresh one for
+        every start would be simpler, but GStreamer 1.24 does not give back about 8 kB of each playbin it has made.)"""
+        with self._lock:
+            busy = bool(self._pending or self._arrived)
+        if busy or time.monotonic() < self._settling:
+            self._renew()
+        else:
+            self._down(Gst.State.READY)
 
     def _about_to_finish(self, pipe):
         if pipe is not self.pipe:
@@ -555,11 +581,12 @@ class Player(GObject.GObject):
                 quiet, self._quiet_start = plan is self._quiet_start, None
                 self.current = plan
                 self._sf = None
+                self._settling = time.monotonic() + 0.5
                 self._after_start(plan)
                 if not quiet:                 # a quiet start is the same track picked up again after a seek (see _restart_at)
                     self.emit("track-started", plan)
         elif t == Gst.MessageType.EOS:
-            self._down(Gst.State.READY)
+            self._halt()
             self._set_state("stopped")
             self._release_rate()
             self.emit("ended")
@@ -584,12 +611,7 @@ class Player(GObject.GObject):
             message = f"it needs a decoder that is not installed ({lack[1]})."
         with self._lock:
             self._pending.clear(); self._arrived.clear(); self._handed.clear()
-        if output:
-            self._renew()
-        elif self._guarded(Gst.State.READY):
-            bus = self.pipe.get_bus(); bus.set_flushing(True); bus.set_flushing(False)      # one failure posts several errors; the first says the most
-        else:
-            self._renew(stuck=True)
+        self._renew()             # (the old one's bus goes with it: one failure posts several errors, the first says the most)
         self._set_state("stopped")
         self._release_rate()                     # nothing plays: the sound system's rate is not ours to hold on to
         self.emit("error", message, plan)
@@ -713,7 +735,7 @@ class Player(GObject.GObject):
     # ---- control (main thread)
     def play(self, plan, start_at=0.0, paused=False):
         self._quiet_start = None
-        self._down(Gst.State.READY)
+        self._halt()
         bus = self.pipe.get_bus()          # drop messages left over from the previous stream (a failed file posts several errors)
         bus.set_flushing(True); bus.set_flushing(False)
         with self._lock:
@@ -775,7 +797,7 @@ class Player(GObject.GObject):
         self.pause() if self.state == "playing" else self.resume()
 
     def stop(self):
-        self._down(Gst.State.READY)
+        self._halt()
         with self._lock:
             self._pending.clear(); self._arrived.clear(); self._upnext.clear(); self._handed.clear()
         self.current = None
@@ -785,9 +807,7 @@ class Player(GObject.GObject):
     def shutdown(self):
         """The end. With a sound system that no longer answers, GStreamer would wait here for half a minute; nobody waits that long
         for a window to close, so it gets two seconds, and main() then leaves without it."""
-        t = threading.Thread(target=self._down, args=(Gst.State.NULL,), daemon=True)
-        t.start(); t.join(2.0)
-        self.stuck = t.is_alive() or bool(self._left)
+        self.stuck = not self._guarded(Gst.State.NULL) or bool(self._left)
         self.rate.set(0, wait=3.0)
 
     def position(self):

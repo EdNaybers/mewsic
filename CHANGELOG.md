@@ -2,7 +2,9 @@
 
 ## 2.1.2 (December 26, 2026)
 
-How Mewsic gets along with the desktop around it, and four things that make it lighter.
+How Mewsic gets along with the desktop around it, four things that make it lighter, and one lock-up.
+
+- **A window that stood still for good**: stopping a track (Next, another album, a jump near the end) in the very moment the next one was being handed to the sound system could lock GStreamer up inside itself, and Mewsic with it. It takes a press in the wrong hundredth of a second, and it was in every version. Every stop of a track now gets two seconds; if GStreamer has not come back, that sound path is left behind and a new one takes over. And a sound path that is stopped while a track is just beginning in it is not used again, because GStreamer can then end the program at the next start.
 
 Linux:
 
