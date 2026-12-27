@@ -478,8 +478,8 @@ class App(Gtk.Application):
         """Pinned or not has been changed while the compact player shows: it is made anew as the other kind."""
         if not self.compact_on():
             return
+        self._note_place("compact")             # (while it is still there to be asked: the new one comes up at the same place)
         old, self.compact = self.compact, None
-        self._note_place("compact")
         old.destroy()
         from .compact import CompactWindow
         c = self.compact = CompactWindow(self, pinned=pin.can() and bool(self.core.settings.get("compact_top")))

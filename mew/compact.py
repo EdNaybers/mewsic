@@ -3,11 +3,11 @@ skip, to give a heart and to add the track to a playlist.
 
 It is another look at the same Mewsic, not a second player: the same queue, the same sound engine, the same settings.
 While it shows, the big window is hidden, and nothing in that one is drawn or kept up to date (see App.set_compact)."""
-import time
+import math, time
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import widgets, sleepui, place, pin, plat
+from . import widgets, sleepui, place, pin, plat, uiscale
 from .widgets import label, button, set_icon, set_heart, Cover, NoticeBar, bind_album_cover_sized, unbind_cover, fmt_time
 
 WIDE, COVER = 322, 112          # the column beside the cover, and the cover, in pixels
@@ -344,8 +344,13 @@ class CompactWindow(Gtk.Window):
     # first notice. Letting the window be resizable for a moment makes GTK tell Windows the lowest height anew, and
     # fixed again it takes the height of what is in it. Should that ever not do it, the window is made anew.
     def _wants(self):
+        """The height the window needs for what is in it now, in the window's own measure. (On a screen set to 125 % or
+        more what is in it is laid out at its design size and shown larger by uiscale: the same sum as there.)"""
         c = self.get_child()
-        return c.measure(Gtk.Orientation.VERTICAL, self.get_width())[1] if c is not None else 0
+        if c is None:
+            return 0
+        f = uiscale.F
+        return math.ceil(c.measure(Gtk.Orientation.VERTICAL, int(self.get_width() / f))[1] * f)
 
     def _lower(self, step=0):
         if not self.get_visible() or self.notice.get_reveal_child() or self.app.compact is not self:
