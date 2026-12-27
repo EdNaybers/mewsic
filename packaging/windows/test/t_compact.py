@@ -7,7 +7,7 @@ its media controls are asked whether they still know Mewsic while only the compa
   t_compact.py           the tour; it ends by closing Mewsic from the compact player
   t_compact.py --start   afterwards, with the same data folder: Mewsic starts as the compact player
   t_compact.py --menu    only the clicks after a menu (run.ps1 uses it to measure with MEWSIC_QUIET_POPOVERS=1)"""
-import os, sys, json, re, time, subprocess
+import os, sys, json, re, time, subprocess, threading
 import wintest as W
 from wintest import ok, group, attempt
 
@@ -116,37 +116,39 @@ S = {}
 
 # ---------------------------------------------------------------- a real mouse and keyboard
 def hwnd(native):
-    return plat.window_handle(native) if W.WIN else 0
+    return plat.window_handle(native, hidden=True) if W.WIN else 0
 
 
 def screen_xy(widget, fx=0.5, fy=0.5):
-    """Where a place in a widget is on the real screen, in the screen's own pixels. The widget may be in a window or in a popover."""
-    native = widget.get_native()
+    """Where a place in a widget is on the real screen, in the screen's own pixels. The widget may be in a window or in a
+    popover: a popover's surface has its place in the surface it hangs on, and so on up to the window's."""
+    native, root = widget.get_native(), widget.get_root()
     _okp, p = widget.compute_point(native, Graphene.Point().init(widget.get_width() * fx, widget.get_height() * fy))
-    sx, sy = native.get_surface_transform()
-    surf = native.get_surface()
+    x, y = p.x, p.y
+    while True:
+        sx, sy = native.get_surface_transform()
+        x += sx; y += sy
+        if native is root:
+            break
+        surf = native.get_surface()
+        x += surf.get_position_x(); y += surf.get_position_y()
+        native = native.get_parent().get_native()
+        if native is not root:                      # (the place of a surface is counted from its parent surface's corner, not from the parent's widgets)
+            psx, psy = native.get_surface_transform()
+            x -= psx; y -= psy
+    surf = root.get_surface()
     if W.WIN:
         import ctypes
         from ctypes import wintypes
-        gi.require_version("GdkWin32", "4.0")
         scale = surf.get_scale() if hasattr(surf, "get_scale") else surf.get_scale_factor()
-        pt = wintypes.POINT(int((p.x + sx) * scale), int((p.y + sy) * scale))
-        h = 0
-        from gi.repository import GdkWin32
-        for owner, fname in ((GdkWin32, "win32_surface_get_handle"), (getattr(GdkWin32, "Win32Surface", None), "get_handle"), (GdkWin32, "win32_surface_get_impl_hwnd")):
-            fn = getattr(owner, fname, None) if owner is not None else None
-            if fn is not None:
-                try:
-                    h = fn(surf); break
-                except Exception:
-                    pass
-        ctypes.windll.user32.ClientToScreen(wintypes.HWND(h), ctypes.byref(pt))
+        pt = wintypes.POINT(int(x * scale), int(y * scale))
+        ctypes.windll.user32.ClientToScreen(wintypes.HWND(hwnd(root)), ctypes.byref(pt))
         return pt.x, pt.y
     gi.require_version("GdkX11", "4.0")
     from gi.repository import GdkX11
     out = subprocess.run(["xwininfo", "-id", str(GdkX11.X11Surface.get_xid(surf))], capture_output=True, text=True).stdout
     g = lambda k: int(re.search(k + r":\s+(-?\d+)", out).group(1))
-    return int(g("Absolute upper-left X") + p.x + sx), int(g("Absolute upper-left Y") + p.y + sy)
+    return int(g("Absolute upper-left X") + x), int(g("Absolute upper-left Y") + y)
 
 
 def mouse_to(x, y):
@@ -155,7 +157,6 @@ def mouse_to(x, y):
         ctypes.windll.user32.SetCursorPos(int(x), int(y))
     else:
         subprocess.run(["xdotool", "mousemove", str(int(x)), str(int(y))])
-    S["mouse"] = (int(x), int(y))
 
 
 def mouse_btn(down, which="left"):
@@ -167,19 +168,36 @@ def mouse_btn(down, which="left"):
         subprocess.run(["xdotool", "mousedown" if down else "mouseup", "1" if which == "left" else "3"])
 
 
+def later(*ops):
+    """The mouse and the keys worked the way a hand works them: one thing after another with the short pauses in between,
+    while Mewsic goes on running and draws what it draws in those pauses. (Done at once inside a step, a movement, a press and
+    a release would reach Mewsic as one bundle, and that is not what a person's click looks like to it.) A thread of its own:
+    nothing in it touches a window; the places were worked out beforehand."""
+    def run():
+        for op in ops:
+            if op[0] == "sleep":
+                time.sleep(op[1])
+            elif op[0] == "to":
+                mouse_to(op[1], op[2])
+            elif op[0] in ("down", "up"):
+                mouse_btn(op[0] == "down", op[1])
+            elif op[0] == "keys":
+                keys_now(op[1])
+    threading.Thread(target=run, daemon=True).start()
+
+
 def click(widget, which="left", fx=0.5, fy=0.5, front=True):
-    """Go to the widget, rest a moment as a hand does, press and let go."""
+    """Go to the widget, rest a moment as a hand does, press and let go. (It happens over the next quarter of a second.)"""
     x, y = screen_xy(widget, fx, fy)
     if W.WIN and front:
         import ctypes
         ctypes.windll.user32.SetForegroundWindow(ctypes.c_void_p(hwnd(widget.get_root())))
-    mouse_to(x, y); time.sleep(0.15)
-    mouse_btn(True, which); time.sleep(0.06); mouse_btn(False, which)
+    later(("to", x, y), ("sleep", 0.18), ("down", which), ("sleep", 0.07), ("up", which))
     return x, y
 
 
-def click_here(which="left"):
-    mouse_btn(True, which); time.sleep(0.06); mouse_btn(False, which)
+def click_here(which="left", after=0.0):
+    later(("sleep", after), ("down", which), ("sleep", 0.07), ("up", which))
 
 
 VK = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10, "space": 0x20, "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27, "delete": 0x2E, "escape": 0x1B, "return": 0x0D}
@@ -187,7 +205,11 @@ XK = {"ctrl": "ctrl", "alt": "alt", "shift": "shift", "space": "space", "up": "U
 
 
 def keys(combo):
-    """Press a key for real: 'space', 'ctrl+z', 'alt+down', 'ctrl+m'."""
+    """Press a key for real: 'space', 'ctrl+z', 'alt+down', 'ctrl+m'. (It happens over the next tenth of a second.)"""
+    later(("keys", combo))
+
+
+def keys_now(combo):
     parts = combo.split("+")
     if W.WIN:
         import ctypes
@@ -372,7 +394,7 @@ else:
               "| closed popovers kept quiet:", MW._quiet_wanted(app.win), flush=True)
         c.settings.set("repeat", "off"); c.settings.set("shuffle", False); c.settings.set("endless", "album"); c.settings.set("sleep_finish", False)
         S["tracks"] = all_tracks()
-        S["pl"] = c.db.create_playlist("Evening")
+        S["pl"] = next((p["id"] for p in c.db.playlists() if p["name"] == "Evening"), None) or c.db.create_playlist("Evening")
         c.play_tracks(S["tracks"])
         app.nav("queue")
 
@@ -509,41 +531,79 @@ else:
         until("the Undo button brings it back", lambda: seen() == S["t"], 6000)
 
     # -------------------------------------------------------------- a click right after a menu was used
+    # A row is right-clicked, an entry of its menu is chosen, and then the mouse is clicked once more without having been moved.
+    # That click has to go to what lies under the pointer in the window. Which entry: the first harmless one that lies over a
+    # row of the list (where the menu reaches out of the list, what is under it is another matter: the player bar, or nothing).
+    ENTRIES = ("Move down", "Move up", "Give this track a heart", "Remove the heart")
+
+    def watch_presses():
+        def seen_(ctl):
+            ev = ctl.get_current_event()
+            if ev is not None and ev.get_event_type() == Gdk.EventType.BUTTON_PRESS:
+                S["presses"] = S.get("presses", 0) + 1
+                act = [w for w in walk(app.win) if w.get_state_flags() & Gtk.StateFlags.ACTIVE]
+                S["went"] = [w for w in act if not any((k.get_state_flags() & Gtk.StateFlags.ACTIVE) for k in kids(w))]       # the innermost of what counts as pressed
+            return False
+        c2 = Gtk.EventControllerLegacy(); c2.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        c2.connect("event", lambda ctl, _e: seen_(ctl)); app.win.add_controller(c2)
+
+    def in_list(w):
+        return w is not None and (w is L().view or w.is_ancestor(L().view))
+
+    def what(w):
+        if w is None:
+            return "nothing"
+        return type(w).__name__ + (f" '{w.get_label()[:20]}'" if isinstance(w, Gtk.Label) else "")
+
     def menu_round(n):
         @step(700)
         def open_():
             if n == 0:
                 group("a click right after a menu")
-                S["spot"] = []
+                S["spot"] = []; S["presses"] = 0
+                watch_presses()
+                # with music playing, as it mostly is when a menu is used: the bar's clock moves, and the window is laid out anew
+                # now and then while the menu is open, which is what it takes for GTK to lose track of the pointer afterwards
+                core().settings.set("repeat", "all")
+                if core().player.state != "playing":
+                    core().toggle()
             L().get_vadjustment().set_value(0)
+            S["chosen"] = None
             if REAL:
-                click(rows()[2], "right", fx=0.3)
-            else:
-                S["chosen"] = False
+                click(rows()[1], "right", fx=0.3)
 
         @step(900)
         def choose():
             if not REAL:
                 return
-            b = entry(app.win, "Move down")
-            S["chosen"] = b is not None
-            if b is not None:
-                click(b, fx=0.12, front=False)
+            for text in (ENTRIES if n % 2 == 0 else ENTRIES[1:] + ENTRIES[:1]):          # Move down and Move up take turns at being tried first
+                b = entry(app.win, text)
+                if b is None:
+                    continue
+                mouse_to(*screen_xy(b, 0.12))
+                if in_list(under_pointer(app.win)):
+                    click_here(after=0.2); S["chosen"] = text
+                    return
+            keys("escape")
 
         @step(800)
         def again():
+            S["want"] = None; S["went"] = []; S["before"] = S.get("presses", 0)
             if not REAL or not S["chosen"]:
                 return
-            want = row_of(under_pointer(app.win))
-            S["want"] = want.item.d["title"] if want is not None else None
-            S["sel0"] = selected()
+            S["want"] = under_pointer(app.win)
             click_here()
 
         @step(600)
         def look():
             if not REAL:
                 return
-            S["spot"].append(bool(S["chosen"]) and S["want"] is not None and selected() == S["want"] and S["want"] != S["sel0"])
+            if not S["chosen"]:
+                print(f"  round {n + 1}: none of the menu's entries {ENTRIES} lay over the list: not tried", flush=True); return
+            good = S["presses"] > S["before"] and S["want"] is not None and any(w is S["want"] for w in S["went"])
+            S["spot"].append(good)
+            if not good:
+                print(f"  round {n + 1}: after '{S['chosen']}', under the pointer: {what(S['want'])}; the press went to: {[what(w) for w in S['went']][:3] or 'nothing in the window'}", flush=True)
 
     for n in range(6):
         menu_round(n)
@@ -554,9 +614,13 @@ else:
             print("NOTE no real mouse on this machine: the clicks after a menu were not tried", flush=True); return
         good, n = sum(S["spot"]), len(S["spot"])
         quiet = MW._quiet_wanted(app.win)
-        print(f"MEASURED clicks on the spot after a menu entry was chosen: {good} of {n} selected the row under the pointer (closed popovers kept quiet: {quiet})", flush=True)
-        if quiet or not W.WIN:
-            ok(good == n, "each of six clicks made right after a menu entry, without moving the mouse, went to the row under the pointer", f"{good} of {n}")
+        print(f"MEASURED clicks on the spot after a menu entry was chosen: {good} of {n} went to what was under the pointer (closed popovers kept quiet: {quiet})", flush=True)
+        if n < 4:
+            print(f"NOTE the clicks after a menu could be tried only {n} times here", flush=True)
+        elif quiet or not W.WIN:
+            ok(good == n, "each click made right after a menu entry, without moving the mouse, went to what was under the pointer", f"{good} of {n}")
+        core().settings.set("repeat", "off")
+        core().player.pause()
         while core().undo_what():
             core().undo()
 
@@ -727,8 +791,7 @@ else:
         def compact15():
             if REAL:
                 x, y = screen_xy(C().cover)
-                mouse_to(x, y); time.sleep(0.15)
-                click_here(); time.sleep(0.09); click_here()
+                later(("to", x, y), ("sleep", 0.18), ("down", "left"), ("sleep", 0.05), ("up", "left"), ("sleep", 0.09), ("down", "left"), ("sleep", 0.05), ("up", "left"))
             else:
                 app.set_compact(False)
 

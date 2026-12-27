@@ -32,6 +32,34 @@ Each song is measured once, in the background. "Quiet passages" in the same menu
 
 - **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off. On Windows there is exclusive output only: it gives Mewsic an output to itself and plays each track at its own sample rate. Without it, Windows runs each output at the one rate set in its Sound settings, and Mewsic converts to that with its best resampler.
 
+## The queue
+
+- The **Queue** page lists what plays next. Drag a track to another place, or select it and press Alt+Up or Alt+Down. Held at the top or the foot of the list, the list scrolls under it. Delete takes the selected track out of the queue. Your files are never touched by any of this.
+- **Undo** (the round arrow on the page, Ctrl+Z there, or Undo in the line at the bottom) takes back a move, a removal, an addition, Clear, and "Shuffle tracks" and "Shuffle albums", thirty steps deep. What is playing goes on playing.
+- With **Shuffle** on, the page shows the shuffled order, and a move changes only that: the queue's own order comes back when Shuffle goes off. The line under the heading says which of the two a move changes. **Keep this order** makes the order you see the queue's own and switches Shuffle off.
+
+## Sleep timer
+
+The moon in the player bar: the music stops by itself.
+
+| Choice | The music stops |
+|---|---|
+| After this track | when the track that is playing ends |
+| After this album | when the album that is playing ends: the list says how many more tracks that is |
+| 15 min to 2 hours, or a number of minutes of your own | when the time is up. It is turned down over the last eight seconds, and Play goes on from that place. |
+
+With "let the track finish first" ticked, a timed stop waits for the end of the track that is playing when the time is up. Repeat and "When the queue ends" do not get past the timer: the music stops there all the same. While the timer is set, the moon is lit and says what it waits for. A click on it changes the timer or turns it off.
+
+## The compact player
+
+The button in the header that shows a small window, or Ctrl+M, swaps the big window for a small one: the cover, title, artist and album, the progress, previous, play and next, the heart, "add to a playlist" and the sleep timer.
+
+- It is the same Mewsic: the same queue and the same sound. The music plays on through the change, both ways.
+- Drag it by any place that is not a button.
+- Ctrl+M again, the button in its corner, or a double-click on the cover brings the big window back.
+- While the small window shows, the big one costs nothing: no visualizer, no lyrics clock, no dancing Mew, no pages redrawn, no cover copies made ahead.
+- Closed as the small window, Mewsic starts as the small window.
+
 ## Playlists
 
 - The icon with three lines and a plus adds one song. The + on a cover adds an album, or everything by an artist or composer. The right-click menus do both. Every time, the line at the bottom has Undo.
@@ -53,6 +81,10 @@ Each song is measured once, in the background. "Quiet passages" in the same menu
 | Space | Play or pause |
 | Ctrl+Right, Ctrl+Left | Next, previous |
 | Ctrl+F | Search |
+| Ctrl+M | The compact player, and back |
+| Alt+Up, Alt+Down | Queue page: move the selected track up or down |
+| Delete | Queue page: take the selected track out of the queue |
+| Ctrl+Z | Queue page: undo the last change to the queue |
 | Ctrl with + and - | Larger and smaller, Ctrl+0 goes back to 100% |
 | Alt+Left | Back |
 | F11 | Fullscreen visualizer. Escape leaves it. |

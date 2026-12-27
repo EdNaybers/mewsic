@@ -196,7 +196,8 @@ class Smtc:
         """Ask Windows for the controls that belong to Mewsic's window. False: the window is not there yet (or it will never work: self.error)."""
         if self.ctl or self.error:
             return bool(self.ctl)
-        hwnd = plat.window_handle(self.app.win)
+        # (the big window, also while it is hidden behind the compact player: it is there from start to end)
+        hwnd = plat.window_handle(self.app.win, hidden=True)
         if not hwnd:
             return False
         interop = None

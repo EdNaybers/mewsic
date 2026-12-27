@@ -45,7 +45,10 @@ class CompactWindow(Gtk.Window):
         super().__init__(application=app, title="Mewsic", resizable=False)
         self.app, core = app, app.core
         self.add_css_class("mew"); self.add_css_class("compact")
-        self.set_titlebar(Gtk.Box(visible=False))       # no title bar: the window is moved by dragging it anywhere that is not a button
+        # no title bar: the window is moved by dragging it anywhere that is not a button. (What is hidden is whatever the window
+        # holds as its title bar afterwards: on a Windows screen set to 125 % or more that is the wrapper uiscale puts around it.)
+        self.set_titlebar(Gtk.Box())
+        self.get_titlebar().set_visible(False)
         self._timer = 0
         self._drag_until = 0.0
         self._pos_text = None

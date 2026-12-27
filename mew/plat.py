@@ -231,8 +231,9 @@ def trim_memory():
 
 
 
-def window_handle(window):
-    """Windows: the number the system knows a GTK window by (its HWND), or 0 while it has none."""
+def window_handle(window, hidden=False):
+    """Windows: the number the system knows a GTK window by (its HWND), or 0 while it has none. A window that is made but
+    not on screen is found only with hidden=True."""
     if not WIN:
         return 0
     try:
@@ -250,18 +251,23 @@ def window_handle(window):
                     return int(h)
     except Exception:
         pass
-    # GTK does not say, in the form Python gets it: ask Windows for this process's visible window with that title
+    # GTK does not say, in the form Python gets it: ask Windows for this process's window with that title. A window that
+    # shows is looked for among those on screen, and one that is hidden (when that is asked for) among the hidden: the big
+    # window and the compact player carry the same title, and only one of them is on screen at a time.
     try:
         import ctypes
         from ctypes import wintypes
         u = ctypes.windll.user32
         pid, title, found = os.getpid(), window.get_title() or "", []
+        shown = bool(window.get_visible())
+        if not shown and not hidden:
+            return 0
 
         @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         def each(hwnd, _l):
             p = wintypes.DWORD()
             u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
-            if p.value == pid and u.IsWindowVisible(hwnd):
+            if p.value == pid and bool(u.IsWindowVisible(hwnd)) == shown:
                 # GTK gives its tooltips and popovers windows of their own, and names every one of them after the app. Only
                 # real windows have this class; the others are passed over.
                 cls = ctypes.create_unicode_buffer(64)

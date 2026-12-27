@@ -40,6 +40,9 @@ Every theme has its own picture at the foot of the menu. One click changes every
 - **Leaves your files alone**: they are only read. Hearts, genres, playlists and covers live in Mewsic's own index, which backs itself up once a day.
 - **Evens out the loudness** of songs or whole albums, so you can leave the volume where it is. Measured by the broadcast standard, EBU R128.
 - **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything. Shuffle is there too, for songs.
+- **A queue you can rearrange**: drag a track to another place or press Alt+Up and Alt+Down, with Undo for every change.
+- **A sleep timer**: the music stops by itself after this track, after this album, or after a while.
+- **A compact player**: a small window with the cover and the buttons to play. The same queue, the same sound, and nothing else running.
 - **Classical is at home**: composers with one name each, and their pieces gathered into works.
 - **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB.
 - **Keyboard, media keys and screen readers**: every button has a name. (Screen readers: on Linux so far.)
