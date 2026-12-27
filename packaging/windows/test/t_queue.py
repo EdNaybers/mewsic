@@ -1,7 +1,8 @@
-"""Playing, with the real engine (the sound goes nowhere). Removing the track that Repeat one is repeating, a queue of
-files that are not there, Shuffle and lists of whole albums, switching the output, a gain plan that changes while its
-track plays, an output that does not take the sound, measuring that stays off, files that are away while it runs, the
-ends of tracks measured before 2.1.1, and settings that are gone for good."""
+"""Playing, with the real engine (the sound goes nowhere). Removing the track that Repeat one is repeating (playing,
+paused, the only one, and after its repeat was handed to the sound engine), a queue of files that are not there,
+Shuffle and lists of whole albums, switching the output (playing and paused), a gain plan that changes while its track
+plays, an output that does not take the sound, measuring that stays off, files that are away while it runs, the ends
+of tracks measured before 2.1.1, a restore left half done, and settings that are gone for good."""
 import json, os, shutil, struct, subprocess, sys, time, zlib
 import wintest as W
 from wintest import ok, group
@@ -70,6 +71,7 @@ TA, TB, TC, TD = tracks("First"), tracks("Second"), tracks("Third"), tracks("Qui
 plays = lambda t: db.val("SELECT play_count FROM tracks WHERE id=?", (t["id"],)) or 0
 qid = lambda t: next(i["qid"] for i in c.items if i["t"]["id"] == t["id"])
 now = lambda: c.current()["t"]["title"] if c.current() else None
+titles = lambda: [i["t"]["title"] for i in c.items]
 playing = lambda title: now() == title and p.state == "playing" and p.position() > 0.15
 
 
@@ -94,7 +96,33 @@ def repeat_one():
     s.set("repeat", "one"); c.play_tracks(TA); until(lambda: playing("First 1"))
     c.remove([qid(TA[0])]); until(lambda: playing("First 2"), 8)
     check("Repeat one: taking the playing track out of the queue moves on to the next one (2.1 went on playing the one that was taken out)",
-          playing("First 2") and [i["t"]["title"] for i in c.items] == ["First 2", "First 3"], f"playing {now()}, state {p.state}, queue {[i['t']['title'] for i in c.items]}")
+          playing("First 2") and titles() == ["First 2", "First 3"], f"playing {now()}, state {p.state}, queue {titles()}")
+    c.play_tracks(TA); until(lambda: playing("First 1") and p.position() > 0.6)
+    c.toggle(); until(lambda: p.state == "paused", 5); n0 = len(started)
+    c.remove([qid(TA[0])]); run(500)
+    check("... while paused: playback stops, nothing stays on as 'playing', and the rest of the queue is there",
+          p.state == "stopped" and c.current() is None and p.current is None and started[n0:] == [None] and titles() == ["First 2", "First 3"], f"state {p.state}, current {now()}, queue {titles()}, announced {started[n0:]}")
+    c.play_tracks(TA[:1]); until(lambda: playing("First 1") and p.position() > 0.6); n0 = len(started)
+    c.remove([qid(TA[0])]); run(500)
+    check("... the only track of the queue: playback stops, and the queue is empty",
+          p.state == "stopped" and c.current() is None and p.current is None and started[n0:] == [None] and not c.items, f"state {p.state}, current {now()}, queue {titles()}, announced {started[n0:]}")
+
+
+def last_moment():
+    """About two seconds before a track ends, the next one is given to the sound engine so that the change has no gap.
+    Taking a track out of the queue after that must still keep it from playing."""
+    s.set("repeat", "one"); c.play_tracks(TA); until(lambda: playing("First 1"))
+    handed = until(lambda: bool(p._handed), 8, step=20); at, n0 = p.position(), len(started)
+    c.remove([qid(TA[0])]); until(lambda: playing("First 2"), 8); run(2500)
+    check("Repeat one, the repeat already given to the sound engine, and the track is taken out of the queue: the next one plays, the repeat does not",
+          handed and playing("First 2") and started[n0:] == ["First 2"] and titles() == ["First 2", "First 3"], f"given over: {handed} at {at:.2f} s; now {now()} {p.state}, announced {started[n0:]}")
+    s.set("repeat", "off"); c.play_tracks(TA); until(lambda: playing("First 1"))
+    handed = until(lambda: bool(p._handed), 8, step=20); at, n0 = p.position(), len(started)
+    given = [x["track"]["title"] for x in p.committed()]
+    c.remove([qid(TA[1])]); until(lambda: now() == "First 3" and p.state == "playing" and p.position() > 0.4, 10)
+    check("the next track, already given to the sound engine, is taken out of the queue: it does not play, the one after it does",
+          handed and given == ["First 2"] and playing("First 3") and started[n0:] == ["First 3"] and (p.current or {}).get("track", {}).get("title") == "First 3" and titles() == ["First 1", "First 3"],
+          f"given over: {given} at {at:.2f} s; now {now()} {p.state}, announced {started[n0:]}, the engine plays {(p.current or {}).get('track', {}).get('title')}")
 
 
 def missing_files():
@@ -128,7 +156,19 @@ def whole_albums():
     mine = db.create_playlist("Mine"); db.set_playlist_items(mine, [t["id"] for t in whole])
     c.play_tracks(whole, source=f"pl:{mine}"); run(200)
     check("... and so does a playlist of the user's own", s.get("shuffle") is True)
-    s.set("shuffle", False)
+    # an album of two discs (the test's files carry no disc number, so it is set in the index), in a list that has its own theme
+    was = db.q("SELECT id, discno, trackno FROM tracks WHERE album='Second'")
+    for title, disc, no in (("Second 1", 2, 1), ("Second 2", 1, 1), ("Second 3", 1, 2)):
+        db.x("UPDATE tracks SET discno=?, trackno=? WHERE title=?", (disc, no, title))
+    two = tracks("Second")
+    s.set("playlist_themes", {f"pl:{pid}": "study"})
+    s.set("shuffle", True); c.play_tracks(two + TC, start=1, source=f"pl:{pid}"); run(200)
+    check("an album of two discs in such a list plays disc by disc, and the list is still the one that is playing (its own theme goes by that)",
+          [t["title"] for t in two] == ["Second 2", "Second 3", "Second 1"] and s.get("shuffle") is False and in_order() and now() == "Second 3" and c.playing_from() == f"pl:{pid}",
+          f"{[t['title'] for t in two]}, shuffle {s.get('shuffle')}, now {now()}, playing from {c.playing_from()!r}")
+    for r in was:
+        db.x("UPDATE tracks SET discno=?, trackno=? WHERE id=?", (r["discno"], r["trackno"], r["id"]))
+    s.set("playlist_themes", {}); s.set("shuffle", False)
 
 
 def output_switch():
@@ -139,6 +179,16 @@ def output_switch():
     check("... and is not counted as a play, nor announced as a new track (2.1 counted one)", plays(TC[0]) == before and len(started) == n_started, f"plays {before} -> {plays(TC[0])}, announcements {started[n_started:]}")
     until(lambda: now() == "Third 2", 12)
     check("... the play is counted once, when the track has been heard", plays(TC[0]) == before + 1 and now() == "Third 2", f"{before} -> {plays(TC[0])}, now {now()}")
+    c.play_tracks(TC); until(lambda: playing("Third 1") and p.position() > 1.0)
+    c.toggle(); until(lambda: p.state == "paused", 5); run(200)
+    before, n_started, pos0, seen = plays(TC[0]), len(started), p.position(), []
+    for dev in ("a-third-output", "another-output", "a-third-output"):
+        c.set_output("device", dev); run(900); seen.append((p.state, now(), round(p.position() - pos0, 2)))
+    check("paused, and the output switched three times: still paused at the same spot of the same track, nothing counted, nothing announced (2.1 counted a play each time)",
+          all(x[0] == "paused" and x[1] == "Third 1" and abs(x[2]) < 0.25 for x in seen) and plays(TC[0]) == before and len(started) == n_started, f"at {pos0:.2f} s; after each switch {seen}; plays {before} -> {plays(TC[0])}")
+    c.toggle(); went_on = until(lambda: playing("Third 1") and pos0 + 0.3 < p.position() < pos0 + 3.0, 8)
+    until(lambda: now() == "Third 2", 12)
+    check("... Play goes on from there, and the play is counted once", went_on and plays(TC[0]) == before + 1 and now() == "Third 2", f"went on: {went_on}; plays {before} -> {plays(TC[0])}, now {now()}")
     c.set_output("auto", "")
 
 
@@ -253,6 +303,7 @@ def away_files():
 
 
 part("Repeat one, and the repeated track is taken out of the queue", repeat_one)
+part("taken out of the queue at the last moment", last_moment)
 part("files that are not there", missing_files)
 part("Shuffle and lists made of whole albums", whole_albums)
 part("switching the output while a track plays", output_switch)
