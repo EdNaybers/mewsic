@@ -763,6 +763,8 @@ else:
         def compact10():
             w = C()
             ok(note(w).startswith("Sleep timer: the music stops when this track ends"), "its notice says when the music stops", note(w))
+            lay = w.notice.text.get_layout()
+            ok(note(w).endswith("the music stops there all the same.") and not lay.is_ellipsized(), "all of it, with nothing cut off in the small window", f"{lay.get_line_count()} lines, window {w.get_width()}x{w.get_height()}")
             shot("compact_notice")
             acts = [b for b in kids(w.notice.acts)] if w.notice.acts.get_visible() else []
             if ok([b.get_label() for b in acts] == ["Turn it off"], "and offers 'Turn it off'"):

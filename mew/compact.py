@@ -96,6 +96,7 @@ class CompactWindow(Gtk.Window):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.append(body)
         self.notice = NoticeBar()                       # what just happened, as in the full window: it stays until replaced or dismissed
+        self.notice.text.set_lines(5)                   # ... in a window this narrow on up to five lines, so that the sleep timer's longest one is not cut off
         root.append(self.notice)
         fixed = Gtk.Box(); fixed.append(root); fixed.set_layout_manager(Wide(COVER + 14 + WIDE + 26))
         self.set_child(Gtk.WindowHandle(child=fixed))
