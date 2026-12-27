@@ -268,14 +268,17 @@ def window_handle(window, hidden=False):
             p = wintypes.DWORD()
             u.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
             if p.value == pid and bool(u.IsWindowVisible(hwnd)) == shown:
-                # GTK gives its tooltips and popovers windows of their own, and names every one of them after the app. Only
-                # real windows have this class; the others are passed over.
+                # GTK gives its tooltips and menus windows of their own, of the same class as real windows, and names every
+                # one of them after the app, which is also the big window's title while nothing plays. They are told apart
+                # by what they are to Windows: a popup that belongs to another window. (A real window in full screen is a
+                # popup as well, but belongs to none.)
                 cls = ctypes.create_unicode_buffer(64)
                 u.GetClassNameW(hwnd, cls, 64)
                 n = u.GetWindowTextLengthW(hwnd)
                 buf = ctypes.create_unicode_buffer(n + 1)
                 u.GetWindowTextW(hwnd, buf, n + 1)
-                if cls.value == "gdkSurfaceToplevel" and buf.value == title:
+                popup = bool(u.GetWindowLongW(hwnd, -16) & 0x80000000) and bool(u.GetWindow(hwnd, 4))      # WS_POPUP, and an owner
+                if cls.value == "gdkSurfaceToplevel" and buf.value == title and not popup:
                     found.append(hwnd)
             return True
         u.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
@@ -284,6 +287,10 @@ def window_handle(window, hidden=False):
         u.GetWindowTextLengthW.argtypes = [wintypes.HWND]
         u.GetWindowTextW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
         u.GetClassNameW.argtypes = [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int]
+        u.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+        u.GetWindowLongW.restype = ctypes.c_long
+        u.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
+        u.GetWindow.restype = ctypes.c_void_p
         u.EnumWindows(each, 0)
         return int(found[0]) if found and found[0] else 0
     except Exception as e:

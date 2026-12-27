@@ -28,7 +28,7 @@ REAL = W.WIN or (X11 and subprocess.run(["which", "xdotool"], capture_output=Tru
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0"); gi.require_version("Graphene", "1.0")
 from gi.repository import GLib, Gtk, Gdk, Gio, Graphene
-from mew import app as A, config, plat, widgets as MW
+from mew import app as A, config, plat, uiscale, widgets as MW
 from mew.widgets import fmt_time
 
 app = A.App()
@@ -658,7 +658,8 @@ else:
             ok((w.title.get_label(), w.artist.get_label(), w.album.get_label()) == (t["title"], t["artist"], t["album"]), "it shows title, artist and album of what plays", f"{w.title.get_label()} / {w.artist.get_label()} / {w.album.get_label()}")
             ok(w.dur.get_label() == fmt_time(t["duration"]) and all(b.get_mapped() for b in (w.cover, w.prev, w.play, w.next, w.heart, w.addb, w.sleep, w.seek, w.b_min, w.b_full, w.b_close)),
                "the cover, the progress, previous / pause / next, the heart, 'add to a playlist', the sleep timer, and minimize / full window / close")
-            ok(w.get_width() < 620 and w.get_height() < 260, "it is a small window", f"{w.get_width()}x{w.get_height()} beside {S['size']}")
+            # (on a Windows screen set to 125 % to 175 % Mewsic makes everything that much larger itself: uiscale.F)
+            ok(w.get_width() < 620 * uiscale.F and w.get_height() < 260 * uiscale.F, "it is a small window", f"{w.get_width()}x{w.get_height()} beside {S['size']}, everything {uiscale.F:g} times as large")
             if W.WIN:
                 ok(visible_to_windows(w) and not visible_to_windows(app.win), "Windows has the small window on screen and not the big one")
                 ok(in_front(w), "and the small window is the one in front")
@@ -833,6 +834,8 @@ if app.core is not None:
     if scan is not None:
         scan.join(0.3)
 ok(rc == 0, "Mewsic closed in the ordinary way", f"return value {rc}")
+if REAL:
+    mouse_to(40, 400)               # the mouse is put aside: where it was left, the next program's window would show a tooltip under it
 try:
     left = json.load(open(os.path.join(DATA, "settings.json")))
 except Exception as e:

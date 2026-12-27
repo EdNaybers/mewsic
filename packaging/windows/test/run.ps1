@@ -261,6 +261,8 @@ public static class MewWin {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr h, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -269,7 +271,9 @@ public static class MewWin {
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint action, int param, IntPtr pv, uint ini);
     [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
-    // "handle|class|title" of every visible top-level window of that process
+    // "handle|class|title" of every visible top-level window of that process. GTK's tooltips and menus are windows of the
+    // same class as its real ones and carry the app's name: to Windows they are popups that belong to another window, and
+    // they are listed with "(popup)" after the class.
     public static string[] Windows(uint pid) {
         List<string> r = new List<string>();
         EnumWindows(delegate(IntPtr h, IntPtr l) {
@@ -277,7 +281,8 @@ public static class MewWin {
             if (p == pid && IsWindowVisible(h)) {
                 StringBuilder t = new StringBuilder(1024); GetWindowTextW(h, t, 1024);
                 StringBuilder c = new StringBuilder(256); GetClassNameW(h, c, 256);
-                r.Add(h.ToInt64().ToString() + "|" + c.ToString() + "|" + t.ToString());
+                bool popup = ((uint)GetWindowLongW(h, -16) & 0x80000000u) != 0 && GetWindow(h, 4) != IntPtr.Zero;
+                r.Add(h.ToInt64().ToString() + "|" + c.ToString() + (popup ? "(popup)" : "") + "|" + t.ToString());
             }
             return true;
         }, IntPtr.Zero);
@@ -288,7 +293,7 @@ public static class MewWin {
 function Main-Window($p) {
     # Mewsic's main window: its title is "Mewsic", or "<song> . <artist> . Mewsic" while something is on. Returns @(handle, title) or $null.
     try { $p.Refresh(); if ($p.HasExited) { return $null } } catch { return $null }
-    # (GTK gives tooltips and popovers windows of their own, all named after the app: only the class of real windows counts)
+    # (GTK gives tooltips and menus windows of their own, all named after the app: they are marked "(popup)" and passed over)
     foreach ($w in [MewWin]::Windows([uint32]$p.Id)) { $f = $w.Split([char[]]"|", 3); if ($f[1] -eq "gdkSurfaceToplevel" -and $f[2] -match "Mewsic$") { return @([IntPtr][int64]$f[0], $f[2]) } }
     return $null
 }
