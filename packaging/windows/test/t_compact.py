@@ -387,6 +387,29 @@ if START:
 
 else:
     # ------------------------------------------------------------ the tour
+    if not MENU_ONLY:
+        @step(600)
+        def empty1():
+            group("the compact player with nothing queued")
+            S["empty"] = core().current() is None and not core().items
+            if not S["empty"]:
+                print("NOTE something is queued already: the empty compact player is not looked at in this run", flush=True); return
+            app.set_compact(True)
+
+        @step(1400)
+        def empty2():
+            if not S["empty"]:
+                return
+            w = C()
+            says = (w.title.get_label(), w.artist.get_label(), w.album.get_label())
+            cut = [l.get_layout().is_ellipsized() for l in (w.title, w.artist, w.album)]
+            ok(says == ("Nothing playing", "Press Play for random albums", "or pick an album in the full window"), "it says that nothing plays, and what Play would do", str(says))
+            ok(w.artist.get_mapped() and w.album.get_mapped() and not any(cut), "in two short lines, neither of them cut off", f"cut off: {cut}; {w.get_width()}x{w.get_height()}")
+            shot("compact_empty")
+            app.set_compact(False)
+
+        until("and the big window comes back from it", lambda: app.win.get_mapped() and (C() is None or not C().get_visible()), 8000)
+
     @step(600)
     def begin():
         c = core()

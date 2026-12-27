@@ -67,8 +67,8 @@ class CompactWindow(Gtk.Window):
         self.b_close = button("close", tip="Close Mewsic", css=("flat", "round", "corner"), cb=app.shut, size=13)
         for w in (self.title, self.b_min, self.b_full, self.b_close):
             w.set_valign(Gtk.Align.CENTER); top.append(w)
-        self.artist = label("Pick an album in the full window, or press Play for random albums", css="artist"); self.artist.set_max_width_chars(1)
-        self.album = label("", css=("dim", "small")); self.album.set_max_width_chars(1)
+        self.artist = label("Press Play for random albums", css="artist"); self.artist.set_max_width_chars(1)
+        self.album = label("or pick an album in the full window", css=("dim", "small")); self.album.set_max_width_chars(1)
         col.append(top); col.append(self.artist); col.append(self.album)
         # the heart and the way into a playlist on one side, the sleep timer on the other, playing in the middle
         ctl = Gtk.CenterBox(); ctl.set_margin_top(3)
@@ -135,7 +135,9 @@ class CompactWindow(Gtk.Window):
     def set_track(self, it):
         self.sync_heart()
         if not it:
-            self.title.set_label("Nothing playing"); self.artist.set_label("Pick an album in the full window, or press Play for random albums"); self.album.set_label("")
+            # (two short lines: one long one would be cut off in a window this small)
+            self.title.set_label("Nothing playing"); self.artist.set_label("Press Play for random albums"); self.album.set_label("or pick an album in the full window")
+            self.artist.set_visible(True); self.album.set_visible(True)
             unbind_cover(self.cover); self.cover.set_texture(self.app.art.placeholder("mewsic"))
             self.seek.set_range(0, 1); self.seek.set_value(0); self.pos.set_label("0:00"); self.dur.set_label("0:00"); self._pos_text = None
             self.title.set_tooltip_text(None)
