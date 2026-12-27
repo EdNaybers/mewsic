@@ -265,3 +265,38 @@ progressbar trough { background: alpha(@mew_text, 0.13); border: none; border-ra
 progressbar progress { background: @mew_fill; border: none; border-radius: 99px; min-height: 4px; min-width: 4px; margin: 0; }
 /* a mode that is on (shuffle, repeat) is filled, so it cannot be mistaken for off */
 button.toggle.mode.on, button.toggle.mode.on:hover { background-color: @mew_fill; color: @mew_on_fill; }
+/* ---- 2.2: the sleep timer, moving tracks in the queue, the compact player */
+.playerbar button.sleep > box > label, window.compact button.sleep > box > label { font-size: 12px; font-weight: 800; }      /* (its list hangs on the button: only the word beside the moon is meant) */
+.playerbar button.sleep.on, window.compact button.sleep.on { padding-left: 9px; padding-right: 11px; }
+.playerbar button.sleep { margin-left: 5px; }
+button.pick-row { background: none; border-radius: 12px; padding: 6px 10px; }
+button.pick-row:hover { background: alpha(@mew_text, 0.07); }
+button.pick-row.on { background: alpha(@mew_accent, 0.15); color: @mew_text; }
+button.pick-row .name { font-weight: 700; }
+button.pick-row:disabled .name { color: alpha(@mew_dim, 0.6); }
+button.when { border-radius: 99px; padding: 4px 12px; min-height: 0; font-size: 13px; background: alpha(@mew_text, 0.07); }
+button.when:hover { background: alpha(@mew_text, 0.15); }
+button.when.on, button.when.on:hover { background: @mew_fill; color: @mew_on_fill; }
+.sleep-pop .section-head { margin: 8px 10px 4px 10px; }
+.sleep-pop spinbutton { min-height: 28px; }
+.queue-note { padding: 0 14px 8px 14px; }
+.queue-note image { color: @mew_accent_text; }
+.queue-note button { min-height: 0; padding: 3px 12px; font-size: 12px; border-radius: 99px; }
+.trow.dragging { opacity: 0.4; }
+/* where a dragged track would land: a line along the row's upper or lower edge (drawn inside the row, so nothing shifts) */
+listview > row.drop-before { box-shadow: inset 0 2px 0 0 @mew_accent; border-top-left-radius: 0; border-top-right-radius: 0; }
+listview > row.drop-after { box-shadow: inset 0 -2px 0 0 @mew_accent; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* the compact player: every rule begins with its window, so the sizes of the main area do not reach it */
+window.compact .compact-body { padding: 12px 10px 10px 12px; }
+window.compact .title { font-weight: 800; font-size: 15px; }
+window.compact .artist { color: @mew_accent_text; font-weight: 700; font-size: 13px; }
+window.compact button.play-main { min-width: 38px; min-height: 38px; }
+window.compact button.transport { padding: 7px; }
+window.compact button.corner { padding: 5px; min-width: 14px; min-height: 14px; color: @mew_dim; }
+window.compact button.corner:hover { color: @mew_text; }
+window.compact button.heart, window.compact button.add-to { padding: 6px; }
+window.compact button.toggle { min-height: 16px; }
+window.compact scale { padding: 5px 0; }
+window.compact .timelabel { min-width: 36px; }
+window.compact .notice { margin: 0 8px 8px 8px; }
+window.compact .cover { border-radius: 14px; }

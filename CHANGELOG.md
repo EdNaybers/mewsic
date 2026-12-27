@@ -1,5 +1,20 @@
 # What's new in Mewsic
 
+## 2.2 (December 27, 2026)
+
+A sleep timer, a queue you can rearrange, and a compact player.
+
+- **Sleep timer**: the moon in the player bar. The music stops by itself after this track, after this album, or after a while: 15 minutes to 2 hours, or a number of minutes of your own. It stops there with Repeat or Keep going switched on as well. A timed stop turns the music down over its last eight seconds and keeps the place, so Play goes on from there; tick "let the track finish first" and it stops at the end of the track that is playing when the time is up. While the timer is set the moon is lit and says what it waits for ("Track", "Album", "17 min"), and its notice offers Turn it off.
+- **Moving tracks in the queue**: drag a track to another place (held at the top or the foot of the list, the list scrolls under it), or select it and press Alt+Up or Alt+Down. Delete takes the selected track out of the queue. The right-click menu is as it was, and now names the keys.
+- **Undo** for the queue: the button on the Queue page, Ctrl+Z there, and Undo in the notice after each change. It takes back moves, removals, additions, Clear and the one-time shuffles, thirty steps deep. What is playing goes on playing.
+- **The shuffled order or the queue itself**: the Queue page says which of the two a move changes. With Shuffle off it is the queue itself. With Shuffle on it is only the shuffled order, and the queue's own order comes back when Shuffle goes off; "Keep this order" makes the order you see the queue's own.
+- **Compact player**: the button in the header, or Ctrl+M. A small window with the cover, title, artist and album, the progress, previous, play and next, the heart, "add to a playlist" and the sleep timer. It is the same Mewsic with the same queue and the same sound, and the music plays on through the change. While it shows, nothing of the big window is drawn or kept up to date: the visualizer, the lyrics clock and Mew stand still, and no cover copies are made ahead. Ctrl+M, its corner button or a double-click on the cover bring the big window back. Closed as the compact player, Mewsic starts as it.
+
+Smaller:
+
+- The "When the queue ends" list on the Queue page follows a change made in Settings.
+- Linux on X11: a click made right after choosing from a menu or a drop-down list, without moving the mouse first, could do nothing: GTK went on taking the closed menu for what was under the pointer. (Wayland was not affected.)
+
 ## 2.1.2 (December 26, 2026)
 
 How Mewsic gets along with the desktop around it, four things that make it lighter, and one lock-up.

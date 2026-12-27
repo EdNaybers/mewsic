@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.2" date="2026-12-27">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2</url>
+      <description>
+        <p>A sleep timer: the music stops by itself after this track, after this album, or after a while. Tracks in the queue can be moved by dragging or with Alt+Up and Alt+Down, with Undo. A compact player: a small window with the cover, what is playing and the buttons to play.</p>
+      </description>
+    </release>
     <release version="2.1.2" date="2026-12-26">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1.2</url>
       <description>

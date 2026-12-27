@@ -261,6 +261,7 @@ class Player(GObject.GObject):
         self._arrived = deque()       # plans applied at the gain stage, waiting for the main thread
         self._lock = threading.Lock()
         self.float_path = False
+        self.fade = 1.0               # the sleep timer turns the music down with this before it stops it (1.0: not at all)
         self.spectrum = [-90.0] * SPEC_BANDS
         self.spec_time = 0.0
         self._wave = deque(maxlen=64)
@@ -785,6 +786,11 @@ class Player(GObject.GObject):
         with self._lock:
             return list(self._pending) + list(self._arrived)
 
+    def handed(self):
+        """Whether the next track has been given to the sound engine and has not begun yet (a track's last two seconds or so)."""
+        with self._lock:
+            return bool(self._handed)
+
     def pause(self):
         if self.state == "playing":
             self.pipe.set_state(Gst.State.PAUSED)
@@ -847,7 +853,13 @@ class Player(GObject.GObject):
         """v: 0..1 slider position (cubic taper, so the low end is usable)."""
         v = max(0.0, min(1.0, float(v)))
         self.volume = v
-        self.pipe.set_property("volume", v ** 3)
+        self.pipe.set_property("volume", v ** 3 * self.fade)
+
+    def set_fade(self, f):
+        """A factor on top of the volume (1.0: none), for turning the music down before it is stopped. The volume setting itself
+        stays what it is, and so does the slider."""
+        self.fade = max(0.0, min(1.0, float(f)))
+        self.pipe.set_property("volume", self.volume ** 3 * self.fade)
 
     # ---- what the output is really doing
     def stream_format(self):

@@ -4,7 +4,7 @@ from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
-VERSION = "2.1.2"
+VERSION = "2.2"
 AUTHOR = "Ed Naybers"
 PACKAGE = "mewsic-player"             # the name of the .deb: another program has "mewsic"
 HOMEPAGE = "https://github.com/EdNaybers/mewsic"
@@ -83,6 +83,9 @@ DEFAULTS = {
     "repeat": "off",                 # off | all | one
     "endless": "off",                # off | album | tracks
     "random_album_count": 5,
+    "sleep_minutes": 20,             # the sleep timer's own number of minutes, as it was set last
+    "sleep_finish": False,           # the timed sleep timer lets the track that is playing finish first
+    "compact": False,                # the compact player was showing when Mewsic closed
     "resume_play": False,
     "viz_scene": "warp",
     "viz_quality": 720,

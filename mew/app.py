@@ -11,7 +11,7 @@ from .art import ArtStore
 from .perf import Perf
 from .governor import Governor
 from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, NoticeBar, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
-from . import views, widgets
+from . import views, widgets, sleepui
 from .edges import Edges
 
 # Starting GTK switched this process to the desktop's language. Two things of it do not fit here. Where decimals are written with a comma, the
@@ -84,6 +84,8 @@ class PlayerBar(Gtk.Box):
         widgets.named(self.vol, "Volume")
         self.vol.connect("value-changed", lambda s: (core.settings.set("volume", round(s.get_value(), 3), save=False), self._vol_icon()))
         right.append(self.vol_icon); right.append(widgets.flex(self.vol, 44, 96))
+        self.sleep = sleepui.make_button(app); right.append(self.sleep)
+        self._sleep_word = ""
         # three shortcuts to pages that are in the side menu as well: the first thing a small window does without
         short = Gtk.Box(valign=Gtk.Align.CENTER); short.set_layout_manager(widgets.SpareLayout(4))
         short.append(button("lyrics", tip="Lyrics", css="toggle", cb=lambda: app.nav("now", tab="lyrics")))
@@ -139,8 +141,24 @@ class PlayerBar(Gtk.Box):
         self.pos.set_label(fmt_time(value))
         return False
 
+    def sync_sleep(self):
+        self._sleep_word = sleepui.sync(self.sleep, self.app.core)
+        self._sleep_at = time.monotonic()
+
+    def rest(self):
+        """Nothing plays: show the place Play will go on from (the start of the track, or where the music was stopped)."""
+        core = self.app.core
+        if core.player.state == "stopped" and core.current() is not None:
+            pos = max(0.0, float(core.resume_pos or 0.0))
+            self._pos_set = pos; self.seek.set_value(pos)
+            self._pos_text = fmt_time(pos); self.pos.set_label(self._pos_text)
+
     def _tick(self):
         p = self.app.core.player
+        if not self.get_mapped():           # the compact player is showing: nothing here is looked at (see App._main_wakes for the way back)
+            return True
+        if self._sleep_word and time.monotonic() - self._sleep_at >= 1.0:        # the timer's word counts down by the minute
+            self.sync_sleep()
         # while paused the position cannot move: look once more after the state changed, then leave the engine alone
         if p.state == "playing" or (p.state == "paused" and self._settle > 0):
             self._settle = 3 if p.state == "playing" else self._settle - 1
@@ -223,6 +241,8 @@ class App(Gtk.Application):
         if self._no_bus:
             os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
         self.win = None
+        self.compact = None         # the compact player's window, once it has been asked for
+        self._stale = set()         # what the big window was not told while the compact player stood in for it (see set_compact)
         self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
         self._notice_kind = ""
@@ -260,7 +280,7 @@ class App(Gtk.Application):
             self.do_open([Gio.File.new_for_commandline_arg(p) for p in paths])
         else:
             self.activate()
-        plat.to_front(self.win)
+        plat.to_front(self.top())
         return False
 
     def open_given(self, files, play=True):
@@ -295,7 +315,7 @@ class App(Gtk.Application):
     # ------------------------------------------------------------ start-up
     def do_activate(self):
         if self.win:
-            return self.win.present()
+            return self.top().present()
         if self._no_bus:
             self._no_bus = False
             os.environ.pop("DBUS_SESSION_BUS_ADDRESS", None)
@@ -348,7 +368,12 @@ class App(Gtk.Application):
         self.win.connect("close-request", self._on_close)
         if self.win.find_property("suspended") is not None:       # minimized or fully covered: stop animating the header cat
             self.win.connect("notify::suspended", lambda *_: self.cat.refresh())
-        self.win.present()
+        from . import welcome
+        small = bool(self.core.settings.get("compact")) and not welcome.wanted(self.core)       # the compact player was showing when Mewsic closed
+        if small:
+            self.win.realize()          # made, so that all of Mewsic can count on it, but not shown: the compact player comes up instead
+        else:
+            self.win.present()
         starts = self.core.settings.get("starts") or 0
         if starts < 2:
             self.core.settings.set("starts", starts + 1)
@@ -357,7 +382,6 @@ class App(Gtk.Application):
         # small copies of the covers nobody has looked at yet are made in the background, once the start-up rush is over
         GLib.timeout_add_seconds(12, lambda: self._prebuild_covers() and False)
         c = self.core.db.counts()
-        from . import welcome
         if welcome.wanted(self.core):
             GLib.idle_add(lambda: welcome.show(self) and False)
         elif not self.core.settings.get("library_dirs"):
@@ -370,7 +394,7 @@ class App(Gtk.Application):
             self.core.start_loudness()
         else:
             self.core.start_loudness()
-        self.bar.set_track(self.core.current())
+        self.bar.set_track(self.core.current()); self.bar.rest()
         if self.core.restore_note:
             self.core.notify(self.core.restore_note, "ok" if self.core.restore_note.startswith("Restored") else "warn")
         elif self.core.settings_note:
@@ -388,8 +412,115 @@ class App(Gtk.Application):
                 self.smtc = Smtc(self)
             except Exception as e:
                 print("Windows media controls unavailable:", e)
+        if small:
+            self.set_compact(True)
         if self.core.current() and self.core.settings.get("resume_play"):
             self.core.toggle()
+
+    # ------------------------------------------------------------ the compact player
+    def compact_on(self):
+        return self.compact is not None and self.compact.get_visible()
+
+    def top(self):
+        """The window that is showing: the compact player, or the big one."""
+        return self.compact if self.compact_on() else self.win
+
+    def set_compact(self, on):
+        """Show the compact player in place of the big window, or the big window again.
+
+        Both are looks at the same Mewsic: one queue, one sound engine, and what plays goes on playing through the change.
+        While the compact player shows, the big window is hidden, and what only it shows is neither drawn nor kept up to
+        date: the visualizer and the lyrics that follow the song stop, Mew holds still, the walls let go of their
+        pictures, small copies of covers are not made ahead, and a new track, a new cover, a library check or another
+        theme are noted in self._stale instead of being worked into pages nobody sees. Coming back brings it up to date."""
+        on = bool(on)
+        if self.win is None or self.core is None or self._gone or on == self.compact_on():
+            return
+        if on:
+            now = self.pages["now"]
+            if now.is_fullscreen():
+                now.set_fullscreen(False)
+            w = getattr(self, "_settings_win", None)
+            if w is not None and w.get_visible():
+                w.close()
+            if self.stack.get_visible_child_name() == "now":
+                now.hidden()
+            for k in ("albums", "artists", "artist", "composers"):
+                if k in self.pages:
+                    self.pages[k].grid.hidden()
+            if self.art.bg_left():
+                self.art.stop_ahead(); self._stale.add("covers")
+            if self.compact is None:
+                from .compact import CompactWindow
+                self.compact = CompactWindow(self)
+            c = self.compact
+            c.set_track(self.core.current()); c.set_state(self.core.player.state); c.sync_sleep()
+            c.set_title(self.win.get_title() or "Mewsic")
+            c.notice.set_reveal_child(False)
+            c.present()
+            self.win.set_visible(False)
+        else:
+            self.compact.set_visible(False)
+            self.win.set_visible(True)
+            self._main_wakes()
+            self.win.present()
+        self.core.settings.set("compact", on)
+
+    def _main_wakes(self):
+        """The big window is back: it is told what it missed, and what it shows is drawn again."""
+        stale, self._stale = self._stale, set()
+        if "theme" in stale:
+            self._theme_pages()
+        else:
+            if "library" in stale:
+                self._on_library()
+            if "art" in stale:
+                self._on_art(None, "", None)
+        it = self.core.current()
+        self.bar.set_track(it); self.bar.set_state(self.core.player.state); self.bar.sync_modes(); self.bar.set_gain(self.core.player.current)
+        self.bar.sync_sleep(); self.bar.rest()
+        self.cat.set_playing(self.core.player.state == "playing")
+        page = self.stack.get_visible_child_name()
+        for k in ("album", "list", "queue", "now", "composer"):
+            if k in self.pages:
+                p = self.pages[k]
+                (p.set_track(it) if k == "now" else p.mark())
+        if page in ("albums", "artists", "artist", "composers") and page in self.pages:
+            self.pages[page].grid.shown()
+        if page == "now":
+            self.pages["now"].show()
+        if "covers" in stale:
+            self._prebuild_covers()
+
+    def shut(self):
+        """Close Mewsic, whichever of its windows is showing."""
+        if self.win is None:
+            return self.quit()
+        if self.win.get_realized():
+            self.win.close()            # asks the big window to close, shown or not: _on_close saves, and Mewsic ends with its windows
+        elif not self._on_close():
+            self.win.destroy()
+
+    def common_key(self, keyval, state, win):
+        """Keys that mean the same in the big window and in the compact player. Returns True for one that was dealt with."""
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK); alt = bool(state & Gdk.ModifierType.ALT_MASK)
+        if ctrl and not alt and keyval in (Gdk.KEY_m, Gdk.KEY_M):
+            self.set_compact(not self.compact_on()); return True
+        if plat.WIN and not (getattr(self, "smtc", None) and self.smtc.ctl):
+            # Windows' media controls could not be had: the media keys still work while Mewsic's window is the one in front
+            act = {Gdk.KEY_AudioPlay: self.core.toggle, Gdk.KEY_AudioPause: self.core.toggle, Gdk.KEY_AudioNext: self.core.next,
+                   Gdk.KEY_AudioPrev: self.core.prev, Gdk.KEY_AudioStop: self.core.stop}.get(keyval)
+            if act:
+                act(); return True
+        if isinstance(win.get_focus(), Gtk.Editable) or isinstance(win.get_focus(), Gtk.Text):
+            return False
+        if keyval == Gdk.KEY_space:
+            self.core.toggle(); return True
+        if ctrl and keyval == Gdk.KEY_Right:
+            self.core.next(); return True
+        if ctrl and keyval == Gdk.KEY_Left:
+            self.core.prev(); return True
+        return False
 
     # ------------------------------------------------------------ what it costs (perf.py) and giving way (governor.py)
     def _start_perf(self):
@@ -464,6 +595,9 @@ class App(Gtk.Application):
     COVERS_NOTE = "Making small copies of"
 
     def _prebuild_covers(self):
+        if self.compact_on():                   # nobody is looking at the walls: when the big window is back
+            self._stale.add("covers")
+            return
         if self.core.scanner.running:           # the library is being looked through: come back when the albums are settled
             GLib.timeout_add_seconds(20, lambda: self._prebuild_covers() and False)
             return
@@ -810,6 +944,8 @@ class App(Gtk.Application):
         self.search.connect("search-changed", self._on_search)
         self.search.connect("stop-search", lambda e: e.set_text(""))
         hb.set_title_widget(widgets.flex(self.search, 120, 420))
+        hb.pack_end(button("compact", tip="Compact player: a small window with just the cover, what is playing and the buttons to play (Ctrl+M).\nThe same queue and the same sound; this window comes back with the button there, or Ctrl+M again.",
+                           css=("flat", "round"), cb=lambda: self.set_compact(True)))
         hb.pack_end(button("settings", tip="Settings: music folder, sound output, leveling, look, online lookups", css=("flat", "round"), cb=self.open_settings))
         self.theme_btn = button("theme", tip="Change the theme. The list stays open, so you can try several.", css=("flat", "round"), cb=lambda: self.theme_popover(self.theme_btn))
         hb.pack_end(self.theme_btn)
@@ -928,6 +1064,7 @@ class App(Gtk.Application):
         c.connect("library", self._on_library)
         c.connect("playlists", lambda *_: self._refresh_playlists())
         c.connect("queue", lambda *_: self.bar.sync_modes())
+        c.connect("sleep", self._on_sleep)
         c.connect("loudness", self._on_loudness)
         c.connect("loudness-idle", lambda *_a: self.scan_box.set_visible(False))
         c.connect("output", lambda *_a: "now" in self.pages and self.pages["now"].refresh_chips(probe=True))
@@ -944,19 +1081,32 @@ class App(Gtk.Application):
                 return
         self._notice_kind = kind
         self.notice.show(text, "info" if kind == "quiet" else kind, self.core.notice_actions)
+        if self.compact_on():
+            self.compact.notice.show(text, "info" if kind == "quiet" else kind, self.core.notice_actions)
+
+    def _on_sleep(self, *_):
+        """The sleep timer was set, changed or called off, or it has stopped the music."""
+        for w in (self.bar, self.compact):
+            if w is not None:
+                w.sync_sleep(); w.rest()
 
     def _on_track(self, _c, it):
         self.sync_theme()
-        self.bar.set_track(it)
-        for k in ("album", "list", "queue", "now", "composer"):
-            if k in self.pages:
-                p = self.pages[k]
-                (p.set_track(it) if k == "now" else p.mark())
+        if self.compact_on():               # the big window hears of it when it is back (_main_wakes)
+            self.compact.set_track(it)
+        else:
+            self.bar.set_track(it)
+            for k in ("album", "list", "queue", "now", "composer"):
+                if k in self.pages:
+                    p = self.pages[k]
+                    (p.set_track(it) if k == "now" else p.mark())
         if it and not self.core.settings.get("default_asked"):
             from . import asks
             GLib.timeout_add_seconds(6, lambda: asks.default_player(self) and False)
         if it:
-            self.win.set_title(f"{it['t'].get('title', '')} · {it['t'].get('artist', '')} · Mewsic")
+            for w in (self.win, self.compact):
+                if w is not None:
+                    w.set_title(f"{it['t'].get('title', '')} · {it['t'].get('artist', '')} · Mewsic")
         self._remotes_changed()
 
     def _remotes_changed(self):
@@ -970,10 +1120,15 @@ class App(Gtk.Application):
         self.bar.set_state(st)
         self.cat.set_playing(st == "playing")
         self.pages["now"].set_state(st)
+        if self.compact is not None:
+            self.compact.set_state(st)
         self._remotes_changed()
 
     def _on_library(self, *_):
         self._albums.clear()
+        if self.compact_on():               # the pages are brought up to date when they can be seen again
+            self._stale.add("library")
+            return self.compact.set_track(self.core.current())
         if self.core.settings.get("art_auto") and not getattr(self, "_theme_refresh", False):
             from .fetchui import BulkArt
             if not BulkArt.running and self.core.db.val("SELECT COUNT(*) FROM albums WHERE art_src IS NULL"):
@@ -989,6 +1144,8 @@ class App(Gtk.Application):
                 self.pages[k].grid.set_loved(id_, at)
         else:
             self.bar.sync_heart(); self.pages["now"].sync_heart()
+            if self.compact is not None:
+                self.compact.sync_heart()
             for p in self.pages.built("composer"):
                 p.list.set_loved(id_, at)
         for k in ("album", "list", "queue"):
@@ -997,6 +1154,9 @@ class App(Gtk.Application):
     def _on_art(self, _c, kind, key):
         self._albums.clear(); self._viz_pal = None
         self.art.invalidate()
+        if self.compact_on():
+            self._stale.add("art")
+            return self.compact.set_track(self.core.current())
         for p in self.pages.built("albums", "artists", "album", "artist", "composers", "composer"):
             p.refresh()
         self.bar.set_track(self.core.current()); self.pages["now"].set_track(self.core.current())
@@ -1074,6 +1234,12 @@ class App(Gtk.Application):
     def _show_theme(self, name):
         self.apply_theme(name)
         self._mark_theme()
+        if self.compact_on():               # the colors are in place for every window; the big one's pictures are made anew when it is back
+            self._stale.add("theme")
+            return self.compact.set_track(self.core.current())
+        self._theme_pages()
+
+    def _theme_pages(self):
         for p in self.pages.values():
             if hasattr(p, "redo"):
                 p.redo()            # stand-in covers carry the theme's colors: the walls build their tiles again
@@ -1107,26 +1273,25 @@ class App(Gtk.Application):
             d = {Gdk.KEY_plus: 1, Gdk.KEY_equal: 1, Gdk.KEY_KP_Add: 1, Gdk.KEY_minus: -1, Gdk.KEY_underscore: -1, Gdk.KEY_KP_Subtract: -1, Gdk.KEY_0: 0, Gdk.KEY_KP_0: 0}.get(keyval)
             if d is not None:
                 self.zoom("main", d); return True
-        if plat.WIN and not (getattr(self, "smtc", None) and self.smtc.ctl):
-            # Windows' media controls could not be had: the media keys still work while Mewsic's window is the one in front
-            act = {Gdk.KEY_AudioPlay: self.core.toggle, Gdk.KEY_AudioPause: self.core.toggle, Gdk.KEY_AudioNext: self.core.next,
-                   Gdk.KEY_AudioPrev: self.core.prev, Gdk.KEY_AudioStop: self.core.stop}.get(keyval)
-            if act:
-                act(); return True
+        if keyval == Gdk.KEY_Escape and "queue" in self.pages and self.pages["queue"].list.drag_cancel():
+            return True
+        if self.common_key(keyval, state, self.win):
+            return True
         if editing:
             return False
-        if keyval == Gdk.KEY_space:
-            self.core.toggle(); return True
-        if ctrl and keyval == Gdk.KEY_Right:
-            self.core.next(); return True
-        if ctrl and keyval == Gdk.KEY_Left:
-            self.core.prev(); return True
         if alt and keyval == Gdk.KEY_Left:
             self.back(); return True
+        if ctrl and not alt and keyval in (Gdk.KEY_z, Gdk.KEY_Z) and getattr(self, "_page_name", "") == "queue":
+            self.core.undo(); return True
         return False
 
     def _on_close(self, *_):
-        self._gone = True
+        if getattr(self, "_closed", False):
+            return False
+        self._closed = self._gone = True
+        if self.compact is not None:
+            c, self.compact = self.compact, None
+            c.destroy()
         if plat.WIN:
             from . import onlyone
             onlyone.closing()           # a start that arrives from now on waits until this Mewsic has ended, and then takes its place
@@ -1236,7 +1401,7 @@ class App(Gtk.Application):
                 return core.queue_album(d["id"], first)
             ts = tracks()
             core.enqueue(ts, first)
-            core.notify(f"{'Playing next' if first else 'Added to the queue'}: {len(ts):,} track{'s' if len(ts) != 1 else ''} by {name}", "ok")
+            core.notify(f"{'Playing next' if first else 'Added to the queue'}: {len(ts):,} track{'s' if len(ts) != 1 else ''} by {name}", "ok", core.undo_offer())
         return Menu(widget, self._playlist_entries(lambda: [t["id"] for t in tracks()], look) + [None, ("Play next", "next", lambda: queue(True)), ("Add to queue", "queue", lambda: queue(False))])
 
     def add_track_menu(self, widget, t, above=False):
@@ -1296,7 +1461,7 @@ class App(Gtk.Application):
     def restart(self):
         """Close properly and start again (used after a restore was prepared). The new Mewsic waits until this one has gone."""
         plat.restart_after(os.getpid())
-        self.win.close()
+        self.shut()
 
     def menu_tracks(self, widget, tracks, x, y, extra=(), queue=True):
         core = self.core
@@ -1310,8 +1475,8 @@ class App(Gtk.Application):
             loved = core.is_loved("track", t["id"])
             heart = [("Remove the heart" if loved else "Give this track a heart", "heart", lambda: core.set_loved("track", t["id"], not loved))]
         if queue:
-            e += [("Play next", "next", lambda: (core.enqueue(tracks, True), core.notify(f"Playing next: {t['title']}", "ok"))),
-                  ("Add to queue", "plus", lambda: (core.enqueue(tracks), core.notify(f"Added to the queue: {t['title']}", "ok"))), None]
+            e += [("Play next", "next", lambda: (core.enqueue(tracks, True), core.notify(f"Playing next: {t['title']}", "ok", core.undo_offer()))),
+                  ("Add to queue", "plus", lambda: (core.enqueue(tracks), core.notify(f"Added to the queue: {t['title']}", "ok", core.undo_offer()))), None]
         if t.get("album_id") and not outside:
             e.append(("Go to album", "album", lambda: self.nav("album", id=t["album_id"])))
         a = self.album_row(t.get("album_id")) if not outside else None
@@ -1327,7 +1492,7 @@ class App(Gtk.Application):
 
     # ------------------------------------------------------------ dialogs
     def dialog(self, title, width=420, parent=None):
-        w = Gtk.Window(transient_for=parent or self.win, modal=True, title=title, default_width=width, resizable=False)
+        w = Gtk.Window(transient_for=parent or self.top(), modal=True, title=title, default_width=width, resizable=False)
         w.add_css_class("mew-dialog")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         for m in ("top", "bottom", "start", "end"):
@@ -1624,10 +1789,7 @@ def main():
     def bye():
         """Asked to stop from outside (the installer restarting Mewsic, a logout): close properly, so the session is saved
         and the sound system gets its sample rate back."""
-        if app.win is not None:
-            app.win.close()
-        else:
-            app.quit()
+        app.shut()
         return False
     if not plat.WIN:
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):

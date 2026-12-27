@@ -89,9 +89,9 @@ class Mpris:
     def _call(self, _con, _sender, _path, iface, method, params, inv):
         c = self.core
         if method == "Raise":
-            self.app.win.present()
+            self.app.top().present()
         elif method == "Quit":
-            self.app.win.close()
+            self.app.shut()
         elif method == "Next":
             c.next()
         elif method == "Previous":

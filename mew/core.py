@@ -22,6 +22,16 @@ SMART = [  # built-in auto playlists: (id, name, hint)
 _qid = itertools.count(1)
 
 
+def in_words(seconds, about=False):
+    """A stretch of time for a sentence: 'less than a minute', '17 minutes', '1 hour 20 minutes'. about: 'about 17 minutes'."""
+    m = int(round(max(0.0, float(seconds)) / 60.0))
+    if m < 1:
+        return "less than a minute"
+    h, m = divmod(m, 60)
+    parts = ([f"{h} hour{'s' if h != 1 else ''}"] if h else []) + ([f"{m} minute{'s' if m != 1 else ''}"] if m else [])
+    return ("about " if about else "") + " ".join(parts)
+
+
 class Core(GObject.GObject):
     __gsignals__ = {
         "notice": (GObject.SignalFlags.RUN_FIRST, None, (str, str)),
@@ -38,6 +48,7 @@ class Core(GObject.GObject):
         "loved": (GObject.SignalFlags.RUN_FIRST, None, (str, object, bool)),      # 'track' | 'album', id, hearted
         "genres": (GObject.SignalFlags.RUN_FIRST, None, ()),                       # the online lookup moved on, or its results changed
         "backup": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "sleep": (GObject.SignalFlags.RUN_FIRST, None, ()),                        # the sleep timer was set, changed, called off, or has done its work
     }
 
     def __init__(self):
@@ -58,6 +69,9 @@ class Core(GObject.GObject):
                                              ended=lambda away: GLib.idle_add(self._loud_ended, away))
         self._away_told, self._drive_trouble = 0, False
         self.items, self.order, self.cur = [], [], None
+        self._undo = []              # the queue as it was before each of the last edits made by hand (see _keep_for_undo)
+        self.sleep = None            # the sleep timer while it is set (see set_sleep)
+        self._sleep_timer = self._sleep_fader = 0
         self.perf = None             # the performance log, set by the app
         self.resume_pos = 0.0
         self._user_jump = False
@@ -167,13 +181,84 @@ class Core(GObject.GObject):
 
     source = ""             # the playlist the queue was started from ("pl:12", "smart:loved"); "" for anything else
     started = 0             # counts the times something new was started
+    UNDO_MOST = 30          # so many edits of the queue can be taken back, the latest first
+
+    def _keep_for_undo(self, what, added=(), mode=False):
+        """Before an edit of the queue that is made by hand: keep the queue as it is, so that the edit can be taken back.
+        what: the edit in a few words, as in 'Undone: the move of ...'. added: the entries the edit puts in, which undoing
+        takes out again. mode: the edit switches Shuffle itself, so undoing switches it back."""
+        self._undo.append({"what": what, "items": list(self.items), "order": list(self.order), "shuffle": bool(self.settings.get("shuffle")), "mode": mode,
+                           "cur": self.cur, "pos": self.player.position() if self.player.state != "stopped" else self.resume_pos, "source": self.source, "added": set(added)})
+        del self._undo[:-self.UNDO_MOST]
+
+    def undo_what(self):
+        """What Undo would take back, in a few words; "" when there is nothing."""
+        return self._undo[-1]["what"] if self._undo else ""
+
+    def undo_offer(self):
+        """The Undo button for the notice about an edit of the queue."""
+        return [("Undo", self.undo)]
+
+    def undo(self):
+        """Take back the last edit of the queue that was made by hand: a move, a removal, an addition, Clear, a one-time
+        shuffle. What plays goes on playing. Whatever came into the queue after that edit stays in it, right behind the
+        track it follows now."""
+        if not self._undo:
+            return self.notify("There is nothing to undo in the queue.", "info")
+        u = self._undo.pop()
+        added = u["added"]
+        pool = {i["qid"]: i for i in u["items"]}
+        pool.update({i["qid"]: i for i in self.items})
+
+        def back(was, now):
+            keep, out, prev = set(was), list(was), None
+            for q in now:
+                if q in keep:
+                    prev = q
+                elif q not in added:
+                    out.insert(out.index(prev) + 1 if prev is not None else 0, q)
+                    prev = q
+            return out
+
+        items = back([i["qid"] for i in u["items"]], [i["qid"] for i in self.items])
+        on = bool(self.settings.get("shuffle"))
+        if u["mode"] or on == u["shuffle"]:
+            order = back(u["order"], self.order)
+        elif not on:                # Shuffle was switched off since: the play order is the list's own
+            order = list(items)
+        else:                       # ... or on: what comes back goes somewhere behind the track that is playing
+            order = [q for q in self.order if q not in added]
+            have, p = set(order), (order.index(self.cur) if self.cur in order else -1)
+            for q in items:
+                if q not in have:
+                    order.insert(random.randint(p + 1, len(order)), q)
+        gone = self.cur is not None and self.cur not in items         # what plays is itself being taken out again
+        nxt = self._next_qids(self.cur, 1, skip=added) if gone else []
+        if u["mode"] and on != u["shuffle"]:
+            self.settings.set("shuffle", u["shuffle"])
+        self.items, self.order = [pool[q] for q in items], order
+        said = ""
+        if gone:
+            if nxt and self.player.state == "playing":
+                self.play_qid(nxt[0])
+            else:
+                self.cur = None; self.player.stop(); self.emit("track", None)
+        elif self.cur is None and self.player.state == "stopped" and u["cur"] in pool and u["cur"] in items:
+            self.cur, self.resume_pos, self.source = u["cur"], float(u["pos"] or 0.0), u["source"]
+            self.emit("track", self.current())
+            said = f" Press Play to go on with {self.current()['t'].get('title') or 'the track'} where it was."
+        self._changed()
+        self.notify(f"Undone: {u['what']}.{said}", "ok")
 
     def playing_from(self):
         """The playlist the music comes from. Not once the queue has run out and goes on by itself with something else."""
         it = self.current()
         return "" if it is None or it.get("auto") else self.source
 
-    def set_queue(self, tracks, start=0, play=True, start_at=0.0, source=""):
+    def set_queue(self, tracks, start=0, play=True, start_at=0.0, source="", fresh=True):
+        """fresh: something new is started, and the edits of the queue before it can no longer be taken back."""
+        if fresh:
+            self._undo.clear()
         self.source, self.started = source, self.started + 1
         self.items = self._wrap(tracks)
         self.order = [i["qid"] for i in self.items]
@@ -189,11 +274,14 @@ class Core(GObject.GObject):
             self.play_qid(self.items[min(start, len(self.items) - 1)]["qid"], start_at)
         self._changed()
 
-    def enqueue(self, tracks, next_up=False):
+    def enqueue(self, tracks, next_up=False, auto=False):
+        """auto: put in by Mewsic itself (Keep going), not by hand, so there is nothing to undo."""
         new = self._wrap(tracks)
         if not new:
             return
         qids = [i["qid"] for i in new]
+        if not auto:
+            self._keep_for_undo("adding " + (new[0]["t"].get("title") or "a track" if len(new) == 1 else f"{len(new):,} tracks") + " to the queue", added=qids)
         ci = self.index_of(self.cur)
         if next_up and ci >= 0:
             self.items[ci + 1:ci + 1] = new
@@ -211,8 +299,12 @@ class Core(GObject.GObject):
         if self.cur is None and self.player.state == "stopped" and len(self.items) == len(new):
             self.play_qid(self.order[0])
 
-    def remove(self, qids):
-        qids = set(qids)
+    def remove(self, qids, quiet=False):
+        qids = {i["qid"] for i in self.items} & set(qids)
+        if not qids:
+            return
+        out = [i["t"].get("title") or "a track" for i in self.items if i["qid"] in qids]
+        self._keep_for_undo(f"the removal of {out[0]}" if len(out) == 1 else f"the removal of {len(out):,} tracks")
         was_current = self.cur in qids
         nxt = self._next_qids(self.cur, 1, skip=qids) if was_current else []
         self.items = [i for i in self.items if i["qid"] not in qids]
@@ -223,9 +315,16 @@ class Core(GObject.GObject):
             else:
                 self.cur = None; self.player.stop(); self.emit("track", None)
         self._changed()
+        if not quiet:
+            self.notify(f"Taken out of the queue: {out[0] if len(out) == 1 else f'{len(out):,} tracks'}.", "ok", self.undo_offer())
 
     def clear(self):
-        self.set_queue([], play=False)
+        n = len(self.items)
+        if not n:
+            return
+        self._keep_for_undo("clearing the queue")
+        self.set_queue([], play=False, fresh=False)
+        self.notify(f"The queue is empty: {n:,} track{'s' if n != 1 else ''} taken off the list. Nothing was deleted.", "ok", self.undo_offer())
 
     def shown(self):
         """The queue in the order it really plays: what the Queue page lists. With shuffle on that is the shuffled order."""
@@ -237,19 +336,47 @@ class Core(GObject.GObject):
     def shown_index(self, qid):
         return next((n for n, i in enumerate(self.shown()) if i["qid"] == qid), -1)
 
-    def move(self, qid, to_index):
-        """Move a track to a place in the list as it is shown."""
-        i = self.shown_index(qid)
-        if i < 0:
-            return
-        if self.settings.get("shuffle"):            # only the shuffled order changes; the order underneath comes back when shuffle goes off
+    def move(self, qid, to_index, say=None):
+        """Move a track to a place in the list as it is shown (to_index: where it stands afterwards, counted from 0).
+        With Shuffle on, the list that is shown is the shuffled order, and only that changes: the queue's own order stays
+        as it is underneath and comes back when Shuffle goes off. With Shuffle off it is the queue itself that changes.
+        say: the notice, where the caller has a better one. Returns whether anything moved."""
+        i, n = self.shown_index(qid), len(self.items)
+        to = max(0, min(n - 1, int(to_index)))
+        if i < 0 or to == i:
+            return False
+        title = self.item(qid)["t"].get("title") or "The track"
+        self._keep_for_undo(f"the move of {title}")
+        shuffled = bool(self.settings.get("shuffle"))
+        if shuffled:
             self.order = [x["qid"] for x in self.shown()]
-            self.order.insert(max(0, min(len(self.order) - 1, to_index)), self.order.pop(i))
+            self.order.insert(to, self.order.pop(i))
         else:
-            it = self.items.pop(i)
-            self.items.insert(max(0, min(len(self.items), to_index)), it)
+            self.items.insert(to, self.items.pop(i))
             self.order = [x["qid"] for x in self.items]
         self._changed()
+        self.notify(say or (f"{title} is at place {to + 1} of {n} in the shuffled order now. The queue's own order, the one that comes back when Shuffle goes off, is as it was." if shuffled
+                            else f"{title} is at place {to + 1} of {n} in the queue now."), "ok", self.undo_offer())
+        return True
+
+    def move_before(self, qid, before=None):
+        """Put a track in front of another one of the list as it is shown (before: that one's queue id; None: at the end)."""
+        i, j = self.shown_index(qid), (self.shown_index(before) if before is not None else len(self.items))
+        if i < 0 or j < 0:
+            return False
+        return self.move(qid, j if j <= i else j - 1)
+
+    def keep_order(self):
+        """With Shuffle on: make the order that is showing the queue's own and switch Shuffle off. Nothing moves; the
+        list simply stays the way it looks, and there is no other order underneath any more."""
+        if not self.settings.get("shuffle") or not self.items:
+            return
+        self._keep_for_undo("keeping the shuffled order", mode=True)
+        self.items = list(self.shown())
+        self.order = [i["qid"] for i in self.items]
+        self.settings.set("shuffle", False)
+        self._changed()
+        self.notify("This order is the queue's own now, and Shuffle is off: what you see is what plays, and moving a track changes the queue itself.", "ok", self.undo_offer())
 
     def shuffle_queue(self, by_album=False):
         """Mix what is still to come, once. by_album: whole albums change places, each keeps its track order, and the rest of the
@@ -260,6 +387,7 @@ class Core(GObject.GObject):
         head, tail = base[:ci + 1], base[ci + 1:]
         if len(tail) < 2:
             return self.notify("There is nothing to shuffle: fewer than two tracks are still to come in the queue.", "info")
+        keep = lambda: self._keep_for_undo("the shuffle of the albums still to come" if by_album else "the shuffle of the tracks still to come", mode=True)
         if by_album:
             groups, seen = [], {}
             for it in tail:
@@ -272,6 +400,7 @@ class Core(GObject.GObject):
             rest = [g for g in groups if not first or g is not first[0]]
             if len(rest) < 2:
                 return self.notify("There is nothing to shuffle: fewer than two other albums are still to come in the queue.", "info")
+            keep()
             random.shuffle(rest)
             tail = [it for g in first + rest for it in sorted(g, key=lambda x: (x["t"].get("discno") or 0, x["t"].get("trackno") or 0))]
             said = f"{len(rest)} albums still to come were put in a new random order. Each plays from its first track to its last" + (", after the rest of the album playing now." if first else ".")
@@ -279,13 +408,16 @@ class Core(GObject.GObject):
                 self.settings.set("shuffle", False)
                 said += " Shuffle in the player bar was on and is off now, because it would mix the tracks again."
         else:
+            keep()
             random.shuffle(tail)
             said = f"{len(tail)} tracks still to come were put in a new random order."
+            if on:
+                said += " Shuffle is on, so this is a new shuffled order; the queue's own order is as it was."
         if by_album or not on:
             self.items = head + tail
         self.order = [x["qid"] for x in head + tail]
         self._changed()
-        self.notify(said, "ok")
+        self.notify(said, "ok", self.undo_offer())
 
     def set_shuffle(self, on):
         """The mode in the player bar: stays as it is until it is changed, also for what is played later."""
@@ -338,7 +470,7 @@ class Core(GObject.GObject):
     def refresh_upcoming(self):
         committed = self.player.committed()
         base = committed[-1]["qid"] if committed else self.cur
-        if base is None:
+        if base is None or self._sleep_ends(base):      # (the sleep timer has the music stop after that one: nothing is lined up behind it)
             self.player.set_upcoming([]); return
         plans = [self.make_plan(self.item(q)) for q in self._next_qids(base, 2) if self.item(q)]
         self.player.set_upcoming(plans)
@@ -361,7 +493,7 @@ class Core(GObject.GObject):
             tracks = self.db.smart_tracks("random", 10)
         if tracks:
             n = len(self.items)
-            self.enqueue(tracks)
+            self.enqueue(tracks, auto=True)
             for i in self.items[n:]:
                 i["auto"] = True            # not from the playlist that was started
         return bool(tracks)
@@ -433,6 +565,198 @@ class Core(GObject.GObject):
         self._credit_current()
         self.player.stop()
 
+    # ------------------------------------------------------------ sleep timer
+    SLEEP_FADE = 8.0        # the timed kind turns the music down over this many seconds before it stops it
+
+    def set_sleep(self, mode, minutes=0.0, finish=False):
+        """Have the music stop by itself.
+          'track': when the track that is playing ends;
+          'album': when the album that is playing ends, that is after the first track that is followed by a track of
+                   another album, or by nothing (see _album_run);
+          'time':  in so many minutes, turned down over its last seconds. finish: the track that is playing when the time
+                   is up is played to its end instead.
+        It stops there whatever would have come next: more of the queue, Repeat, Keep going. 'track' and 'album' are about
+        what is playing when a track ends, so they follow along when something else is started in the meantime. Setting
+        the timer again replaces what was set. It is not kept when Mewsic closes."""
+        if mode not in ("track", "album", "time"):
+            return False
+        if mode != "time" and self.current() is None:
+            return self.notify("Sleep timer: nothing is playing, so there is no track to wait for. Start some music first, or choose a time instead.", "info")
+        self._sleep_drop()
+        if mode == "time":
+            secs = max(1.0, float(minutes) * 60.0)
+            self.sleep = {"mode": "time", "at": time.monotonic() + secs, "minutes": float(minutes), "finish": bool(finish), "fading": 0.0}
+            lead = 0.0 if finish else min(self.SLEEP_FADE, secs / 2)
+            self._sleep_timer = GLib.timeout_add(int((secs - lead) * 1000), self._sleep_time_up)
+        else:
+            self.sleep = {"mode": mode}
+        self._sleep_applies()
+        self.emit("sleep")
+        on = [x for x, k in (("Repeat", self.settings.get("repeat") != "off"), ("Keep going", self.settings.get("endless") != "off")) if k]
+        self.notify("Sleep timer: " + self.sleep_said() + (f" {' and '.join(on)} {'are' if len(on) > 1 else 'is'} on, and the music stops there all the same." if on else ""),
+                    "ok", [("Turn it off", self.cancel_sleep)])
+        return True
+
+    def cancel_sleep(self, quiet=False):
+        if not self.sleep:
+            return
+        self._sleep_drop()
+        self.refresh_upcoming()
+        self.emit("sleep")
+        if not quiet:
+            self.notify("The sleep timer is off. The music plays on.", "ok")
+
+    def _sleep_drop(self):
+        for name in ("_sleep_timer", "_sleep_fader"):
+            if getattr(self, name):
+                GLib.source_remove(getattr(self, name)); setattr(self, name, 0)
+        self.sleep = None
+        if self.player.fade != 1.0:
+            self.player.set_fade(1.0)
+
+    def _sleep_applies(self):
+        """The timer was set or has changed. The next tracks are lined up again (none, if the one playing is the last). If
+        the next one was given to the sound engine already, which happens about two seconds before a track ends, that is
+        taken back: the track playing is picked up again at the place it is at, with nothing behind it."""
+        self.refresh_upcoming()
+        if self.cur is not None and self.player.state in ("playing", "paused") and self.player.handed() and self._sleep_ends(self.cur):
+            self.player.seek(self.player.position())
+
+    def _album_run(self, qid):
+        """The tracks from this one on that count as 'this album' for the sleep timer: in playing order, up to the first
+        one that is followed by a track of another album or by nothing. With Repeat one it is the one track that plays."""
+        it = self.item(qid)
+        if it is None:
+            return []
+        out, a = [qid], it["t"].get("album_id")
+        if a is None or qid not in self.order or self.settings.get("repeat") == "one":
+            return out
+        for q in self.order[self.order.index(qid) + 1:]:
+            n = self.item(q)
+            if n is None or n["t"].get("album_id") != a:
+                break
+            out.append(q)
+        return out
+
+    def _sleep_ends(self, qid):
+        """Whether the sleep timer has the music stop when this track ends."""
+        z = self.sleep
+        if not z or z["mode"] == "time" or self.item(qid) is None:
+            return False
+        return z["mode"] == "track" or len(self._album_run(qid)) <= 1
+
+    def sleep_preview(self):
+        """What 'after this track' and 'after this album' would mean right now: {'track': seconds until the track playing
+        ends (None when nothing is there to play), 'album': seconds until its album ends, 'more': how many tracks of the
+        album are still to come after this one}."""
+        it = self.current()
+        if it is None:
+            return {"track": None, "album": None, "more": 0}
+        live = self.player.state in ("playing", "paused")
+        dur = (self.player.duration() if live else 0.0) or it["t"].get("duration") or 0.0
+        left = max(0.0, dur - (self.player.position() if live else self.resume_pos))
+        run = self._album_run(self.cur)
+        rest = sum((self.item(q)["t"].get("duration") or 0.0) for q in run[1:])
+        return {"track": left, "album": left + rest, "more": len(run) - 1}
+
+    def sleep_state(self):
+        """The timer for whoever shows it: None while it is off, else {'mode': 'track' | 'album' | 'time', 'left': seconds
+        until the music stops as far as that can be told now (None: it cannot), 'more': tracks of the album still to come
+        after this one, 'finish': the timed kind lets the track end first, 'fading': it is being turned down right now}."""
+        z = self.sleep
+        if not z:
+            return None
+        out = {"mode": z["mode"], "finish": bool(z.get("finish")), "fading": bool(z.get("fading")), "more": 0, "left": None}
+        if z["mode"] == "time":
+            out["left"] = max(0.0, z["at"] - time.monotonic())
+        else:
+            p = self.sleep_preview()
+            out["left"], out["more"] = p[z["mode"]], p["more"]
+        return out
+
+    def sleep_said(self):
+        """The timer in a sentence, as it stands now."""
+        st = self.sleep_state()
+        if not st:
+            return "The sleep timer is off."
+        left = f", in {in_words(st['left'], about=True)}" if st["left"] is not None else ""
+        if st["mode"] == "track":
+            return f"the music stops when this track ends{left}."
+        if st["mode"] == "album":
+            n = st["more"]
+            return "the music stops when this album ends, " + (f"after {n} more track{'s' if n != 1 else ''}" if n else "which is after this track") + f"{left}."
+        return f"the music stops in {in_words(st['left'])}" + (", once the track playing then has come to its end." if st["finish"] else ".")
+
+    def _sleep_time_up(self):
+        """The timed kind: it is time to turn the music down, or (finish) the time itself is up."""
+        self._sleep_timer = 0
+        z = self.sleep
+        if not z or z["mode"] != "time":
+            return False
+        if self.player.state != "playing":              # nothing sounds: there is nothing to turn down or to wait for
+            self._sleep_stop_here()
+        elif z["finish"]:
+            self.sleep = {"mode": "track"}
+            self._sleep_applies()
+            self.emit("sleep")
+            self.notify("Sleep timer: the time is up, and " + self.sleep_said(), "ok", [("Turn it off", self.cancel_sleep)])
+        else:
+            z["fading"] = max(0.05, z["at"] - time.monotonic())
+            self._sleep_fader = GLib.timeout_add(50, self._sleep_fade_step)
+            self.emit("sleep")
+        return False
+
+    def _sleep_fade_step(self):
+        z = self.sleep
+        if not z or not z.get("fading"):
+            self._sleep_fader = 0
+            return False
+        left = z["at"] - time.monotonic()
+        if left <= 0:
+            self._sleep_fader = 0
+            self._sleep_stop_here()
+            return False
+        self.player.set_fade((left / z["fading"]) ** 2)
+        return True
+
+    def _sleep_stop_here(self):
+        """The time is up. The music stops where it is, and the sound card is let go. Play goes on from this place: from a
+        little before it, so that what was turned down is heard again."""
+        z, self.sleep = self.sleep or {}, None
+        st, it = self.player.state, self.current()
+        if st in ("playing", "paused") and it is not None:
+            back = (z.get("fading") or 0.0) + 2.0 if st == "playing" else 0.0
+            self.resume_pos = max(0.0, self.player.position() - back)
+            self._started_at = 0.0                      # neither played through nor skipped: it is picked up again later
+            self.player.stop()
+            self._session_dirty = True
+            said = f"Sleep timer: the time was up, and the music has stopped. Play goes on with {it['t'].get('title') or 'the track'} where it left off."
+        else:
+            said = "Sleep timer: the time was up. Nothing was playing."
+        self.player.set_fade(1.0)
+        self.emit("sleep")
+        self.notify(said, "ok")
+
+    def _sleep_done(self, was, here=None):
+        """The track the sleep timer waited for has ended, and the music has stopped. The queue moves on to the track
+        after it without playing it, so that Play goes on from there. was: the track that ended. here: the track that had
+        begun already (see _on_started); without it, the one that would have followed."""
+        mode, self.sleep = (self.sleep or {}).get("mode"), None
+        nxt = [here] if here is not None else self._next_qids(self.cur, 1)
+        if not nxt and self._fill_endless():
+            nxt = self._next_qids(self.cur, 1)
+        self.resume_pos = 0.0
+        if nxt and nxt[0] != self.cur:
+            self.cur = nxt[0]
+            self.emit("track", self.current())
+        self._session_dirty = True
+        self.emit("sleep")
+        t, n = (was or {}).get("t") or {}, self.current()
+        what = f"the album {t.get('album')}" if mode == "album" and t.get("album") else (t.get("title") or "the track")
+        after = (f" Play goes on with {n['t'].get('title') or 'the next track'}." if n is not None and n is not was else
+                 (" Play starts it again, because Repeat is on." if self.settings.get("repeat") != "off" else " That was the end of the queue."))
+        self.notify(f"Sleep timer: {what} has ended, and the music has stopped.{after}", "ok")
+
     # ------------------------------------------------------------ player events
     def _credit_current(self, finished=False):
         it = self.current()
@@ -450,11 +774,18 @@ class Core(GObject.GObject):
         self._started_at = 0.0
 
     def _on_started(self, _p, plan):
-        if not self._user_jump:
+        natural = not self._user_jump               # the track before it played to its end, and this one followed by itself
+        if natural:
             self._credit_current(finished=True)
         self._user_jump = False
         self._errors = 0
         it = self.item(plan["qid"])
+        if natural and self.cur is not None and self._sleep_ends(self.cur):
+            # The sleep timer has the music stop after the track that has just ended, and this one had been given to the
+            # sound engine before that was known (the timer was set in that track's very last moment).
+            was = self.current()
+            self.player.stop()
+            return self._sleep_done(was, here=plan["qid"] if it is not None else None)
         if it is None:  # removed from the queue while its hand-over was already under way
             nxt = self._next_qids(self.cur, 1)
             return self.play_qid(nxt[0]) if nxt else self.player.stop()
@@ -471,6 +802,8 @@ class Core(GObject.GObject):
     def _on_ended(self, _p):
         """The stream ran out. Normally that means the queue is finished; if tracks remain (a hand-over was missed), carry on."""
         self._credit_current(finished=True)
+        if self.cur is not None and self._sleep_ends(self.cur):
+            return self._sleep_done(self.current())
         nxt = self._next_qids(self.cur, 1)
         if not nxt and self._fill_endless():
             nxt = self._next_qids(self.cur, 1)
@@ -592,7 +925,7 @@ class Core(GObject.GObject):
         a = self.db.album(aid)
         self.enqueue(self.db.album_tracks(aid), next_up)
         if a:
-            self.notify(f"{'Playing next' if next_up else 'Added to the queue'}: {a['title']}", "ok")
+            self.notify(f"{'Playing next' if next_up else 'Added to the queue'}: {a['title']}", "ok", self.undo_offer())
 
     def random_album_tracks(self, n=None, genre=None, exclude_genre=None):
         n = n or self.settings.get("random_album_count")
@@ -603,11 +936,19 @@ class Core(GObject.GObject):
         albums, tracks = self.random_album_tracks(n)
         if not tracks:
             return self.notify("No albums in the library yet. Add your music folder in Settings.", "warn")
+        if append:                          # (kept as it is before Shuffle is touched, so that undoing brings that back too)
+            self._keep_for_undo(f"adding {len(albums)} random album{'s' if len(albums) != 1 else ''} to the queue", mode=True)
         if self.settings.get("shuffle"):    # whole albums in order is the point here; what is queued already keeps the order it has now
             self.items = list(self.shown())
             self.settings.set("shuffle", False)
-        (self.enqueue(tracks) if append else self.set_queue(tracks))
-        self.notify(f"{'Added' if append else 'Playing'} {len(albums)} random album{'s' if len(albums) != 1 else ''}: " + ", ".join(a["title"] for a in albums[:4]) + ("..." if len(albums) > 4 else ""), "ok")
+        if append:
+            n = len(self.items)
+            self.enqueue(tracks, auto=True)
+            self._undo[-1]["added"] = {i["qid"] for i in self.items[n:]}
+        else:
+            self.set_queue(tracks)
+        self.notify(f"{'Added' if append else 'Playing'} {len(albums)} random album{'s' if len(albums) != 1 else ''}: " + ", ".join(a["title"] for a in albums[:4]) + ("..." if len(albums) > 4 else ""), "ok",
+                    self.undo_offer() if append else ())
 
     def play_albums_shuffled(self, albums, what=""):
         """Random by album: the albums in random order, each one from its first track to its last."""
@@ -942,7 +1283,7 @@ class Core(GObject.GObject):
             said = f"Added {name}" + (f" and {n - 1} more tracks" if n > 1 else "") + (" and started playing." if idle and not had else " to the end of the queue.")
         if out:
             said += (" It is" if n == 1 else (" They are" if out == n else f" {out} of them are")) + " not in your library, so Mewsic plays " + ("it" if out == 1 else "them") + " from where " + ("it is" if out == 1 else "they are") + " and does not add " + ("it." if out == 1 else "them.")
-        self.notify(said + (" " + rest if rest else ""), "warn" if res["bad"] or res["lost"] else "ok")
+        self.notify(said + (" " + rest if rest else ""), "warn" if res["bad"] or res["lost"] else "ok", self.undo_offer())
         if lists:
             on_lists(lists)
         return False
@@ -1168,6 +1509,7 @@ class Core(GObject.GObject):
             pass
 
     def shutdown(self):
+        self._sleep_drop()
         self._credit_current()
         self.save_session()
         self.loud.halt()

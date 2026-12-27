@@ -1,5 +1,5 @@
 """Reusable interface pieces: buttons, covers, the track list, the notice strip, menus and Mew the cat."""
-import re, math, time, random, weakref
+import os, re, math, time, random, weakref
 import cairo
 import gi
 gi.require_version("Gtk", "4.0")
@@ -122,7 +122,13 @@ def mark_on(b, on):
 
 
 def named_choice(dd, what):
-    """A drop-down list is called what it chooses, with the present choice: 'Leveling: Auto'."""
+    """A drop-down list is called what it chooses, with the present choice: 'Leveling: Auto'. (Every drop-down list in Mewsic comes
+    through here, so this is also where its list learns to keep still while it is closed: see quiet_when_closed.)"""
+    k = dd.get_first_child()
+    while k is not None:
+        if isinstance(k, Gtk.Popover):
+            quiet_when_closed(k)
+        k = k.get_next_sibling()
     def say(*_):
         it = dd.get_selected_item()
         dd.reset_relation(Gtk.AccessibleRelation.LABELLED_BY)            # GTK names the list by its choice alone, which says nothing about what is chosen
@@ -581,7 +587,110 @@ def open_popover(pop):
     if body is not None and not pop.get_visible():
         body.set_can_target(False)
         body.add_tick_callback(lambda w, _clock: w.set_can_target(True) or False)
+    quiet_when_closed(pop)
+    _hears(pop, True)
     pop.popup()
+
+
+# ---- a closed popover and the pointer ----
+# A closed popover keeps its surface (see kept_popover; GTK's own drop-down lists do the same). On X11, GTK (4.14) goes on sending
+# that hidden surface a movement of the pointer whenever one is owed to it and the pointer is where the popover used to be: which
+# is where it is right after an entry was chosen. GTK then takes the hidden popover for what is under the pointer, and the next
+# press goes to it: a click on the spot does nothing, until the mouse has moved twice. Measured with Xvfb: about one click in six
+# after a menu. Wayland sends a hidden surface nothing, so there nothing is changed.
+# The cure: while a popover is closed, what GTK listens to its surface with is switched off; it is on again before the popover can
+# be seen ("map"). The one thing lost with that is the surface's own news that the pointer has left it, so GTK is asked to look
+# afresh at what is under the pointer in the window.
+_SURFACE_EVENT = []
+
+
+def _quiet_wanted(w):
+    how = os.environ.get("MEWSIC_QUIET_POPOVERS", "")
+    return how == "1" or (how != "0" and "X11" in type(w.get_display()).__name__)
+
+
+def _hears(pop, on):
+    st = pop.__dict__.get("_ears")
+    if st is None:
+        return
+    sf = pop.get_surface()
+    if not _SURFACE_EVENT:
+        _SURFACE_EVENT.append(GObject.signal_lookup("event", Gdk.Surface))
+    if on:
+        was, st["off"] = st["off"], None
+        if was is not None and sf is not None and (was is sf or was == sf):
+            GObject.signal_handlers_unblock_matched(sf, GObject.SignalMatchType.ID, _SURFACE_EVENT[0], 0, None, None, None)
+    elif st["off"] is None and sf is not None:
+        GObject.signal_handlers_block_matched(sf, GObject.SignalMatchType.ID, _SURFACE_EVENT[0], 0, None, None, None)
+        st["off"] = sf
+
+
+def quiet_when_closed(pop):
+    """From now on this popover takes nothing from the pointer while it is closed (see above). Once per popover; does nothing
+    where it is not needed."""
+    if "_ears" in pop.__dict__:
+        return
+    pop.__dict__["_ears"] = None
+    if not _quiet_wanted(pop):
+        return
+    pop.__dict__["_ears"] = {"off": None}
+    def closed(p):
+        _hears(p, False)
+        root = p.get_root()
+        if root is not None:
+            look_again(root)
+    pop.connect("unmap", closed)
+    pop.connect("map", lambda p: _hears(p, True))
+    pop.connect("unrealize", lambda p: p.__dict__["_ears"].update(off=None))       # its surface goes, and what was switched off with it
+    if not pop.get_mapped() and pop.get_realized():
+        _hears(pop, False)
+
+
+def _pointed_right(root):
+    """Whether what is under the pointer in this window is also what GTK shows as pointed at. With the pointer outside the window,
+    nothing in it may look pointed at."""
+    sf = root.get_surface()
+    seat = root.get_display().get_default_seat()
+    ptr = seat.get_pointer() if seat is not None else None
+    if sf is None or ptr is None:
+        return True
+    inside, x, y, _mask = sf.get_device_position(ptr)
+    if not inside:
+        w = root
+        while w is not None:                # the way down from the window to what looks pointed at
+            w.unset_state_flags(Gtk.StateFlags.PRELIGHT)
+            k = w.get_first_child()
+            while k is not None and not (k.get_state_flags() & Gtk.StateFlags.PRELIGHT):
+                k = k.get_next_sibling()
+            w = k
+        return True
+    tx, ty = root.get_surface_transform()
+    w = root.pick(x - tx, y - ty, Gtk.PickFlags.DEFAULT)
+    return w is None or bool(w.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+
+
+def look_again(root, tries=6):
+    """Has GTK find out afresh what is under the pointer in this window. GTK does so by itself each time it has laid a window out;
+    so a layout is asked for, then the turn in which GTK reads the pointer, and that again until it has come out right."""
+    left = [tries]
+    def ask():
+        if not root.get_mapped():
+            return False
+        root.queue_allocate()
+        GLib.timeout_add(30, read)
+        return False
+    def read():
+        clock = root.get_frame_clock() if root.get_mapped() else None
+        if clock is not None:
+            clock.request_phase(Gdk.FrameClockPhase.FLUSH_EVENTS)
+            GLib.timeout_add(30, check)
+        return False
+    def check():
+        left[0] -= 1
+        if left[0] > 0 and root.get_mapped() and not _pointed_right(root):
+            ask()
+        return False
+    ask()
 
 
 class Menu:
@@ -803,9 +912,16 @@ class TrackList(Gtk.ScrolledWindow):
     """Virtualised list of tracks. kind: 'album' (track numbers), 'queue' (remove buttons), 'work' (a composer's works: the
     first row of a work in several parts carries the work's name above it), 'plain'.
     With header=True the list can carry one widget above its first row that scrolls along with it (search results use this)."""
-    def __init__(self, app, kind="plain", on_activate=None, menu_fn=None, show_cover=False, show_album=True, header=False):
+    def __init__(self, app, kind="plain", on_activate=None, menu_fn=None, show_cover=False, show_album=True, header=False, on_move=None, on_key=None):
+        """on_move(key, before): rows can be dragged to another place; called when one was let go in front of the row with
+        the key `before` (None: below the last). on_key(keyval, state, selected item): keys pressed in the list, before the
+        list itself sees them; returns True for the ones it has dealt with."""
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
         self.app, self.kind, self.on_activate, self.menu_fn = app, kind, on_activate, menu_fn
+        self.on_move, self.on_key = on_move, on_key
+        self._drag = None              # while the mouse is down on a row: see _drag_begin
+        self._mark_at = None           # the row that shows where a dragged one would land
+        self._show_key, self._show_wait = None, False          # see _show_soon
         self.show_cover, self.show_album = show_cover, show_album
         self.store = Gio.ListStore(item_type=Item)
         model = self.store
@@ -831,6 +947,19 @@ class TrackList(Gtk.ScrolledWindow):
         if show_album:
             _lists.add(self)
             self.get_hadjustment().connect("notify::page-size", lambda *_: self.fit_later())
+        if on_move is not None:
+            # Rows are moved by a gesture of Mewsic's own, not by the desktop's drag and drop: it works the same on every
+            # desktop and on Windows, and nothing can be dropped anywhere but in this list.
+            # (It listens after the rows and their buttons have: a press on a row's button is the button's alone.)
+            g = Gtk.GestureDrag(button=1)
+            g.connect("drag-begin", self._drag_begin); g.connect("drag-update", self._drag_update)
+            g.connect("drag-end", self._drag_end); g.connect("cancel", lambda *_: self._drag_over())
+            self.view.add_controller(g)
+            self._dragger = g
+        if on_move is not None or on_key is not None:
+            k = Gtk.EventControllerKey(); k.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            k.connect("key-pressed", self._key)
+            self.add_controller(k)
 
     def fit_later(self):
         if not self._fit_id:
@@ -881,6 +1010,221 @@ class TrackList(Gtk.ScrolledWindow):
     def set_tracks(self, tracks, keys=None):
         self.rows.clear()
         self.store.splice(0, self.store.get_n_items(), [Item(t, keys[i] if keys else t["id"], i) for i, t in enumerate(tracks)])
+
+    def keys(self):
+        return [self.store.get_item(i).key for i in range(self.store.get_n_items())]
+
+    def update(self, tracks, keys):
+        """set_tracks for a list that is on screen and has changed a little (the queue after an edit). One row moved, rows
+        taken out or rows put in are done as just that, so that everything else keeps its place on screen and the list is
+        not built anew; anything more is. Returns True when it was done the small way."""
+        old, new = self.keys(), list(keys)
+        if old == new:
+            return self._renumber(tracks)
+        st, have, want = self.store, set(old), set(new)
+        if len(have) != len(old) or len(want) != len(new):          # a key twice: not a list this can be done for
+            self.set_tracks(tracks, keys); return False
+        if have == want:
+            i = next(n for n, (a, b) in enumerate(zip(old, new)) if a != b)
+            for k in (old[i], new[i]):                              # it went down from here, or came up to here
+                if [x for x in old if x != k] == [x for x in new if x != k]:
+                    it = st.get_item(old.index(k))
+                    st.remove(old.index(k)); st.insert(new.index(k), it)
+                    return self._renumber(tracks)
+        elif want < have and new == [k for k in old if k in want]:
+            for pos in [n for n, k in enumerate(old) if k not in want][::-1]:
+                st.remove(pos)
+            return self._renumber(tracks)
+        elif have < want and old == [k for k in new if k in have]:
+            for pos, k in enumerate(new):
+                if k not in have:
+                    st.insert(pos, Item(tracks[pos], k, pos))
+            return self._renumber(tracks)
+        self.set_tracks(tracks, keys)
+        return False
+
+    def _renumber(self, tracks):
+        """Rows changed places: every row's number is its place again, also on the rows that are on screen (and each row
+        holds the track as it is known now)."""
+        for i in range(self.store.get_n_items()):
+            it = self.store.get_item(i)
+            it.n, it.d = i, tracks[i]
+        if self.kind != "album" and self.kind != "work":
+            for rows in self.rows.values():
+                for row in rows:
+                    if row.item is not None:
+                        row.num.set_label(str(row.item.n + 1))
+        return True
+
+    def select_key(self, key, focus=True):
+        """Select the row with this key and bring it into view; focus: the keyboard is on it as well."""
+        for i in range(self.store.get_n_items()):
+            if self.store.get_item(i).key == key:
+                self.view.scroll_to(i, Gtk.ListScrollFlags.SELECT | (Gtk.ListScrollFlags.FOCUS if focus else Gtk.ListScrollFlags.NONE), None)
+                self._show_soon(key)
+                return i
+        return -1
+
+    def _show_soon(self, key):
+        """Brings the row into view once more when the list has been laid out again. Why: a row that has only just come into the
+        list (a moved one is taken out and put in) has no place yet, and GTK does not scroll to what has no place. The second
+        frame from now is the first that comes after a layout."""
+        self._show_key = key
+        if self._show_wait:
+            return
+        frames = [0]
+        def tick(_w, _clock):
+            frames[0] += 1
+            if frames[0] < 2:
+                return True
+            self._show_wait = False
+            for i in range(self.store.get_n_items()):
+                if self.store.get_item(i).key == self._show_key:
+                    self.view.scroll_to(i, Gtk.ListScrollFlags.NONE, None)
+                    break
+            return False
+        self._show_wait = True
+        self.view.add_tick_callback(tick)
+
+    def select_index(self, i):
+        n = self.store.get_n_items()
+        if n:
+            self.view.scroll_to(max(0, min(n - 1, i)), Gtk.ListScrollFlags.SELECT | Gtk.ListScrollFlags.FOCUS, None)
+
+    # ---- keys, and dragging a row to another place
+    def _key(self, _c, keyval, _code, state):
+        if keyval == Gdk.KEY_Escape and self.drag_cancel():
+            return True
+        return bool(self.on_key and self.on_key(keyval, state, self.sel.get_selected_item()))
+
+    def drag_cancel(self):
+        """Call off the drag that is under way (Escape). Returns whether there was one."""
+        d = self._drag
+        if d is None or not d["on"]:
+            return False
+        self._dragger.reset()                   # (its 'cancel' tidies up; once more here, in case it did not come)
+        self._drag_over()
+        return True
+
+    DRAG_FROM = 8           # pixels the mouse has to travel with the button down before a row is taken along
+    EDGE = 44               # pixels at the top and the foot of the list where a drag makes it scroll
+
+    def _row_at(self, x, y):
+        """The row (the box of a track) that is drawn at this place of the list, or None; and whether a button is there."""
+        w = self.view.pick(x, y, Gtk.PickFlags.DEFAULT)
+        button_ = False
+        while w is not None and w is not self.view:
+            if isinstance(w, Gtk.Button):
+                button_ = True
+            if getattr(w, "item", None) is not None and w.has_css_class("trow"):
+                return w, button_
+            w = w.get_parent()
+        return None, button_
+
+    def _drag_begin(self, g, x, y):
+        self._drag = None
+        dev = g.get_current_event_device()
+        touch = dev is not None and dev.get_source() == Gdk.InputSource.TOUCHSCREEN          # a finger scrolls the list
+        row, on_button = self._row_at(x, y)
+        if touch or row is None or on_button or self.store.get_n_items() < 2:
+            return
+        self._drag = {"key": row.item.key, "x": x, "y": y, "at": y, "on": False, "timer": 0}
+
+    def _drag_update(self, g, dx, dy):
+        d = self._drag
+        if d is None:
+            return
+        d["at"] = d["y"] + dy
+        if not d["on"]:
+            if dx * dx + dy * dy < self.DRAG_FROM ** 2:
+                return
+            d["on"] = True
+            g.set_state(Gtk.EventSequenceState.CLAIMED)           # from here on it is a move: the click that began it selects nothing more and plays nothing
+            # Nothing in the list counts as pointed at while a row is carried: no row lights up, no hover text comes. And GTK needs
+            # it so: the row the button went down on leaves the screen when the list scrolls, GTK (4.14) then looks for what is
+            # under the pointer instead, and at the button's coming up takes that for what was pressed ("Broken accounting of
+            # active state", four times). With nothing in the list to find, it comes out right. The drag itself goes on: the
+            # pointer belongs to the list for as long as the button is down.
+            self.view.set_can_target(False)
+            self.view.set_cursor(Gdk.Cursor.new_from_name("grabbing", None))
+            for row in self.rows.get(d["key"], ()):
+                row.add_css_class("dragging")
+            d["timer"] = GLib.timeout_add(30, self._drag_scroll)
+        self._drag_show()
+
+    def _drag_target(self):
+        """(the row the pointer is over or nearest to, True when it is over that row's lower half), or (None, False)."""
+        d, best = self._drag, None
+        for rows in self.rows.values():
+            for row in rows:
+                cell = row.get_parent()
+                while cell is not None and cell.get_parent() is not self.view:        # the list's own wrapper around a row
+                    cell = cell.get_parent()
+                ok, b = (cell or row).compute_bounds(self.view)
+                if not ok or row.item is None:
+                    continue
+                top, h = b.get_y(), b.get_height()
+                dist = 0 if top <= d["at"] < top + h else min(abs(d["at"] - top), abs(d["at"] - top - h))
+                if best is None or dist < best[0]:
+                    best = (dist, row, cell or row, d["at"] >= top + h / 2)
+        return (best[1], best[2], best[3]) if best else (None, None, False)
+
+    def _drag_show(self):
+        """Draw the line where the dragged row would land."""
+        row, cell, below = self._drag_target()
+        mark = (cell, "drop-after" if below else "drop-before") if row is not None and row.item.key != self._drag["key"] else None
+        if mark != self._mark_at:
+            if self._mark_at is not None:
+                self._mark_at[0].remove_css_class(self._mark_at[1])
+            self._mark_at = mark
+            if mark is not None:
+                mark[0].add_css_class(mark[1])
+        self._drag["to"] = (row.item.key, below) if row is not None else None
+
+    def _drag_scroll(self):
+        """While a row is held near the top or the foot of the list, the list scrolls under it."""
+        d = self._drag
+        if d is None or not d["on"]:
+            return False
+        adj, h = self.get_vadjustment(), self.view.get_height()
+        near = (self.EDGE - d["at"]) if d["at"] < self.EDGE else ((d["at"] - (h - self.EDGE)) if d["at"] > h - self.EDGE else 0)
+        if near > 0:
+            step = (3 + min(1.0, near / self.EDGE) * 15) * (-1 if d["at"] < self.EDGE else 1)
+            to = max(adj.get_lower(), min(adj.get_upper() - adj.get_page_size(), adj.get_value() + step))
+            if to != adj.get_value():
+                adj.set_value(to)
+                self._drag_show()
+        return True
+
+    def _drag_end(self, g, dx, dy):
+        d = self._drag
+        if d is None or not d["on"]:
+            self._drag = None
+            return
+        d["at"] = d["y"] + dy
+        self._drag_show()
+        to, key = d.get("to"), d["key"]
+        self._drag_over()
+        if to is None or to[0] == key:
+            return
+        keys = self.keys()
+        i = keys.index(to[0]) + (1 if to[1] else 0)
+        # once the mouse button's coming up has been dealt with everywhere: the row it went down on is taken out of the list by this
+        GLib.idle_add(lambda: self.on_move(key, keys[i] if i < len(keys) else None) and False)
+
+    def _drag_over(self):
+        """A drag has ended, one way or another: everything it changed on screen is put back."""
+        d, self._drag = self._drag, None
+        if self._mark_at is not None:
+            self._mark_at[0].remove_css_class(self._mark_at[1]); self._mark_at = None
+        if d is not None:
+            if d["timer"]:
+                GLib.source_remove(d["timer"])
+            self.view.set_can_target(True)
+            self.view.set_cursor(None)
+            for rows in self.rows.values():
+                for row in rows:
+                    row.remove_css_class("dragging")
 
     def tracks(self):
         return [self.store.get_item(i).d for i in range(self.store.get_n_items())]
@@ -1017,6 +1361,9 @@ class TrackList(Gtk.ScrolledWindow):
                 unbind_cover(row.cover); row.cover.set_texture(self.app.art.placeholder(t.get("title") or "?"))
         self.rows.setdefault(it.key, set()).add(row)
         self._mark(row, it.key == self.current_key)
+        if self.on_move is not None:            # a row that scrolls back into view while it is being dragged is still the dragged one; any other is not
+            d = self._drag
+            (row.add_css_class if d is not None and d["on"] and it.key == d["key"] else row.remove_css_class)("dragging")
 
     def _unbind(self, _f, li):
         row, it = li.get_child(), li.get_item()

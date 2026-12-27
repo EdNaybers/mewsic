@@ -1025,7 +1025,7 @@ class ListPage(Gtk.Box):
         dur = sum(t.get("duration") or 0 for t in tracks)
         none = " · no songs match" if kind == "search" else ("" if kind == "smart" and id == "loved" else " · nothing here yet")
         self.head.sub.set_label(f"{sub} · {len(tracks)} tracks · {fmt_long(dur)}" if tracks else (sub + none if sub else "Nothing found"))
-        self.acts.prepend(button("plus", tip="Add all of these to the end of the queue", css="round", cb=lambda: (core.enqueue(self.cur.tracks()), core.notify(f"Added {len(self.cur.tracks())} tracks to the queue", "ok"))))
+        self.acts.prepend(button("plus", tip="Add all of these to the end of the queue", css="round", cb=lambda: (core.enqueue(self.cur.tracks()), core.notify(f"Added {len(self.cur.tracks())} tracks to the queue", "ok", core.undo_offer()))))
         self.acts.prepend(button("play", "Play", tip="Play this list from the top", css=("go", "pill"), cb=lambda: core.play_tracks(self.cur.tracks(), source=self.key())))
         self.cur.set_tracks(tracks)
         (self.slist if self.cur is self.list else self.list).set_tracks([])
@@ -1065,8 +1065,9 @@ class QueuePage(Gtk.Box):
         acts.append(button("dice", "Add random albums", tip="Pick a few albums at random from your library and add them, whole, to the end of the queue", css="pill", cb=lambda: core.play_random_albums(append=True)))
         acts.append(button("shuffle", "Shuffle tracks", tip="Mix all tracks still to come, once.\nThe track playing now is not touched.", css="pill", cb=lambda: core.shuffle_queue(False)))
         acts.append(button("shuffle-albums", "Shuffle albums", tip="Put the albums still to come in a random order, once.\nEach album stays whole and plays from its first track to its last. The album playing now is finished first.", css="pill", cb=lambda: core.shuffle_queue(True)))
+        self.b_undo = button("undo", tip="", css="round", cb=core.undo); acts.append(self.b_undo)
         acts.append(button("save", tip="Save the queue as a playlist", css="round", cb=lambda: app.save_as_playlist([i["t"]["id"] for i in core.shown()], "Queue")))
-        acts.append(button("clear", tip="Clear the queue: takes every track off this list and stops. Nothing is deleted, your music files stay where they are.", css="round", cb=core.clear))
+        acts.append(button("clear", tip="Clear the queue: takes every track off this list and stops. Nothing is deleted, your music files stay where they are, and Undo brings the list back.", css="round", cb=core.clear))
         self.endless = Gtk.DropDown.new_from_strings(["When the queue ends: stop", "When the queue ends: add a random album", "When the queue ends: add random tracks"])
         named_choice(self.endless, "Queue")
         self.endless.set_tooltip_text("Keep going: what Mewsic does when the queue runs out")
@@ -1074,7 +1075,17 @@ class QueuePage(Gtk.Box):
         self.endless.connect("notify::selected", lambda d, _p: core.settings.set("endless", ["off", "album", "tracks"][d.get_selected()]))
         acts.append(self.endless)
         self.head.append(acts); self.append(self.head)
-        self.list = TrackList(app, kind="queue", show_cover=True, on_activate=lambda pos, it: core.play_qid(it.key), menu_fn=self._menu)
+        # one line under the heading: how a track is moved, and what a move changes (the queue itself, or with Shuffle on only the shuffled order)
+        self.note = Gtk.Box(spacing=8); self.note.add_css_class("queue-note")
+        self.note_icon = icon("shuffle", 13); self.note_icon.set_valign(Gtk.Align.START); self.note_icon.set_margin_top(2)
+        self.note_text = label("", css=("dim", "small"), wrap=True); self.note_text.set_hexpand(True)
+        self.b_keep = button(text="Keep this order", tip="Make the order you see here the queue's own, and switch Shuffle off.\nNothing moves. It only stays this way, and from then on a move changes the queue itself.", cb=core.keep_order)
+        self.b_keep.set_valign(Gtk.Align.CENTER)
+        for w in (self.note_icon, self.note_text, self.b_keep):
+            self.note.append(w)
+        self.append(self.note)
+        self.list = TrackList(app, kind="queue", show_cover=True, on_activate=lambda pos, it: core.play_qid(it.key), menu_fn=self._menu,
+                              on_move=lambda key, before: (core.move_before(key, before), self.list.select_key(key)), on_key=self._key)
         self.list.set_size_request(-1, 88)     # in the lowest window the list gives up height before the page as a whole has to be scrolled
         self.empty = label("The queue is empty.\nPick an album, or press Play for a few random albums.", css="empty", xalign=0.5, wrap=True); self.empty.set_justify(Gtk.Justification.CENTER); self.empty.set_vexpand(True)
         self.stack = Gtk.Stack(); self.stack.add_named(self.list, "list"); self.stack.add_named(self.empty, "empty"); self.append(self.stack)
@@ -1083,10 +1094,46 @@ class QueuePage(Gtk.Box):
     def _menu(self, w, it, x, y):
         core = self.app.core
         i, c = core.shown_index(it.key), core.shown_index(core.cur)
-        self.app.menu_tracks(w, [it.d], x, y, queue=False, extra=[None, ("Play this now", "play", lambda: core.play_qid(it.key)),
-            ("Move up", "up", lambda: core.move(it.key, i - 1)), ("Move down", "down", lambda: core.move(it.key, i + 1)),
-            ("Play right after the current track", "next", lambda: core.move(it.key, c + (0 if i < c else 1))),
-            ("Remove from the queue", "close", lambda: core.remove([it.key]))])
+        mixed = bool(core.settings.get("shuffle"))
+        keep = lambda: self.list.select_key(it.key, focus=False)
+        nxt = f"{it.d.get('title') or 'The track'} plays right after the track that is playing now." + (" That changes the shuffled order only." if mixed else "")
+        self.app.menu_tracks(w, [it.d], x, y, queue=False, extra=[None, ("Play this now", "play", lambda: core.play_qid(it.key))]
+            + (["SHUFFLE IS ON: A MOVE CHANGES THE SHUFFLED ORDER ONLY"] if mixed else [])
+            + [("Move up  (Alt+Up)", "up", lambda: (core.move(it.key, i - 1), keep())), ("Move down  (Alt+Down)", "down", lambda: (core.move(it.key, i + 1), keep())),
+               ("Play right after the current track", "next", lambda: (core.move(it.key, c + (0 if i < c else 1), say=nxt), keep())),
+               ("Remove from the queue  (Delete)", "close", lambda: core.remove([it.key]))])
+
+    def _key(self, keyval, state, it):
+        """Keys in the list: Alt+Up and Alt+Down move the selected track, Delete takes it out of the queue."""
+        mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SHIFT_MASK | Gdk.ModifierType.SUPER_MASK)
+        if it is None:
+            return False
+        core = self.app.core
+        i = core.shown_index(it.key)
+        if mods == Gdk.ModifierType.ALT_MASK and keyval in (Gdk.KEY_Up, Gdk.KEY_KP_Up, Gdk.KEY_Down, Gdk.KEY_KP_Down):
+            core.move(it.key, i + (-1 if keyval in (Gdk.KEY_Up, Gdk.KEY_KP_Up) else 1))
+            self.list.select_key(it.key)
+            return True
+        if not mods and keyval in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete):
+            core.remove([it.key])
+            self.list.select_index(i)
+            return True
+        return False
+
+    def _sync_edit(self):
+        """The Undo button and the line under the heading."""
+        core = self.app.core
+        what, mixed = core.undo_what(), bool(core.settings.get("shuffle"))
+        self.b_undo.set_sensitive(bool(what))
+        self.b_undo.set_tooltip_text(f"Undo {what}  (Ctrl+Z)" if what else "Undo: takes back the last change you made to the queue (a move, a removal, an addition, Clear, a shuffle).\nThere is nothing to undo right now.")
+        self.note.set_visible(bool(core.items))
+        self.note_icon.set_visible(mixed); self.b_keep.set_visible(mixed)
+        keep_going = ["off", "album", "tracks"].index(core.settings.get("endless") or "off")
+        if self.endless.get_selected() != keep_going:          # chosen in Settings meanwhile: the list here says the same
+            self.endless.set_selected(keep_going)
+        how = "Drag a track to move it, or select it and press Alt+Up or Alt+Down. "
+        self.note_text.set_label(how + ("Shuffle is on: a move changes only this shuffled order, and the queue's own order comes back when Shuffle goes off." if mixed else
+                                        "Shuffle is off: a move changes the queue itself."))
 
     def show(self, **_):
         GLib.idle_add(self._shown)
@@ -1104,7 +1151,12 @@ class QueuePage(Gtk.Box):
             return
         self._stale = False
         items = core.shown()
-        self.list.set_tracks([i["t"] for i in items], keys=[i["qid"] for i in items])
+        tracks, keys = [i["t"] for i in items], [i["qid"] for i in items]
+        if items and self.list.store.get_n_items():         # an edit of the list that is showing: the rows that stay keep their places on screen
+            self.list.update(tracks, keys)
+        else:
+            self.list.set_tracks(tracks, keys=keys)
+        self._sync_edit()
         dur = sum(i["t"].get("duration") or 0 for i in items)
         self.head.sub.set_label(f"{len(items)} tracks · {fmt_long(dur)}" + (" · shuffled order" if core.settings.get("shuffle") and items else "") if items else "Nothing queued")
         self.stack.set_visible_child_name("list" if items else "empty")

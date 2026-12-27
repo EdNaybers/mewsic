@@ -118,7 +118,7 @@ function Run-Py($name, $console, $script, $extraArgs, $timeoutSec, $envExtra, $r
         return (Run-Py $name $console $script $extraArgs $timeoutSec $envExtra $resultsDir $true)
     }
     Say "  ${name}: $pass passed, $fail failed, exit $code, $secs s"
-    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |drawing speed:|scrollbar:|for comparison:).*$")) { Say "    $($m.Value.Trim())" }
+    foreach ($m in [regex]::Matches($text, "(?m)^(FAIL |NOTE |MEASURED |drawing speed:|scrollbar:|for comparison:).*$")) { Say "    $($m.Value.Trim())" }
     $script:passes += $pass
     foreach ($m in [regex]::Matches($text, "(?m)^FAIL (.*)$")) { [void]$script:fails.Add("${name}: " + $m.Groups[1].Value.Trim()) }
     foreach ($m in [regex]::Matches($text, "(?m)^NOTE (.*)$")) { [void]$script:notes.Add("${name}: " + $m.Groups[1].Value.Trim()) }
@@ -206,6 +206,9 @@ $null = Run-Py "t_onlyone" $console "$here\t_onlyone.py" "" 180 @{ MEWSIC_DATA =
 $null = Run-Py "t_keep" $console "$here\t_keep.py" "" 420 @{} $r
 $null = Run-Py "t_ends" $console "$here\t_ends.py" "" 600 @{} $r
 $null = Run-Py "t_queue" $console "$here\t_queue.py" "" 480 @{} $r
+# 2.2: moving tracks in the queue and Undo; the sleep timer (after this track, after this album, after a time), with the real engine
+$null = Run-Py "t_edit" $console "$here\t_edit.py" "" 300 @{} $r
+$null = Run-Py "t_sleep" $console "$here\t_sleep.py" "" 600 @{} $r
 $null = Run-Py "t_check" $console "$here\t_check.py" "" 900 @{} $r
 $null = Run-Py "t_light" $console "$here\t_light.py" "" 420 @{} $r
 $null = Run-Py "t_stress" $console "$here\t_stress.py" "" 900 @{} $r
@@ -227,6 +230,21 @@ $e = @{ MEWSIC_DATA = "$work\ui-data" } + $sinkEnv
 Seed-Data "$work\ui-data" @{}
 $null = Run-Py "t_ui" $console "$here\t_ui.py" "" 300 $e $r
 if (Test-Path "$work\ui-data\mewsic.log") { Copy-Item "$work\ui-data\mewsic.log" "$r\mewsic.log" }
+
+# 2.2 in the window, with the real mouse and keyboard: the sleep timer's list, moving tracks in the queue, a click right after a
+# menu, the compact player. Then Mewsic is started once more on what that run left behind: it comes up as the compact player.
+# The third run only measures the clicks after a menu, with closed popovers kept from hearing the pointer (which is how Mewsic
+# runs on X11; see quiet_when_closed in mew\widgets.py), so that both ways can be compared on Windows.
+Group "the window, 2.2: sleep timer, moving tracks, compact player"
+$r = Join-Path $Results "compact"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+$e = @{ MEWSIC_DATA = "$work\compact-data" } + $sinkEnv
+Seed-Data "$work\compact-data" @{}
+$null = Run-Py "t_compact" $console "$here\t_compact.py" "" 300 $e $r
+$null = Run-Py "t_compact_start" $console "$here\t_compact.py" "--start" 180 $e $r
+if (Test-Path "$work\compact-data\mewsic.log") { Copy-Item "$work\compact-data\mewsic.log" "$r\mewsic.log" }
+$e = @{ MEWSIC_DATA = "$work\compact-menu-data"; MEWSIC_QUIET_POPOVERS = "1" } + $sinkEnv
+Seed-Data "$work\compact-menu-data" @{}
+$null = Run-Py "t_compact_menu_quiet" $console "$here\t_compact.py" "--menu" 180 $e $r
 
 # ---------------------------------------------------------------------------------------------- the very first start
 Group "the very first start on a computer: the welcome"
@@ -561,6 +579,10 @@ foreach ($scaling in @(@(150, 2), @(125, 1), @(175, 3))) {
     if ($pct -eq 150) {
         $r = Join-Path $Results "first150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
         $null = Run-Py "t_first_150" $console "$here\t_first.py" "" 240 (@{ MEWSIC_DATA = "$work\first150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
+        # the compact player, the sleep timer's list and the queue's drag at this size
+        $r = Join-Path $Results "compact150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+        Seed-Data "$work\compact150-data" @{}
+        $null = Run-Py "t_compact_150" $console "$here\t_compact.py" "" 300 (@{ MEWSIC_DATA = "$work\compact150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
         if (Test-Path "$work\mesa\Mewsic\mewsic-console.exe") {
             # once more with OpenGL drawn in software, so that MilkDrop is seen at this size as well
             # (the window itself is drawn by the processor on Windows either way: GTK 4.24 keeps its OpenGL drawing switched off there)
