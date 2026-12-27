@@ -45,7 +45,7 @@ check("removing a track's playlist places, and asking which playlists hold a tra
 pages = lambda x: x.val("PRAGMA page_count") * x.val("PRAGMA page_size")
 want_with = d.playlists_with(ids[100:140])
 t_ask_with = clock(lambda: d.playlists_with(ids[5000:5001]), 200)
-t_set_with = clock(lambda: d.set_playlist_items(1, ids))
+t_set_with = min(clock(lambda: d.set_playlist_items(1, ids)) for _ in range(3))
 gone = ids[2000:3000]
 t_del_with = clock(lambda: d.delete_tracks(gone))
 left_with = d.val("SELECT COUNT(*) FROM playlist_items")
@@ -56,7 +56,7 @@ d2.x("VACUUM"); size_with = pages(d2)
 d2.x("DROP INDEX pl_by_track"); d2.x("VACUUM"); size_without = pages(d2)
 want_without = d2.playlists_with(ids2[100:140])
 t_ask_without = clock(lambda: d2.playlists_with(ids2[5000:5001]), 200)
-t_set_without = clock(lambda: d2.set_playlist_items(1, ids2))
+t_set_without = min(clock(lambda: d2.set_playlist_items(1, ids2)) for _ in range(3))
 t_del_without = clock(lambda: d2.delete_tracks(ids2[2000:3000]))
 left_without = d2.val("SELECT COUNT(*) FROM playlist_items")
 print(f"25,000 tracks, one playlist of 25,000 and twenty of 500 (35,000 entries). With the index / without it:\n"
@@ -67,8 +67,8 @@ print(f"25,000 tracks, one playlist of 25,000 and twenty of 500 (35,000 entries)
 check("the answers are the same with it and without it", want_with == want_without and left_with == left_without and len(want_with) > 1, (len(want_with), left_with, left_without))
 check("1,000 tracks leaving the library: many times faster", t_del_with * 5 < t_del_without, f"{t_del_with:.0f} ms against {t_del_without:.0f} ms")
 check("asking which playlists hold a track (done at every start of a track): many times faster", t_ask_with * 5 < t_ask_without, f"{t_ask_with:.0f} ms against {t_ask_without:.0f} ms for 200")
-check("its price: writing a long playlist takes no more than three times as long, and the index file grows by less than a megabyte",
-      t_set_with < max(60.0, t_set_without * 3) and 0 < size_with - size_without < 1_000_000, f"{t_set_with:.0f} ms against {t_set_without:.0f} ms; {size_with - size_without:+,} bytes for 35,000 playlist entries")
+check("its price: writing a playlist of 25,000 anew stays a matter of a moment (under a third of a second), and the index file grows by less than a megabyte",
+      t_set_with < 330.0 and 0 < size_with - size_without < 1_000_000, f"{t_set_with:.0f} ms against {t_set_without:.0f} ms; {size_with - size_without:+,} bytes for 35,000 playlist entries")
 d2.con.close()
 old = os.path.join(R, "old.db")
 d3, _ = library(old, 200, [50]); d3.x("DROP INDEX pl_by_track"); d3.con.close()

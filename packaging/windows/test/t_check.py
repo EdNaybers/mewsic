@@ -50,7 +50,7 @@ plugs = [os.path.join(d, f) for d, _dn, fs in os.walk(os.path.join(BROKEN, "lib"
 for p in plugs:
     os.remove(p)
 ok(len(plugs) == 1 and os.path.exists(os.path.join(BROKEN, "Mewsic.exe")), "the copy is made, and the part that gives Mewsic its spectrum is taken out of it", str([os.path.basename(p) for p in plugs]))
-D = {k: os.path.join(R, k) for k in ("whole", "whole-seen", "broken", "broken-seen", "version")}
+D = {k: os.path.join(R, "data-" + k) for k in ("whole", "whole-seen", "broken", "broken-seen", "version")}
 for d in D.values():
     os.makedirs(d)
 code_w, out_w = with_console(ROOT, D["whole-seen"])
