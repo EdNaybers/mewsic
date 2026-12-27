@@ -3,7 +3,7 @@ import os, json, random
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, Gio, Pango
-from .widgets import (mark_on, named, named_choice, sized, wrap_row, PairLayout, label, button, icon, Cover, Item, TrackList, bind_album_cover, bind_album_cover_sized, bind_artist_cover, unbind_cover, fmt_time, fmt_long, fmt_format, clear, Menu,
+from .widgets import (seen, mark_on, named, named_choice, sized, wrap_row, PairLayout, label, button, icon, Cover, Item, TrackList, bind_album_cover, bind_album_cover_sized, bind_artist_cover, unbind_cover, fmt_time, fmt_long, fmt_format, clear, Menu,
                       chip_button, set_heart)
 from .core import SMART
 from . import genres
@@ -90,7 +90,7 @@ class AlbumGrid(Gtk.ScrolledWindow):
         """Give the tiles in and near the visible part their pictures; take them back from tiles that are far out of sight."""
         self._scan_id = 0
         h = self.get_height()
-        if self._released or not self.get_mapped() or h <= 0:
+        if self._released or not seen(self) or h <= 0:
             return False
         reach = max(160.0, h * 0.5)
         again = False

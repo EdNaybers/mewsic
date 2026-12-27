@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, plat, themes, loudness, genres, backup, uiscale
+from . import config, plat, themes, loudness, genres, backup, uiscale, place, pin
 from .core import Core, SMART
 from .art import ArtStore
 from .perf import Perf
@@ -155,7 +155,7 @@ class PlayerBar(Gtk.Box):
 
     def _tick(self):
         p = self.app.core.player
-        if not self.get_mapped():           # the compact player is showing: nothing here is looked at (see App._main_wakes for the way back)
+        if not widgets.seen(self):          # the compact player is showing: nothing here is looked at (see App._main_wakes for the way back)
             return True
         if self._sleep_word and time.monotonic() - self._sleep_at >= 1.0:        # the timer's word counts down by the minute
             self.sync_sleep()
@@ -242,6 +242,9 @@ class App(Gtk.Application):
             os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
         self.win = None
         self.compact = None         # the compact player's window, once it has been asked for
+        self._aside = None          # how the big window has stepped aside for it: "hide", "minimize", or None while it has not
+        self._aside_at = 0.0
+        self._wake_failed = False   # this desktop did not bring the minimized big window back when asked (this run)
         self._stale = set()         # what the big window was not told while the compact player stood in for it (see set_compact)
         self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
@@ -370,10 +373,13 @@ class App(Gtk.Application):
             self.win.connect("notify::suspended", lambda *_: self.cat.refresh())
         from . import welcome
         small = bool(self.core.settings.get("compact")) and not welcome.wanted(self.core)       # the compact player was showing when Mewsic closed
+        self.win.connect("notify::is-active", self._main_active)
         if small:
             self.win.realize()          # made, so that all of Mewsic can count on it, but not shown: the compact player comes up instead
+            self._aside = "hide"
+            plat.window_handle(self.win, hidden=True)       # (Windows: its number is learned while it is the only window there is)
         else:
-            self.win.present()
+            self._show_main()
         starts = self.core.settings.get("starts") or 0
         if starts < 2:
             self.core.settings.set("starts", starts + 1)
@@ -425,7 +431,131 @@ class App(Gtk.Application):
         """The window that is showing: the compact player, or the big one."""
         return self.compact if self.compact_on() else self.win
 
-    def set_compact(self, on):
+    # Where the windows stand. Windows and X11 desktops leave that to the program, so there Mewsic notes it when a window
+    # goes away and puts the window back there when it returns; on a Wayland desktop place.kind() is None and none of this
+    # does anything (the desktop places every window itself, and tells no program where).
+    def _note_place(self, which):
+        """Remember where the big window ("main") or the compact player stands. Written with the next save of the settings."""
+        if not place.kind() or self.win is None:
+            return
+        s = self.core.settings
+        if which == "main":
+            w = self.win
+            if not w.get_visible() or w.is_maximized() or w.is_fullscreen():
+                return                  # the place to keep is the one it has while it does not fill the screen
+            r = place.rect(w)
+            if r and place.seen(r):
+                s.set("window_pos", [int(r[0]), int(r[1])], save=False)
+        elif self.compact is not None and self.compact.get_visible():
+            r = place.rect(self.compact)
+            if r and place.seen(r):
+                s.set("compact_pos", [int(v) for v in r], save=False)
+
+    def _show_main(self, show=None):
+        """Bring the big window on screen: where it stood last time, on a desktop that lets a program say so."""
+        at = self.core.settings.get("window_pos") if place.kind() else None
+        if at and not place.seen((at[0], at[1]) + tuple(place.size(self.win))):
+            at = None                   # the screen it was on is gone, or the screens are arranged differently now
+        place.show_at(self.win, at, show or self.win.present, after=not self.win.is_maximized())
+
+    def _show_compact(self):
+        """Bring the compact player on screen: where it stood last time, or the first time down in the right corner of the
+        screen the big window is on. (On a Wayland desktop: wherever the desktop puts it.)"""
+        c, at, sz = self.compact, None, None
+        if place.kind():
+            c.realize()
+            sz = place.size(c)
+            saved = self.core.settings.get("compact_pos")
+            if saved and place.seen(saved):
+                at = place.held(saved, sz)              # by the corner of the screen it is nearest to: it may be higher now than it was then
+            if at is None:
+                at = place.corner(sz, near=place.rect(self.win), gap=round(20 * place.unit(c)))
+        place.show_at(c, at, c.present)
+        c.placed(at, sz)
+
+    def remake_compact(self):
+        """Pinned or not has been changed while the compact player shows: it is made anew as the other kind."""
+        if not self.compact_on():
+            return
+        old, self.compact = self.compact, None
+        self._note_place("compact")
+        old.destroy()
+        from .compact import CompactWindow
+        c = self.compact = CompactWindow(self, pinned=pin.can() and bool(self.core.settings.get("compact_top")))
+        c.set_track(self.core.current()); c.set_state(self.core.player.state); c.sync_sleep()
+        c.set_title(self.win.get_title() or "Mewsic")
+        self._show_compact()
+
+    # The big window out of the way, and back. Hidden, a window is gone for the desktop, and shown again it is a new one:
+    # the desktop puts it where it puts new windows. Windows and X11 let Mewsic put it back itself (see above). A Wayland
+    # desktop does not, but minimized instead of hidden the window keeps its place there, if the desktop then brings it
+    # back when Mewsic asks. COSMIC does (from late 2026 on); where it turns out not to, the window is shown anew as before.
+    def _aside_way(self):
+        forced = os.environ.get("MEWSIC_ASIDE")
+        if forced in ("hide", "minimize"):
+            return forced
+        if plat.WIN or place.kind() or self._wake_failed:
+            return "hide"
+        d = Gdk.Display.get_default()
+        if "Wayland" not in type(d).__name__ or "COSMIC" not in (os.environ.get("XDG_CURRENT_DESKTOP") or "").upper():
+            return "hide"               # (minimizing is nothing every Wayland desktop does: a tiling one leaves the window where it is)
+        stamp = self._desktop_stamp()
+        return "hide" if stamp and self.core.settings.get("wake_failed") == stamp else "minimize"
+
+    @staticmethod
+    def _desktop_stamp():
+        """What tells one installed version of COSMIC's window manager from the next: after an update the question whether it
+        brings a minimized window back is open again."""
+        try:
+            import shutil
+            path = shutil.which("cosmic-comp")
+            st = os.stat(path) if path else None
+            return f"{path}:{int(st.st_mtime)}:{st.st_size}" if st else ""
+        except OSError:
+            return ""
+
+    def _main_aside(self):
+        self._aside = self._aside_way()
+        self._aside_at = time.monotonic()
+        if self._aside == "minimize":
+            # It stays a window of the desktop's, but for Mewsic it is as good as hidden: nothing in it is drawn, measured
+            # or kept up to date while it is down there (widgets.seen).
+            self.win.mew_aside = True
+            self.cat.refresh()
+            self.win.minimize()
+        else:
+            self.win.set_visible(False)
+
+    def _main_active(self, *_):
+        """The big window has become the active one. While the compact player shows, that was the desktop's doing: someone
+        clicked Mewsic in the dock or picked it in the window switcher. Then the big window is what is wanted."""
+        if (self._aside == "minimize" and self.win is not None and self.win.is_active() and self.compact_on()
+                and time.monotonic() - self._aside_at > 0.7):
+            self.set_compact(False, by_desktop=True)
+
+    def _main_came(self):
+        """A moment after the minimized big window was asked back: is it there?"""
+        if self._gone or self.win is None or self.compact_on():
+            return False
+        s = self.win.get_surface()
+        front = self.win.is_active() or (s is not None and bool(s.get_state() & Gdk.ToplevelState.FOCUSED))
+        stamp = self._desktop_stamp()
+        if front:
+            if self.core.settings.get("wake_failed"):
+                self.core.settings.set("wake_failed", "")
+            return False
+        # This desktop does not bring a minimized window back for a program. Shown anew, it comes up (where the desktop puts
+        # new windows), and from now on it is hidden instead of minimized, until the desktop has been updated.
+        print("the minimized window did not come back when asked: shown anew, and hidden instead of minimized from here on", flush=True)
+        self._wake_failed = True
+        if stamp:
+            self.core.settings.set("wake_failed", stamp)
+        self.win.set_visible(False)
+        self.win.set_visible(True)
+        self.win.present()
+        return False
+
+    def set_compact(self, on, by_desktop=False):
         """Show the compact player in place of the big window, or the big window again.
 
         Both are looks at the same Mewsic: one queue, one sound engine, and what plays goes on playing through the change.
@@ -450,20 +580,37 @@ class App(Gtk.Application):
                     self.pages[k].grid.hidden()
             if self.art.bg_left():
                 self.art.stop_ahead(); self._stale.add("covers")
+            want = pin.can() and bool(self.core.settings.get("compact_top"))
+            if self.compact is not None and self.compact.pinned != want:
+                c, self.compact = self.compact, None
+                c.destroy()
             if self.compact is None:
                 from .compact import CompactWindow
-                self.compact = CompactWindow(self)
+                self.compact = CompactWindow(self, pinned=want)
             c = self.compact
             c.set_track(self.core.current()); c.set_state(self.core.player.state); c.sync_sleep()
             c.set_title(self.win.get_title() or "Mewsic")
             c.notice.set_reveal_child(False)
-            c.present()
-            self.win.set_visible(False)
+            self._note_place("main")
+            self._show_compact()
+            self._main_aside()
         else:
-            self.compact.set_visible(False)
-            self.win.set_visible(True)
-            self._main_wakes()
-            self.win.present()
+            self._note_place("compact")
+            way, self._aside = self._aside, None
+            if way == "minimize":
+                self.compact.set_visible(False)
+                self.win.mew_aside = False
+                self.win.unminimize()           # (GTK would otherwise minimize it again whenever it is shown anew)
+                self.cat.refresh()
+                self._main_wakes()
+                if not by_desktop:              # (when the desktop brought it back, it is there already)
+                    if not os.environ.get("MEWSIC_TEST_NOWAKE"):        # (tests: a desktop that does not bring it back)
+                        self.win.present()
+                    GLib.timeout_add(600, self._main_came)
+            else:
+                self._show_main(lambda: (self.compact.set_visible(False), self.win.set_visible(True)))
+                self._main_wakes()
+                self.win.present()
         self.core.settings.set("compact", on)
 
     def _main_wakes(self):
@@ -1186,6 +1333,8 @@ class App(Gtk.Application):
             # the Linux desktop's media controls show these too (Windows' panel has none of the three); a volume slider being
             # dragged is one message, not fifty
             self._remotes_due = GLib.timeout_add(150, lambda: setattr(self, "_remotes_due", 0) or self._remotes_changed() or False)
+        if key == "compact_top" and self.compact is not None:
+            self.compact.sync_top()
         if key == "theme":
             self._by_hand = self.core.started
             w = getattr(self, "_settings_win", None)
@@ -1289,6 +1438,7 @@ class App(Gtk.Application):
         if getattr(self, "_closed", False):
             return False
         self._closed = self._gone = True
+        self._note_place("compact" if self.compact_on() else "main")
         if self.compact is not None:
             c, self.compact = self.compact, None
             c.destroy()

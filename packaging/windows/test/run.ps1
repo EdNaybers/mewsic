@@ -246,6 +246,17 @@ $e = @{ MEWSIC_DATA = "$work\compact-menu-data"; MEWSIC_QUIET_POPOVERS = "1" } +
 Seed-Data "$work\compact-menu-data" @{}
 $null = Run-Py "t_compact_menu_quiet" $console "$here\t_compact.py" "--menu" 180 $e $r
 
+# ---------------------------------------------------------------------------------------------- 2.2.1: where the windows stand
+# Three starts on one data folder: the tour (both windows are moved, the compact player keeps its corner and stays on top),
+# then a start that finds the big window where it stood, then one as the compact player, where that stood.
+Group "the window, 2.2.1: where the windows stand, and the compact player on top"
+$r = Join-Path $Results "place"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+$e = @{ MEWSIC_DATA = "$work\place-data" } + $sinkEnv
+$null = Run-Py "t_place" $console "$here\t_place.py" "" 180 $e $r
+$null = Run-Py "t_place_start" $console "$here\t_place.py" "--start" 120 $e $r
+$null = Run-Py "t_place_small" $console "$here\t_place.py" "--small" 120 $e $r
+if (Test-Path "$work\place-data\mewsic.log") { Copy-Item "$work\place-data\mewsic.log" "$r\mewsic.log" }
+
 # ---------------------------------------------------------------------------------------------- the very first start
 Group "the very first start on a computer: the welcome"
 $r = Join-Path $Results "first"; New-Item -ItemType Directory -Force -Path $r | Out-Null
@@ -588,6 +599,10 @@ foreach ($scaling in @(@(150, 2), @(125, 1), @(175, 3))) {
         $r = Join-Path $Results "compact150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
         Seed-Data "$work\compact150-data" @{}
         $null = Run-Py "t_compact_150" $console "$here\t_compact.py" "" 300 (@{ MEWSIC_DATA = "$work\compact150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
+        # where the windows stand, at this size (the corner's distance and the windows' sizes are 1.5 times as many dots)
+        $r = Join-Path $Results "place150"; New-Item -ItemType Directory -Force -Path $r | Out-Null
+        $null = Run-Py "t_place_150" $console "$here\t_place.py" "" 180 (@{ MEWSIC_DATA = "$work\place150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
+        $null = Run-Py "t_place_150_start" $console "$here\t_place.py" "--start" 120 (@{ MEWSIC_DATA = "$work\place150-data"; MEWSIC_TEST_SCALED = "150" } + $sinkEnv) $r
         if (Test-Path "$work\mesa\Mewsic\mewsic-console.exe") {
             # once more with OpenGL drawn in software, so that MilkDrop is seen at this size as well
             # (the window itself is drawn by the processor on Windows either way: GTK 4.24 keeps its OpenGL drawing switched off there)

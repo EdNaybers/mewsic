@@ -32,3 +32,23 @@ sha256 of the files as delivered with Mewsic 1.1
   69734dcc809c5db6c0091e971298a36d6a09b76a482d3fabd9996aa25ba48152  libprojectM-4-gles.so
 
 License: GNU Lesser General Public License 2.1 (LGPL-2.1.txt). You may replace these files with your own build.
+
+
+libgtk4-layer-shell.so.0
+========================
+
+gtk4-layer-shell 1.3.0 by Sophie Winter and contributors. MIT License: MIT-gtk4-layer-shell.txt beside this file.
+https://github.com/wmww/gtk4-layer-shell  tag v1.3.0  (commit 1c963c5), unchanged.
+
+Mewsic uses it on Wayland desktops that have "layer shell" (COSMIC, KDE Plasma, Sway, Hyprland and others) to pin the
+compact player to the screen: on top of other windows, at a place it keeps (mew/pin.py says how). A copy that the system
+itself has installed (packages libgtk4-layer-shell0 or gtk4-layer-shell) is used in place of this one when there is one.
+Ubuntu 24.04 and Pop!_OS 24.04 have no such package, which is why Mewsic brings its own. Without either, or on a desktop
+without layer shell (GNOME), the compact player is an ordinary window and nothing else changes.
+
+How it was built, on Ubuntu 24.04 with libgtk-4-dev, wayland-protocols and meson installed:
+    meson setup build -Dintrospection=false -Dvapi=false -Dexamples=false -Dtests=false -Ddocs=false -Dsmoke-tests=false --buildtype=release
+    ninja -C build
+    strip -s build/src/libgtk4-layer-shell.so.1.3.0        (this file, under the name the system would give it)
+It needs GTK 4.10.5 or newer and glibc 2.34 or newer, and nothing that GTK does not need already. It is for x86-64
+processors; on others, Mewsic uses the system's copy or does without.

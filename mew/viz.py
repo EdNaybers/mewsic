@@ -611,6 +611,47 @@ WAVE_SCENES = {"planet", "graph"}       # the scenes that draw the waveform itse
 SETTLE = 0.25            # seconds a new size has to stay the same before the picture is made at it
 
 
+WIDEST = 2.4            # the picture is never wider than this many times its height (screens sold as 21:9 are 2.37 to 2.4 times as wide as high)
+
+
+def picture(width, height):
+    """The size of the visualizer's picture in an area of this size: all of the area, unless that is narrower than a square
+    or wider than WIDEST. Then the picture is the largest of those two shapes that fits, and the rest stays empty. The
+    scenes are drawn for a screen's shape; in a tall strip or a long ribbon they are pulled out of it."""
+    if width <= 0 or height <= 0:
+        return width, height
+    if width < height:
+        return width, width
+    if width > height * WIDEST:
+        return int(height * WIDEST), height
+    return width, height
+
+
+class Shape(Gtk.LayoutManager):
+    """Gives a widget's one child the picture's size (see picture), in the middle of the room there is."""
+    __gtype_name__ = "MewVizShape"
+
+    def do_get_request_mode(self, _w):
+        return Gtk.SizeRequestMode.CONSTANT_SIZE
+
+    def do_measure(self, w, orientation, _for_size):
+        c = w.get_first_child()
+        if c is None or not c.should_layout():
+            return 0, 0, -1, -1
+        low, nat = c.measure(orientation, -1)[:2]
+        return low, nat, -1, -1
+
+    def do_allocate(self, w, width, height, _baseline):
+        c = w.get_first_child()
+        if c is None or not c.should_layout():
+            return
+        pw, ph = picture(width, height)
+        move = None
+        if (pw, ph) != (width, height):
+            move = Gsk.Transform.new().translate(Graphene.Point().init((width - pw) // 2, (height - ph) // 2))
+        c.allocate(pw, ph, -1, move)
+
+
 class VizWidget(Gtk.Widget):
     __gtype_name__ = "MewViz"
 

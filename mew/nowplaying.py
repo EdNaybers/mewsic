@@ -7,7 +7,7 @@ gi.require_version("Graphene", "1.0")
 from gi.repository import Gtk, Gdk, GLib, Graphene
 from . import lyrics as L, online, plat, player as P
 from .widgets import mark_on, set_heart, add_button, allow_add, named_choice, PairLayout, zpx, wrap_row, label, button, icon, Cover, bind_album_cover, bind_album_cover_sized, unbind_cover, fmt_format, clear
-from .viz import VizWidget, SCENES, SCENE_IDS
+from .viz import VizWidget, Shape, SCENES, SCENE_IDS
 from . import milkdrop as MD
 from .milkmenu import MilkMenu
 from .vizfav import FavControl
@@ -106,11 +106,14 @@ class NowPlaying(Gtk.Box):
         self.cap = label("", css="viz-caption"); self.cap.set_halign(Gtk.Align.START); self.cap.set_valign(Gtk.Align.END)
         self.cap.set_margin_start(18); self.cap.set_margin_bottom(14); self.cap.set_margin_end(18); self.cap.set_can_target(False); self.cap.set_visible(False)
         ov.add_overlay(self.cap)
-        frame = Gtk.Box(); frame.add_css_class("viz-frame"); frame.set_overflow(Gtk.Overflow.HIDDEN); frame.append(ov); frame.set_margin_end(10); frame.set_margin_bottom(4)
-        self.viz_frame = frame; self.viz_over = ov
+        frame = Gtk.Box(); frame.add_css_class("viz-frame"); frame.set_overflow(Gtk.Overflow.HIDDEN); frame.append(ov)
+        # the picture keeps a shape between a square and a wide screen's, in the middle of whatever room the window leaves it
+        room = Gtk.Box(hexpand=True, vexpand=True); room.add_css_class("viz-room"); room.set_layout_manager(Shape()); room.append(frame)
+        room.set_margin_end(10); room.set_margin_bottom(4)
+        self.viz_frame = frame; self.viz_room = room; self.viz_over = ov
         if self.mc:
             self.mc.listeners.append(lambda rel: (self.scene_id == "milk" and self._caption(self.mc.name(rel), 3.5), self._heart_sync()))
-        self.stack.add_named(frame, "viz")
+        self.stack.add_named(room, "viz")
         right.append(self.stack)
         self.lyr_src = label("", css=("dim", "small")); self.lyr_src.set_margin_bottom(4); right.append(self.lyr_src)
         self.append(right)
@@ -502,10 +505,11 @@ class NowPlaying(Gtk.Box):
         for w in (app.side, app.notice, app.bar, self.left, self.tools, self.lyr_src):
             w.set_visible(not on)
         self.viz.fullscreen = on
-        (self.viz_frame.add_css_class if on else self.viz_frame.remove_css_class)("full")
+        for w in (self.viz_frame, self.viz_room):
+            (w.add_css_class if on else w.remove_css_class)("full")
         self.get_layout_manager().gap = 0 if on else 26
         for m in ("set_margin_end", "set_margin_bottom"):
-            getattr(self.viz_frame, m)(0 if on else (10 if m == "set_margin_end" else 4))
+            getattr(self.viz_room, m)(0 if on else (10 if m == "set_margin_end" else 4))
         (app.stack.remove_css_class if on else app.stack.add_css_class)("content")
         (app.room.add_css_class if on else app.room.remove_css_class)("full")
         if on:

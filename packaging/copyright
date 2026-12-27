@@ -11,7 +11,13 @@ License: PolyForm-Noncommercial-1.0.0
  .
  Required Notice: Mewsic, copyright (c) 2026 Ed Naybers (https://github.com/EdNaybers/mewsic)
 
-Files: usr/lib/x86_64-linux-gnu/mewsic-player/*
+Files: usr/lib/x86_64-linux-gnu/mewsic-player/libgtk4-layer-shell.so.0
+Copyright: 2023-2025 Sophie Winter and contributors
+License: Expat
+ gtk4-layer-shell 1.3.0, built from its unchanged source.
+ See /usr/share/doc/mewsic-player/MIT-gtk4-layer-shell.txt for the full text.
+
+Files: usr/lib/x86_64-linux-gnu/mewsic-player/libprojectM*
 Copyright: 2003-2026 projectM Team
 License: LGPL-2.1
  projectM 4.1.8 with two small changes. The complete source is attached to every

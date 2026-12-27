@@ -3,7 +3,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import config, plat, themes, loudness, backup, welcome, uiscale, player as P
+from . import config, plat, themes, loudness, backup, welcome, uiscale, place, pin, player as P
 from .edges import Edges, SIDE
 from .widgets import named, named_choice, described, label, button, clear, fmt_long
 
@@ -293,6 +293,22 @@ class SettingsWindow(Gtk.Window):
         self.later(lambda: (app.art.copies(), app.art.unused()), counted)
         self._sync_look()
         self.switch("covers_ahead", "Make the copies ahead of time", "In the background, a little after Mewsic starts, so the walls open at once. Off: a cover's copy is made when you first come across it, which takes a moment each time.")
+        self.section("Compact player")
+        how = "The button with the small window in the top bar, or Ctrl+M, puts a small player in place of this window; the same again brings this one back. "
+        if pin.can():
+            self.switch("compact_top", "Pin it to the screen", how + "Pinned, it lies on top of other windows, down in the right corner of the screen at first and "
+                        "wherever you drag it afterwards, and it is there again the next time. Right-click it for the way back to the corner. "
+                        "Off: an ordinary window, which the desktop places. The pin in the compact player's own top row is the same switch.")
+        elif place.tops():
+            self.switch("compact_top", "Keep it on top", how + "On top, other windows cannot cover it. It starts down in the right corner of the screen and comes back "
+                        "wherever you leave it; this window, too, comes back where it stood. The pin in the compact player's own top row is the same switch.")
+        elif place.kind():
+            self.row("Where it stands", how + "It starts down in the right corner of the screen and comes back wherever you leave it; this window, too, comes back where it stood. "
+                     "This desktop has no way for a program to keep its window on top.")
+        else:
+            self.row("Where it stands", how + "This desktop places every window itself: Mewsic can neither say where its windows go nor keep one on top here"
+                     + (" (the desktop's own menu for a window may have \"Always on top\" or \"Sticky\")." if not plat.WIN else "."))
+
         self.section("Online lookups")
         self.row("What gets sent", "Only names: artist, album and track title (plus track length for lyrics); for the genre lookup on the Genres page, artist names. Nothing is looked up unless you ask, or switch on an automatic option below. Sources: MusicBrainz and the Cover Art Archive, Wikimedia Commons and Wikidata, and LRCLIB for lyrics. All of them are open and need no account.")
         self.switch("lookup_few", "Look genres up a few at a time, by itself", "While Mewsic is open it asks MusicBrainz about ten artists without a genre every half hour, until none are left. Nothing is saved by itself: "

@@ -115,6 +115,12 @@ def pressed(w, on):
     return w
 
 
+def seen(widget):
+    """Can this widget be looked at? It is on screen, and not in the big window while that has stepped aside for the compact
+    player: minimized, a window still counts as on screen for GTK."""
+    return widget.get_mapped() and not getattr(widget.get_root(), "mew_aside", False)
+
+
 def mark_on(b, on):
     """Show a button that switches something, or one of several choices, as on or off: to the eye and to screen readers."""
     (b.add_css_class if on else b.remove_css_class)("on")
@@ -838,7 +844,7 @@ class CatWidget(Gtk.DrawingArea):
         """Start or stop the animation: it runs only while music plays, the window is on screen, and dancing is switched on."""
         root = self.get_root()
         hidden = bool(root is not None and hasattr(root, "is_suspended") and root.is_suspended())
-        run = self.playing and self.get_mapped() and not hidden and self.dance()
+        run = self.playing and seen(self) and not hidden and self.dance()
         if run and not self.timer:
             if self.want:
                 self.want(self.RATE)

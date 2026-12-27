@@ -10,6 +10,12 @@ projectM 4.1.8  (the engine that draws MilkDrop presets)
   The complete source they were built from, with the two small changes made, is attached to every release of Mewsic as
   projectm-4.1.8-for-mewsic-source.tar.xz. What was changed and how to build it: README.txt beside the files.
 
+gtk4-layer-shell 1.3.0  (pins the compact player to the screen on Wayland desktops)
+  File: libgtk4-layer-shell.so.0
+  License: MIT, see MIT-gtk4-layer-shell.txt. Copyright (c) 2023 Sophie Winter and contributors.
+  https://github.com/wmww/gtk4-layer-shell
+  Built from the unchanged source of version 1.3.0. How: README.txt beside the file.
+
 MilkDrop presets  (presets/milkdrop)
   Butterchurn's base pack, as its original .milk files. MIT License (below), Copyright (c) 2013-2018 Jordan Berg;
      presets by their authors. https://github.com/jberg/butterchurn-presets

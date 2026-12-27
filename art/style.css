@@ -208,6 +208,7 @@ listview > header { padding: 0; margin: 0; background: none; border: none; }
 
 /* MilkDrop menu and captions over the visualizer */
 .viz-frame.full { border-radius: 0; }
+.viz-room.full { background: #02040c; }         /* fullscreen on a screen wider than the picture gets: dark beside it, whatever the theme */
 .viz-caption { color: white; font-family: "Quicksand", "Nunito", sans-serif; font-size: 17px; font-weight: 700; background: alpha(black, 0.5); border-radius: 12px; padding: 5px 14px; }
 .milk-row { padding: 1px 2px; }
 .milk-row .title { font-weight: 700; }
@@ -294,6 +295,12 @@ window.compact button.play-main { min-width: 38px; min-height: 38px; }
 window.compact button.transport { padding: 7px; }
 window.compact button.corner { padding: 5px; min-width: 14px; min-height: 14px; color: @mew_dim; }
 window.compact button.corner:hover { color: @mew_text; }
+/* pinned, it is a panel and gets no frame from the desktop: round corners and an edge of its own. They are drawn on what is in
+   the window, and the window itself is see-through: GTK calls a window with a color all of it solid, corners included. */
+window.compact.pinned { background: transparent; }
+window.mew-sheet { background: transparent; }            /* what a pinned compact player is drawn on while it is dragged (compact.py) */
+window.compact.pinned > .pin-body { background: @mew_bg0; border-radius: 18px; outline: 1px solid alpha(@mew_text, 0.2); outline-offset: -1px; }
+window.compact button.corner.on, window.compact button.corner.on:hover { color: @mew_accent_text; background-color: transparent; }
 window.compact button.heart, window.compact button.add-to { padding: 6px; }
 window.compact button.toggle { min-height: 16px; }
 window.compact scale { padding: 5px 0; }

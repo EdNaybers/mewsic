@@ -93,7 +93,8 @@ USAGE = """Mewsic, a music player.
 def check():
     """What Mewsic needs from the system, one line each. The exit code is 0 when it can run."""
     import platform, shutil, ctypes
-    from mew import config
+    from mew import config, pin
+    pinned = pin.load()         # (before GTK, as at a real start)
     try:
         system = platform.freedesktop_os_release().get("PRETTY_NAME", "")
     except (OSError, AttributeError):
@@ -133,6 +134,8 @@ def check():
         say(milkdrop.have_presets(), "MilkDrop engine and presets", False)
     except Exception as e:
         say(False, f"MilkDrop: {e}", False)
+    if os.environ.get("WAYLAND_DISPLAY") and os.name != "nt":
+        say(pinned, "gtk4-layer-shell (pins the compact player to the screen on Wayland desktops)" + ("" if pinned else f": {pin.why}"), False)
     return 0 if good else 1
 
 
@@ -194,6 +197,8 @@ if __name__ == "__main__":
                 except Exception:
                     pass
             sys.exit(1)
+    from mew import pin
+    pin.load()                  # Wayland: what lets the compact player be pinned to the screen has to be in before GTK is (see pin.py)
     _log_to_file()
     try:
         from mew import config

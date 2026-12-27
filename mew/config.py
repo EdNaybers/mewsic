@@ -4,7 +4,7 @@ from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
-VERSION = "2.2"
+VERSION = "2.2.1"
 AUTHOR = "Ed Naybers"
 PACKAGE = "mewsic-player"             # the name of the .deb: another program has "mewsic"
 HOMEPAGE = "https://github.com/EdNaybers/mewsic"
@@ -86,6 +86,12 @@ DEFAULTS = {
     "sleep_minutes": 20,             # the sleep timer's own number of minutes, as it was set last
     "sleep_finish": False,           # the timed sleep timer lets the track that is playing finish first
     "compact": False,                # the compact player was showing when Mewsic closed
+    "compact_top": True,             # the compact player stays above other windows (where the desktop lets a program ask for that)
+    "compact_pos": None,             # Windows, X11: where the compact player stood, [x, y, width, height] in the screen's dots (place.py)
+    "window_pos": None,              # Windows, X11: where the big window stood while it did not fill the screen, [x, y]
+    "compact_pin": None,             # Wayland: where the pinned compact player is, [from the right edge, from the bottom edge, its height then] (pin.py)
+    "compact_pin_screen": "",        # ... and on which screen (its connector's name; "": the one in use)
+    "wake_failed": "",               # COSMIC: the version of its window manager that did not bring the minimized big window back (App._aside_way)
     "resume_play": False,
     "viz_scene": "warp",
     "viz_quality": 720,
@@ -160,6 +166,8 @@ def _fits(key, v):
     d = DEFAULTS[key]
     if key == "library_dirs":
         return v is None or (isinstance(v, list) and all(isinstance(x, str) for x in v))
+    if key in ("window_pos", "compact_pos", "compact_pin"):
+        return v is None or (isinstance(v, list) and len(v) == {"window_pos": 2, "compact_pos": 4, "compact_pin": 3}[key] and all(isinstance(x, int) and not isinstance(x, bool) and abs(x) < 1000000 for x in v))
     if key == "window":
         return isinstance(v, list) and len(v) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:2]) and isinstance(v[2], bool)
     if isinstance(v, _ALSO.get(key, ())) and not isinstance(v, bool):

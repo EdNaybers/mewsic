@@ -231,6 +231,9 @@ def trim_memory():
 
 
 
+_handles = {}           # Windows: id(a GTK window) -> the number the system knows it by, once found
+
+
 def window_handle(window, hidden=False):
     """Windows: the number the system knows a GTK window by (its HWND), or 0 while it has none. A window that is made but
     not on screen is found only with hidden=True."""
@@ -253,7 +256,9 @@ def window_handle(window, hidden=False):
         pass
     # GTK does not say, in the form Python gets it: ask Windows for this process's window with that title. A window that
     # shows is looked for among those on screen, and one that is hidden (when that is asked for) among the hidden: the big
-    # window and the compact player carry the same title, and only one of them is on screen at a time.
+    # window and the compact player carry the same title, and only one of them is on screen at a time. Once found, a
+    # window's number is kept (it has the same one for as long as it lives), and no other window is taken for it: so
+    # the two are told apart also while both are hidden, or both on screen for a moment as one takes over from the other.
     try:
         import ctypes
         from ctypes import wintypes
@@ -262,6 +267,15 @@ def window_handle(window, hidden=False):
         shown = bool(window.get_visible())
         if not shown and not hidden:
             return 0
+        u.IsWindow.argtypes = [wintypes.HWND]
+        for k in [k for k, h in _handles.items() if not u.IsWindow(h)]:
+            del _handles[k]
+        u.IsWindowVisible.argtypes = [wintypes.HWND]
+        if id(window) in _handles:
+            if bool(u.IsWindowVisible(_handles[id(window)])) == shown:
+                return _handles[id(window)]
+            del _handles[id(window)]            # found while it was hidden, among others that were: look again now that it can be told apart
+        taken = set(_handles.values())
 
         @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         def each(hwnd, _l):
@@ -278,7 +292,7 @@ def window_handle(window, hidden=False):
                 buf = ctypes.create_unicode_buffer(n + 1)
                 u.GetWindowTextW(hwnd, buf, n + 1)
                 popup = bool(u.GetWindowLongW(hwnd, -16) & 0x80000000) and bool(u.GetWindow(hwnd, 4))      # WS_POPUP, and an owner
-                if cls.value == "gdkSurfaceToplevel" and buf.value == title and not popup:
+                if cls.value == "gdkSurfaceToplevel" and buf.value == title and not popup and int(hwnd) not in taken:
                     found.append(hwnd)
             return True
         u.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
@@ -292,7 +306,10 @@ def window_handle(window, hidden=False):
         u.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
         u.GetWindow.restype = ctypes.c_void_p
         u.EnumWindows(each, 0)
-        return int(found[0]) if found and found[0] else 0
+        if found and found[0]:
+            _handles[id(window)] = int(found[0])
+            return int(found[0])
+        return 0
     except Exception as e:
         print("window handle:", e)
         return 0
