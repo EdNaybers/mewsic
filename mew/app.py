@@ -245,6 +245,9 @@ class App(Gtk.Application):
         self._aside = None          # how the big window has stepped aside for it: "hide", "minimize", or None while it has not
         self._aside_at = 0.0
         self._wake_failed = False   # this desktop did not bring the minimized big window back when asked (this run)
+        self._opening = False       # files opened from outside are being taken in (do_open)
+        self._rescreen = 0          # the pinned compact player is about to be put up anew (_repin)
+        self._repin_at = 0.0        # ... and when that was last done
         self._stale = set()         # what the big window was not told while the compact player stood in for it (see set_compact)
         self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
@@ -259,7 +262,11 @@ class App(Gtk.Application):
     # ------------------------------------------------------------ files from the file manager
     def do_open(self, files, _n=0, _hint=""):
         """Music files, folders or playlist files opened with Mewsic, whether it was running already or not."""
-        self.activate()
+        self._opening = True
+        try:
+            self.activate()
+        finally:
+            self._opening = False
         if plat.WIN:
             # Windows starts Mewsic once for every file of a selection, so they arrive one by one, a moment apart.
             # They are collected until none has come for a good half second, and then opened together, in their order.
@@ -318,6 +325,11 @@ class App(Gtk.Application):
     # ------------------------------------------------------------ start-up
     def do_activate(self):
         if self.win:
+            # Started again while it runs (a click on its launcher, say): the window that shows comes forward. A pinned
+            # compact player is in front already and cannot come any further forward, so then it is the big window
+            # that is wanted. (Not when files were opened from outside: those go to whichever of the two is showing.)
+            if self.compact_on() and self.compact.pinned and not self._opening:
+                return self.set_compact(False)
             return self.top().present()
         if self._no_bus:
             self._no_bus = False
@@ -419,6 +431,9 @@ class App(Gtk.Application):
                 self.smtc = Smtc(self)
             except Exception as e:
                 print("Windows media controls unavailable:", e)
+        if not plat.WIN and "Wayland" in type(Gdk.Display.get_default()).__name__:
+            # (for the log: on a Wayland desktop it is not a matter of course that the compact player can be pinned)
+            print("compact player:", f"can be pinned to the screen (layer shell, by way of {pin.which})" if pin.can() else f"cannot be pinned on this desktop ({pin.why})", flush=True)
         if small:
             self.set_compact(True)
         if self.core.current() and self.core.settings.get("resume_play"):
@@ -474,9 +489,10 @@ class App(Gtk.Application):
         place.show_at(c, at, c.present)
         c.placed(at, sz)
 
-    def remake_compact(self):
-        """Pinned or not has been changed while the compact player shows: it is made anew as the other kind."""
-        if not self.compact_on():
+    def remake_compact(self, taken=False):
+        """Pinned or not has been changed while the compact player shows: it is made anew as the other kind.
+        taken: the desktop took the pinned one away (see _repin): made anew whether or not GTK still counts it as showing."""
+        if self.compact is None or self._gone or not (self.compact_on() or (taken and self._aside is not None)):
             return
         self._note_place("compact")             # (while it is still there to be asked: the new one comes up at the same place)
         old, self.compact = self.compact, None
@@ -515,12 +531,25 @@ class App(Gtk.Application):
         except OSError:
             return ""
 
+    @staticmethod
+    def _desktop_said(stamp):
+        """For the log: which COSMIC that was, as far as a program can tell (the date its window manager was built)."""
+        try:
+            path, mtime, size = stamp.rsplit(":", 2)
+            return f" ({path} of {time.strftime('%Y-%m-%d', time.localtime(int(mtime)))}, {int(size):,} bytes)"
+        except (ValueError, AttributeError, OverflowError, OSError):
+            return ""
+
     def _main_aside(self):
         self._aside = self._aside_way()
         self._aside_at = time.monotonic()
+        if self._aside == "minimize" and not getattr(self, "_aside_said", False):
+            self._aside_said = True
+            print("compact player: the big window is minimized while it shows (COSMIC), to come back where it stood", flush=True)
         if self._aside == "minimize":
             # It stays a window of the desktop's, but for Mewsic it is as good as hidden: nothing in it is drawn, measured
             # or kept up to date while it is down there (widgets.seen).
+            self._aside_real = self.win.get_mapped()        # (started as the compact player, it has not been on the screen yet)
             self.win.mew_aside = True
             self.cat.refresh()
             self.win.minimize()
@@ -534,20 +563,27 @@ class App(Gtk.Application):
                 and time.monotonic() - self._aside_at > 0.7):
             self.set_compact(False, by_desktop=True)
 
-    def _main_came(self):
-        """A moment after the minimized big window was asked back: is it there?"""
-        if self._gone or self.win is None or self.compact_on():
-            return False
+    def _main_came(self, look=0):
+        """The minimized big window was asked back: is it there? Looked at every 150 ms, for a second and a half at most."""
+        if self._gone or self.win is None or self.compact_on() or not getattr(self, "_aside_real", True):
+            return False                # (a window that had not been on the screen yet came up as any new window does: nothing learned)
         s = self.win.get_surface()
         front = self.win.is_active() or (s is not None and bool(s.get_state() & Gdk.ToplevelState.FOCUSED))
+        if not front and look < 9:
+            GLib.timeout_add(150, self._main_came, look + 1)
+            return False
         stamp = self._desktop_stamp()
         if front:
             if self.core.settings.get("wake_failed"):
                 self.core.settings.set("wake_failed", "")
+            if not getattr(self, "_came_said", False):
+                self._came_said = True
+                print("compact player: asked back, the minimized big window came" + self._desktop_said(stamp), flush=True)
             return False
         # This desktop does not bring a minimized window back for a program. Shown anew, it comes up (where the desktop puts
         # new windows), and from now on it is hidden instead of minimized, until the desktop has been updated.
-        print("the minimized window did not come back when asked: shown anew, and hidden instead of minimized from here on", flush=True)
+        print("compact player: the minimized big window did not come back when asked: shown anew, and hidden instead of minimized from here on"
+              + self._desktop_said(stamp), flush=True)
         self._wake_failed = True
         if stamp:
             self.core.settings.set("wake_failed", stamp)
@@ -559,13 +595,25 @@ class App(Gtk.Application):
     def _screens_changed(self, *_):
         """A screen was plugged in, unplugged, switched on or off. A pinned compact player is fastened to one screen, and the
         desktop takes it away with that screen: it is put up again, on its own screen if that is still there."""
+        self._repin(800)
+
+    def _repin(self, wait=400):
+        """Put the pinned compact player up anew a moment from now, once however often this is asked meanwhile. While there
+        is no screen at all (the only monitor switched off, or asleep in a way that looks like unplugged) nothing is done:
+        the next screen that comes asks again. And never twice within two seconds, whatever the desktop does."""
+        c = self.compact
+        if c is None or not c.pinned or self._aside is None or self._gone or self._rescreen:
+            return
         def again():
             self._rescreen = 0
-            if self.compact_on() and self.compact.pinned:
-                self.remake_compact()
+            c = self.compact
+            if c is None or not c.pinned or self._aside is None or self._gone or not pin.screens():
+                return False
+            self._repin_at = time.monotonic()
+            self.remake_compact(taken=True)
             return False
-        if self.compact_on() and self.compact.pinned and not getattr(self, "_rescreen", 0):
-            self._rescreen = GLib.timeout_add(800, again)
+        since = time.monotonic() - self._repin_at
+        self._rescreen = GLib.timeout_add(max(wait, 0 if since >= 2 else int((2 - since) * 1000)), again)
 
     def set_compact(self, on, by_desktop=False):
         """Show the compact player in place of the big window, or the big window again.
@@ -618,7 +666,7 @@ class App(Gtk.Application):
                 if not by_desktop:              # (when the desktop brought it back, it is there already)
                     if not os.environ.get("MEWSIC_TEST_NOWAKE"):        # (tests: a desktop that does not bring it back)
                         self.win.present()
-                    GLib.timeout_add(600, self._main_came)
+                    GLib.timeout_add(150, self._main_came)
             else:
                 self._show_main(lambda: (self.compact.set_visible(False), self.win.set_visible(True)))
                 self._main_wakes()

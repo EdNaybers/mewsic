@@ -50,6 +50,7 @@ class CompactWindow(Gtk.Window):
         self._pin = None                # pinned: [from the right edge, from the bottom edge, its height then], in GTK's units
         self._pin_new = None            # ... and while it is dragged: what is known of the drag (see _dragged)
         self._pin_upper = False         # ... it sits in the top half of its screen: a notice then makes it grow downwards
+        self._pin_room = None           # ... the room panels may use on its screen, as last seen while it was dragged
         self._pin_tick = 0
         if self.pinned:
             saved = core.settings.get("compact_pin") or [pin.GAP, pin.GAP, 0]
@@ -126,9 +127,11 @@ class CompactWindow(Gtk.Window):
             fixed.add_css_class("pin-body"); fixed.set_overflow(Gtk.Overflow.HIDDEN)
             self.set_child(fixed)
             d = Gtk.GestureDrag(button=1)
-            d.connect("drag-begin", lambda *_: setattr(self, "_pin_new", None))
+            d.connect("drag-begin", lambda *_: self._drag_off())
             d.connect("drag-update", self._dragged); d.connect("drag-end", self._dropped)
+            d.connect("cancel", lambda *_: self._drag_off())         # the desktop took the pointer away in the middle of it
             fixed.add_controller(d)
+            self.connect("unmap", lambda *_: self._drag_off())       # ... or the panel itself went (made anew, or back to the big window)
             m = Gtk.GestureClick(button=3)
             m.connect("pressed", lambda g, _n, x, y: (g.set_state(Gtk.EventSequenceState.CLAIMED), self._pin_menu(x, y)))
             fixed.add_controller(m)
@@ -218,6 +221,7 @@ class CompactWindow(Gtk.Window):
                     sf.set_input_region(cairo.Region())             # every click goes through it to what lies beneath
                 if self._pin_new is d:
                     d["ready"] = True
+                    self._pin_room = (sheet.get_width(), sheet.get_height())        # the room the desktop's own bars leave on this screen
                     body.set_opacity(0)
                 return False
             sheet.connect("map", lambda *_: GLib.timeout_add(50, up))
@@ -241,6 +245,19 @@ class CompactWindow(Gtk.Window):
         d["pic"].set_margin_end(d["at"][0]); d["pic"].set_margin_bottom(d["at"][1])
         return True
 
+    def _drag_off(self):
+        """A drag is over without the panel having been let go somewhere (a new one begins, the desktop took the pointer
+        away, the panel went): the panel is where it was, visible, and the sheet with its picture is gone."""
+        d, self._pin_new = self._pin_new, None
+        if self._pin_tick:
+            self.remove_tick_callback(self._pin_tick); self._pin_tick = 0
+        if d is None:
+            return
+        body = self.get_child()
+        if body is not None:
+            body.set_opacity(1)
+        d["sheet"].destroy()
+
     def _dropped(self, *_):
         d, self._pin_new = self._pin_new, None
         if d is None:
@@ -248,10 +265,16 @@ class CompactWindow(Gtk.Window):
         if self._pin_tick:
             self.remove_tick_callback(self._pin_tick); self._pin_tick = 0
         off = d.pop("offset", None)
-        if off is not None and d["ready"]:                  # the last report, if no frame has taken it up yet
+        if off is not None:                                 # the last report, if no frame has taken it up yet
             w, h = self._pin_size()
-            d["at"] = (max(0, min(d["from"][0] - int(round(off[0])), d["sheet"].get_width() - w)), max(0, min(d["from"][1] - int(round(off[1])), d["sheet"].get_height() - h)))
-            d["pic"].set_margin_end(d["at"][0]); d["pic"].set_margin_bottom(d["at"][1])
+            right, bottom = d["from"][0] - int(round(off[0])), d["from"][1] - int(round(off[1]))
+            room = (d["sheet"].get_width(), d["sheet"].get_height()) if d["ready"] else self._pin_room
+            if room and room[0] and room[1]:
+                d["at"] = (max(0, min(right, room[0] - w)), max(0, min(bottom, room[1] - h)))
+            else:                                           # let go before its picture was up, the first time: by the screen's size
+                d["at"] = pin.fit(right, bottom, (w, h), pin.screen_of(self))
+            if d["ready"]:
+                d["pic"].set_margin_end(d["at"][0]); d["pic"].set_margin_bottom(d["at"][1])
         body = self.get_child()
         self._pin_set(*d["at"])                             # the panel goes there, still invisible ...
         self.app.core.settings.set("compact_pin", list(self._pin))
@@ -385,8 +408,8 @@ class CompactWindow(Gtk.Window):
     def _closing(self, *_):
         if self.pinned:
             # A panel has nothing of the desktop's to close it with: this is the desktop taking it away, as it does when
-            # the screen it is on is switched off or unplugged. It is put up again, on a screen that is there.
-            GLib.timeout_add(400, lambda: self.app.remake_compact() and False)
+            # the screen it is on is switched off or unplugged. It is put up again, on a screen that is there (App._repin).
+            self.app._repin(400)
             return True
         GLib.idle_add(lambda: self.app.shut() and False)        # Mewsic closes as a whole, and saves what it has to on the way
         return True

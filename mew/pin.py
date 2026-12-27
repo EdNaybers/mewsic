@@ -17,13 +17,14 @@ GAP = 20                                     # how far from the corner it sits a
 BUNDLED_KNOWS = 20                           # the newest GTK 4 the copy of the library in Mewsic's own folder was made for (4.20)
 
 _lib = None             # the library, once load() has found it
+which = ""              # ... and the file it came from (a bare name: the system's own copy)
 _can = None             # can() answered once per run
 why = "not asked for"   # in words, why there is no pinning (for --check and the log)
 
 
 def load():
     """Bring the library in, if this start is on a Wayland desktop. Before GTK. True: it is there."""
-    global _lib, why
+    global _lib, why, which
     if _lib is not None:
         return True
     if not sys.platform.startswith("linux"):
@@ -59,7 +60,7 @@ def load():
                          "gtk_layer_set_namespace", "gtk_layer_set_monitor", "gtk_layer_set_exclusive_zone"):
                 getattr(lib, name).restype = None
             lib.gtk_layer_is_layer_window.restype = ctypes.c_int
-            _lib, why = lib, ""
+            _lib, why, which = lib, "", path
             return True
         except (OSError, AttributeError) as e:
             tried.append(f"{path}: {e}")
