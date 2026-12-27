@@ -311,6 +311,39 @@ def settings_gone():
           o.get("recovered") == "lost" and o.get("dirs") == [] and "add them again in Settings" in (o.get("note") or "") and o.get("before") == 11 == o.get("after") and o.get("lists") == 9, o)
 
 
+def half_restored():
+    """A restore that is neither done nor undone when Mewsic starts: nothing may be opened, least of all a new, empty index."""
+    from mew import backup
+    d = os.path.join(R, "limbo"); shutil.copytree(os.path.join(R, "data"), d, ignore=shutil.ignore_patterns("thumbs", "session.json", "position.json"))
+    for f in os.listdir(d):
+        if f.startswith("library.db"):
+            os.remove(os.path.join(d, f))               # the index was moved away by the restore and is not where that left it either
+    json.dump({"phase": "swapping", "aside": "2026-01-01_000000", "files": ["library.db"], "staged": ["library.db"], "note": {}, "had": ["library.db"]}, open(os.path.join(d, backup.STATE), "w"))
+    script, result = os.path.join(R, "limbo.py"), os.path.join(R, "limbo.json")
+    open(script, "w", encoding="utf-8").write(SUB.replace("c = CORE.Core(); loop = GLib.MainLoop()", """try:
+    c = CORE.Core()
+except Exception as e:
+    with open(os.environ["MEWSIC_TEST_OUT"], "w", encoding="utf-8") as f:
+        json.dump({"stopped": type(e).__name__, "said": str(e)}, f)
+    os._exit(0)
+loop = GLib.MainLoop()"""))
+    subprocess.run(plat.helper_command(script), env=dict(os.environ, MEWSIC_DATA=d, MEWSIC_TEST_CODE=W.CODE, MEWSIC_TEST_OUT=result), capture_output=True, text=True, timeout=180)
+    try:
+        o = json.load(open(result, encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        o = {"error": str(e)}
+    check("a restore that could neither be finished nor undone: Mewsic does not open the library, and no empty index is made in its place",
+          o.get("stopped") == "Unfinished" and "could not be put back" in (o.get("said") or "") and not os.path.exists(os.path.join(d, "library.db")) and os.path.exists(os.path.join(d, backup.STATE)), o)
+
+
+group("a restore left half done")
+try:
+    half_restored()
+except Exception as e:
+    import traceback
+    traceback.print_exc()
+    ok(False, "a restore left half done", f"stopped by {type(e).__name__}: {e}")
+
 group("the settings are gone for good")
 try:
     settings_gone()

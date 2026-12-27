@@ -7,7 +7,7 @@ Repairs. Most of them need a bad day to show: a full disk, a power cut, a drive 
 What could be lost:
 
 - **Restore** could delete folders in the backup folder that were not Mewsic's, if their names began with `replaced-`. What a restore replaces now goes into Mewsic's own data folder, and only folders Mewsic made itself are ever tidied away.
-- A restore that failed halfway could leave Mewsic without an index while saying that nothing was changed. Now a restore that cannot be finished is undone at once, and one that is cut short by a power cut is undone at the next start.
+- A restore that failed halfway could leave Mewsic without an index while saying that nothing was changed. Now a restore that cannot be finished is undone at once, and one that is cut short by a power cut is undone at the next start. If even that fails, Mewsic does not open a half-restored library: it says where the files are and tries again at the next start.
 - **A drive that is not connected**, with its folder still there but empty, cost its tracks their play counts, loudness data and playlist places at the next library check. An empty music folder now counts as not ready, and its tracks are kept. Forget missing tracks, in Settings, shows what it would drop, folder by folder, and asks first.
 - **Gentle and Strong lift** did not look at the last half second of a file, so a loud ending after a quiet passage could be pushed past full scale. The measurement now reaches the last sample. Tracks measured by an earlier version get a short look at their end the first time they are about to play; nothing is measured again in bulk.
 - Reordering a playlist, or removing an entry, could leave it empty if the write failed. It now happens whole or not at all.

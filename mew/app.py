@@ -307,7 +307,10 @@ class App(Gtk.Application):
         # every two seconds or so.
         Gtk.Settings.get_default().set_property("gtk-overlay-scrolling", False)
         load_fonts()
-        self.core = Core()
+        try:
+            self.core = Core()
+        except backup.Unfinished as e:
+            return self._not_started(str(e))
         self.perf = Perf(enabled=bool(self.core.settings.get("perf_log")) and not plat.WIN)       # it reads what Linux tells about a process
         self.core.perf = self.perf
         self.gov = Governor(enabled=bool(self.core.settings.get("viz_yield")), on_change=self._on_governor)
@@ -1576,6 +1579,26 @@ class App(Gtk.Application):
     def fetch_artist_art(self, name):
         from .fetchui import ArtPicker
         ArtPicker(self, artist=name)
+
+    def _not_started(self, text):
+        """A restore is half in place and could not be undone (see backup.Unfinished). Mewsic says so and opens nothing: with
+        the index missing it would make an empty one and read the whole collection anew, and the next start would then put
+        the old one back over it."""
+        print("not started:", text, flush=True)
+        self._gone = True
+        w = self.win = Gtk.ApplicationWindow(application=self, title="Mewsic", default_width=600, resizable=False)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        for m in ("top", "bottom", "start", "end"):
+            getattr(box, f"set_margin_{m}")(24)
+        said = Gtk.Label(label=text + "\n\nMewsic has not opened your library, so that nothing is written over what is there. Close this window and start Mewsic again: "
+                         "it then tries once more to put the files back. If this message keeps coming back, something keeps Mewsic from writing in its data folder "
+                         f"({config.DATA}): a full disk, a folder that may not be written to, or another program holding the files.\n\nYour music files are not involved.",
+                         wrap=True, xalign=0, selectable=True, max_width_chars=72)
+        b = Gtk.Button(label="Close", halign=Gtk.Align.END)
+        b.connect("clicked", lambda *_: w.close())
+        box.append(said); box.append(b); w.set_child(box)
+        w.set_focus(b)                          # (not the text, which would show up selected from end to end)
+        w.present()
 
     def screenshot(self, path, widget=None):
         w = widget or self.win

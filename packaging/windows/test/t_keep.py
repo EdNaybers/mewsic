@@ -196,8 +196,9 @@ said = B.apply_pending(data, bk)
 plat.replace = real_replace
 aside = os.path.join(data, B.KEPT, json.load(open(os.path.join(data, B.STATE)))["aside"]) if os.path.exists(os.path.join(data, B.STATE)) else ""
 check("when the old files cannot be put back either, the message names what is missing and where it is, and the note stays for the next start", "could not be put back" in said and bool(aside) and aside in said and "library.db" in said and tracks(os.path.join(aside, "library.db")) == 7, said)
+check("... and Mewsic is told not to open a library in that state", B.in_limbo(data))
 said2 = B.apply_pending(data, bk)
-check("... which puts them back", state_of(data) == OLD and "as it was before" in said2 and not os.path.exists(os.path.join(data, B.STATE)), f"{state_of(data)} {said2}")
+check("... the next start puts them back, and the library may be opened again", state_of(data) == OLD and "as it was before" in said2 and not os.path.exists(os.path.join(data, B.STATE)) and not B.in_limbo(data), f"{state_of(data)} {said2}")
 
 # cut short, and the data folder is somewhere else by the next start (the portable kind, carried on a stick)
 data, bk, said, _n = run("moved", 4, False, "cut")
@@ -209,6 +210,14 @@ st = json.load(open(os.path.join(data, B.STATE)))
 os.remove(os.path.join(data, B.KEPT, st["aside"], "library.db")); os.remove(os.path.join(data, "library.db"))
 said2 = B.apply_pending(data, bk)
 check("cut short, and the old index is nowhere to be found afterwards: that is what it says, not 'as it was before'", "could not be put back" in said2 and "library.db" in said2 and "as it was before" not in said2, said2)
+
+# cut short, and the note about it cannot be read afterwards
+for at, want, what in ((2, OLD, "the old index was on its way out"), (4, (5, [3], "now"), "the new index was in, its queue not yet")):
+    data, bk, said, _n = run("garbled", at, False, "cut")
+    open(os.path.join(data, B.STATE), "w").write("{{{ not what was written")
+    said2 = B.apply_pending(data, bk)
+    check(f"cut short while {what}, and the note about it cannot be read: whatever is missing from the data folder is put back, and that is said",
+          state_of(data) == want and "cannot be read" in said2 and "put back from" in said2 and not B.in_limbo(data) and "as it was before" not in said2, f"{state_of(data)} {said2}")
 
 # covers that cannot be copied back do not undo the restore
 data, bk, path = world("covers")

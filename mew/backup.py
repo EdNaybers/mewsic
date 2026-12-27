@@ -296,6 +296,16 @@ STATE = "restore-state.json"            # there while a restore is being put in 
 OURS = "mewsic-replaced.json"           # inside every folder of replaced files: only a folder with this note is Mewsic's to tidy up
 
 
+class Unfinished(Exception):
+    """A restore is half in place and could not be undone. The library must not be opened as it stands: an index would be
+    made from nothing, or a new index would run with an old queue, and the next start would swap them again."""
+
+
+def in_limbo(data_dir=None):
+    """After apply_pending: is a restore still neither done nor undone?"""
+    return os.path.exists(os.path.join(data_dir or config.DATA, STATE))
+
+
 def _write_json(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -306,6 +316,41 @@ def _write_json(path, obj):
         except OSError:
             pass
     plat.replace(tmp, path)
+    if not plat.WIN:                    # the new name itself is on the disk too before anything that relies on it is done
+        try:
+            fd = os.open(os.path.dirname(path) or ".", os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+
+def _refill(data_dir):
+    """A restore was cut short and its note cannot be read, so there is no telling what it had moved. What can be told:
+    files that are missing from the data folder and lie in the newest folder of replaced files belong back. Returns that
+    folder if anything was put back from it, else ''."""
+    base, newest = os.path.join(data_dir, KEPT), None
+    try:
+        for x in os.listdir(base):
+            try:
+                made = float(json.load(open(os.path.join(base, x, OURS), encoding="utf-8")).get("made") or 0)
+            except (OSError, ValueError, TypeError, AttributeError):
+                continue
+            if newest is None or made > newest[0]:
+                newest = (made, os.path.join(base, x))
+    except OSError:
+        return ""
+    back = False
+    if newest:
+        for f in sorted(os.listdir(newest[1]), key=lambda f: f != "library.db"):
+            if f != OURS and not os.path.lexists(os.path.join(data_dir, f)) and ("library.db" not in f or f == "library.db" or back):
+                try:
+                    plat.replace(os.path.join(newest[1], f), os.path.join(data_dir, f)); back = True
+                except OSError as e:
+                    print("restore, putting back", f, ":", e)
+    return newest[1] if back else ""
 
 
 def _aside(data_dir, note):
@@ -437,11 +482,21 @@ def apply_pending(data_dir=None, d=None):
             state = None
         if state and state.get("phase") == "done":   # everything was in place already: only the tidying up was missing
             return _finish(data_dir, d, state)
-        bad = _undo(data_dir, state) if state else []
+        if state is None:
+            back = _refill(data_dir)
+            shutil.rmtree(pend, ignore_errors=True)
+            try:
+                os.remove(state_path)
+            except OSError:
+                pass
+            return ("A restore was cut short, and the note Mewsic keeps about one under way cannot be read. " +
+                    (f"What was missing from its data folder was put back from {back}." if back else
+                     f"Nothing is missing from its data folder. If the library is not as it should be: what restores have replaced is in {os.path.join(data_dir, KEPT)}."))
+        bad = _undo(data_dir, state)
         shutil.rmtree(pend, ignore_errors=True)
         if bad:
             return (f"A restore was cut short, and {', '.join(bad)} could not be put back. The files from before the restore are in "
-                    f"{_where(data_dir, state)}. Mewsic tries again at its next start.")
+                    f"{_where(data_dir, state)}. Mewsic tries again at its next start.")       # (the note stays: see in_limbo)
         try:
             os.remove(state_path)
         except OSError:

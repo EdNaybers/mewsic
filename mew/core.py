@@ -43,6 +43,8 @@ class Core(GObject.GObject):
     def __init__(self):
         super().__init__()
         self.restore_note = backup.apply_pending(d=backup.configured_folder())      # a restore asked for before the restart
+        if backup.in_limbo():                   # neither done nor undone: nothing is opened, so that nothing is made worse
+            raise backup.Unfinished(self.restore_note or "A restore is half done.")
         self.settings = config.Settings()
         # an older index is about to get new columns: keep a copy of it as it was (once per upgrade, about a second)
         self.upgrade_backup = backup.before_upgrade(d=backup.folder(self.settings), schema_ver=SCHEMA_VER, label=f"before-{config.VERSION}")
