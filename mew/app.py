@@ -1586,6 +1586,9 @@ class App(Gtk.Application):
         the old one back over it."""
         print("not started:", text, flush=True)
         self._gone = True
+        # Mewsic's own colours come from the settings, which are not opened either: GTK's dark look, so that this is not a
+        # white window on a dark desktop
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         w = self.win = Gtk.ApplicationWindow(application=self, title="Mewsic", default_width=600, resizable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         for m in ("top", "bottom", "start", "end"):

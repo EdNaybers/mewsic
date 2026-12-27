@@ -69,6 +69,7 @@ The media keys work too, and so do the desktop's sound applet on Linux and the m
 | Index, playlists, hearts, settings, fetched covers and lyrics | `~/.local/share/mewsic` | the same, or `data` in the folder if you made one there |
 | Small copies of covers (safe to delete) | `~/.cache/mewsic` | the same, or `data/thumbs` |
 | Daily backups | `~/.local/share/mewsic-backups`, or where you say | the same, or `backups` in the folder |
+| What a restore replaced (the two newest) | `~/.local/share/mewsic/replaced` | the same, or `data/replaced` |
 | Messages, for problem reports | `~/.local/share/mewsic/mewsic.log` | the same, or `data/mewsic.log` |
 
 On Windows:
@@ -79,6 +80,7 @@ On Windows:
 | Index, playlists, hearts, settings, fetched covers and lyrics | `%LOCALAPPDATA%\Mewsic` | `data` in the folder |
 | Small copies of covers (safe to delete) | `%LOCALAPPDATA%\Mewsic\Cache` | `data\thumbs` |
 | Daily backups | `%LOCALAPPDATA%\Mewsic Backups`, or where you say | `backups` in the folder |
+| What a restore replaced (the two newest) | `%LOCALAPPDATA%\Mewsic\replaced` | `data\replaced` |
 | Messages, for problem reports | `%LOCALAPPDATA%\Mewsic\mewsic.log` | `data\mewsic.log` |
 
 Paste a line that starts with `%LOCALAPPDATA%` into File Explorer's address bar to go there.
@@ -98,6 +100,7 @@ Nothing, until you ask for it or switch it on. Then the names of artists, albums
 - **A song is skipped**: the line at the bottom says why. On Linux, WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages. The Windows version has all of them inside.
 - **An album has no cover**: right-click it, "Find a cover online".
 - **Songs are missing**: Settings, Music library, checks the folders again. Files whose names are written in an old encoding are left out, and Mewsic says so.
+- **A drive with music was not connected**: its songs stay in the library, with their play counts and their places in playlists, and play again once the drive is back. The same when a large part of a folder is missing at once. If that music really is gone: Settings, Music library, "Forget missing tracks" shows what would go, folder by folder, and asks.
 - **It feels slow**: on Linux, Settings, "If something feels slow", switches on a log of what it does.
 - **It will not start**: `mewsic-player --check` in a terminal says what is missing. On Windows, open a terminal in the folder Mewsic is in and run `.\mewsic-console.exe --check`.
 - **Windows says it protected your PC**: that is Windows meeting a program it has not seen often and that is not signed with a bought certificate. "More info", then "Run anyway". How the files are built is in the open, in this repository.
