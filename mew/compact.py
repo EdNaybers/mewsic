@@ -7,7 +7,7 @@ import time
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import widgets, sleepui, place, pin
+from . import widgets, sleepui, place, pin, plat
 from .widgets import label, button, set_icon, set_heart, Cover, NoticeBar, bind_album_cover_sized, unbind_cover, fmt_time
 
 WIDE, COVER = 322, 112          # the column beside the cover, and the cover, in pixels
@@ -117,6 +117,8 @@ class CompactWindow(Gtk.Window):
         self.notice.text.set_lines(5)                   # ... in a window this narrow on up to five lines, so that the sleep timer's longest one is not cut off
         if place.kind():                                # (where Mewsic places the window itself, a notice comes and goes in one step:
             self.notice.set_transition_duration(0)      # sliding open, the window would be resized and then moved many times over)
+        if plat.WIN:
+            self.notice.connect("notify::child-revealed", lambda *_: self.notice.get_child_revealed() or GLib.timeout_add(60, self._lower))
         root.append(self.notice)
         fixed = Gtk.Box(); fixed.append(root); fixed.set_layout_manager(Wide(COVER + 14 + WIDE + 26))
         if self.pinned:
@@ -287,7 +289,14 @@ class CompactWindow(Gtk.Window):
         keeps its corner of the screen when a notice makes it higher or lower, and stays above other windows if that is wanted."""
         self.sync_top()
         if self.pinned:
-            GLib.timeout_add(120, lambda: (self.get_mapped() and self._pin_shown()) and False)
+            tries = [0]
+            def when_up():
+                tries[0] += 1
+                if self.get_mapped() and self.get_height() > 0:
+                    self._pin_shown()
+                    return False
+                return tries[0] < 40 and self.get_visible()         # (up to four seconds, on a machine that is busy)
+            GLib.timeout_add(100, when_up)
         if not place.kind():
             return
         self._rect = (at[0], at[1], sz[0], sz[1]) if at and sz else None
@@ -329,6 +338,32 @@ class CompactWindow(Gtk.Window):
         place.put(self, x, y)
         return False
 
+    # Windows: GTK makes a window of a fixed size higher when what is in it needs more room, but not lower again when it
+    # needs less. (It takes the height the window has for the height that is wanted, and the lowest height it told
+    # Windows of still stands.) Left alone, the compact player would keep an empty strip below its buttons after its
+    # first notice. Letting the window be resizable for a moment makes GTK tell Windows the lowest height anew, and
+    # fixed again it takes the height of what is in it. Should that ever not do it, the window is made anew.
+    def _wants(self):
+        c = self.get_child()
+        return c.measure(Gtk.Orientation.VERTICAL, self.get_width())[1] if c is not None else 0
+
+    def _lower(self, step=0):
+        if not self.get_visible() or self.notice.get_reveal_child() or self.app.compact is not self:
+            return False
+        if self.get_height() <= self._wants() + 1:
+            self.app.compact_lowered = "by itself" if step == 0 else "after being resizable for a moment"       # (for the tests)
+            return False
+        if step == 0:
+            self.set_resizable(True)
+            GLib.timeout_add(80, self._lower, 1)
+        elif step == 1:
+            self.set_resizable(False)
+            GLib.timeout_add(160, self._lower, 2)
+        else:
+            self.app.compact_lowered = "by being made anew"
+            self.app.remake_compact()
+        return False
+
     def sync_top(self):
         on = bool(self.app.core.settings.get("compact_top"))
         widgets.mark_on(self.b_top, on)
@@ -343,6 +378,11 @@ class CompactWindow(Gtk.Window):
             place.above(self, on)
 
     def _closing(self, *_):
+        if self.pinned:
+            # A panel has nothing of the desktop's to close it with: this is the desktop taking it away, as it does when
+            # the screen it is on is switched off or unplugged. It is put up again, on a screen that is there.
+            GLib.timeout_add(400, lambda: self.app.remake_compact() and False)
+            return True
         GLib.idle_add(lambda: self.app.shut() and False)        # Mewsic closes as a whole, and saves what it has to on the way
         return True
 

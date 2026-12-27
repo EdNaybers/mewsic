@@ -374,6 +374,7 @@ class App(Gtk.Application):
         from . import welcome
         small = bool(self.core.settings.get("compact")) and not welcome.wanted(self.core)       # the compact player was showing when Mewsic closed
         self.win.connect("notify::is-active", self._main_active)
+        Gdk.Display.get_default().get_monitors().connect("items-changed", self._screens_changed)
         if small:
             self.win.realize()          # made, so that all of Mewsic can count on it, but not shown: the compact player comes up instead
             self._aside = "hide"
@@ -554,6 +555,17 @@ class App(Gtk.Application):
         self.win.set_visible(True)
         self.win.present()
         return False
+
+    def _screens_changed(self, *_):
+        """A screen was plugged in, unplugged, switched on or off. A pinned compact player is fastened to one screen, and the
+        desktop takes it away with that screen: it is put up again, on its own screen if that is still there."""
+        def again():
+            self._rescreen = 0
+            if self.compact_on() and self.compact.pinned:
+                self.remake_compact()
+            return False
+        if self.compact_on() and self.compact.pinned and not getattr(self, "_rescreen", 0):
+            self._rescreen = GLib.timeout_add(800, again)
 
     def set_compact(self, on, by_desktop=False):
         """Show the compact player in place of the big window, or the big window again.

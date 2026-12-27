@@ -1,5 +1,24 @@
 # What's new in Mewsic
 
+## 2.2.1 (December 27, 2026)
+
+Where Mewsic's windows stand, and a shape for the visualizer.
+
+- **The compact player has a place of its own.** It starts down in the right corner of the screen, clear of the taskbar, comes back wherever you leave it, and stays on top of other windows. The pin in its top row switches that off and on; Settings has the same switch under "Compact player". When a notice makes it higher, it grows away from the edge of the screen it is nearest to, so it does not slide under the taskbar.
+- **The big window comes back where it stood** when you return from the compact player, and at the next start. (Its size was remembered already.) A place on a screen that is no longer there is not used.
+- **The visualizer keeps a shape.** Its picture is never narrower than a square and never wider than 2.4 times its height (the shape of the widest common screens), and sits in the middle of the room it has. Before, a tall or a very wide window pulled the scenes out of shape.
+
+How much of the first two a desktop allows differs, because desktops differ in what they let a program do with its windows:
+
+- **Windows, and Linux desktops on X11** (Cinnamon, MATE, Xfce and others): all of it. Mewsic notes where its windows stand and puts them back.
+- **Linux desktops on Wayland that have "layer shell"** (tested on COSMIC and Sway; KDE Plasma, Hyprland and others have it too): the compact player is pinned to the screen. Pinned, it is no window but a panel: on top, down in the right corner or wherever you drag it, and there again the next time. Right-click it for the way back to the corner, or to the next screen if there is more than one. Unpinned, it is an ordinary window as before. Where the big window comes up remains the desktop's choice there, at the start and after the compact player: a Wayland desktop tells no program where its window is.
+- **COSMIC** in addition: while the compact player shows, the big window is minimized instead of hidden, so it returns exactly where it stood, and Mewsic's icon in the dock brings it back as well. Down there it costs what a hidden window costs (measured). A COSMIC that does not bring a minimized window back when a program asks is noticed the first time: the window is then shown anew as before, and Mewsic tries again once COSMIC has been updated.
+- **GNOME on Wayland**: as before. That desktop offers a program none of this.
+
+Underneath:
+
+- To pin the compact player, Mewsic brings the small library gtk4-layer-shell 1.3.0 (MIT License, built from its unchanged source for x86-64 Linux). A copy the system has installed is used in its place. `mewsic-player --check` says whether it was found.
+
 ## 2.2 (December 27, 2026)
 
 A sleep timer, a queue you can rearrange, and a compact player.

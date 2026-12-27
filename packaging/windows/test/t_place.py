@@ -136,6 +136,8 @@ if not START and not SMALL:
     def a4():
         r = place.rect(C())
         ok(near(r, S["c0"]), "the notice gone: it is back at its place exactly", f"{S['c0']} -> {r}")
+        if W.WIN:
+            print("NOTE the window got lower again:", getattr(app, "compact_lowered", None), flush=True)
         rm = room()
         S["c1want"] = (rm[0] + 60, rm[1] + 80)
         place.put(C(), *S["c1want"])

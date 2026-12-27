@@ -14,6 +14,7 @@ import os, sys, ctypes
 
 RIGHT, BOTTOM, LEFT, TOP = 1, 3, 0, 2        # the library's numbers for the edges of a screen
 GAP = 20                                     # how far from the corner it sits at first, in GTK's units
+BUNDLED_KNOWS = 20                           # the newest GTK 4 the copy of the library in Mewsic's own folder was made for (4.20)
 
 _lib = None             # the library, once load() has found it
 _can = None             # can() answered once per run
@@ -37,6 +38,16 @@ def load():
     import glob
     name = "libgtk4-layer-shell.so.0"
     own = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib", name)] + sorted(glob.glob(f"/usr/lib/*/mewsic-player/{name}"))
+    # The copy that came with Mewsic is version 1.3.0, which knows GTK up to 4.20. A newer GTK may have changed underneath
+    # it, and the system's own copy (built for that GTK) is then the one to use; without one there is no pinning.
+    # (GTK itself cannot be asked for its version here: loading it is what must not happen yet. Its file name says it.)
+    minors = []
+    for f in glob.glob("/usr/lib/*/libgtk-4.so.1.*") + glob.glob("/usr/lib64/libgtk-4.so.1.*") + glob.glob("/usr/lib/libgtk-4.so.1.*"):
+        part = f.rsplit(".so.1.", 1)[1].split(".")[0]
+        if part.isdigit():
+            minors.append(int(part) // 100)
+    if not minors or max(minors) > BUNDLED_KNOWS:
+        own = []
     tried = []
     for path in [os.environ.get("MEWSIC_LAYER_SHELL") or "", name] + own:       # the system's own copy before the one that came with Mewsic
         if not path or (os.path.isabs(path) and not os.path.isfile(path)):
@@ -52,7 +63,8 @@ def load():
             return True
         except (OSError, AttributeError) as e:
             tried.append(f"{path}: {e}")
-    why = "gtk4-layer-shell is not on this system and the copy in Mewsic does not fit it (" + "; ".join(tried)[:300] + ")"
+    why = ("gtk4-layer-shell is not installed on this system" + ("" if own else f", and Mewsic's own copy is for GTK up to 4.{BUNDLED_KNOWS}")
+           + (" (" + "; ".join(tried)[:300] + ")" if tried else ""))
     return False
 
 

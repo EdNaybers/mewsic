@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.2.1" date="2026-12-27">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2.1</url>
+      <description>
+        <p>The compact player starts down in the right corner of the screen, comes back where it was left and can stay on top of other windows; on Wayland desktops with layer shell it can be pinned to the screen. The big window comes back where it stood. The visualizer's picture keeps a shape between a square and a wide screen's.</p>
+      </description>
+    </release>
     <release version="2.2" date="2026-12-27">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2</url>
       <description>

@@ -56,9 +56,15 @@ The button in the header that shows a small window, or Ctrl+M, swaps the big win
 
 - It is the same Mewsic: the same queue and the same sound. The music plays on through the change, both ways.
 - Drag it by any place that is not a button.
-- Ctrl+M again, the button in its corner, or a double-click on the cover brings the big window back.
+- Ctrl+M again, the button in its corner, or a double-click on the cover brings the big window back: where it stood, on Windows, on X11 and on COSMIC (other Wayland desktops place it themselves).
 - While the small window shows, the big one costs nothing: no visualizer, no lyrics clock, no dancing Mew, no pages redrawn, no cover copies made ahead.
 - Closed as the small window, Mewsic starts as the small window.
+
+Where it stands:
+
+- It starts down in the right corner of the screen, comes back wherever you leave it, and stays on top of other windows. The **pin** in its top row switches "on top" off and on, and so does Settings, under "Compact player".
+- A notice makes it higher for a while. It then grows away from the edge of the screen it is nearest to: upwards when it sits at the bottom.
+- On a Linux desktop that runs on Wayland, the pin does a little more, because such a desktop places every window itself. Pinned, the compact player is a panel fastened to the screen: on top, at the place you drag it to, and there again next time. Right-click it for "Back to the bottom right corner", for the next screen if you have more than one, and for unpinning. Unpinned, it is an ordinary window that the desktop places. This needs a desktop with "layer shell": COSMIC, KDE Plasma, Sway, Hyprland and others have it, GNOME does not, and there the pin is not shown.
 
 ## Playlists
 
@@ -73,6 +79,7 @@ The button in the header that shows a small window, or Ctrl+M, swaps the big win
 - **Visualizer**: the list at the top right has MilkDrop, 12 drawn scenes and 10 shapes from Wave.js. The heart beside it keeps what you like, and **♥ Favorites** plays only those.
 - **MilkDrop**: the Presets button opens its menu, with search, groups, and whether the preset changes every song or every album. Presets of your own: put `.milk` files into the folder that Settings, Look names, and start Mewsic again.
 - While the graphics chip is nearly full, the visualizer draws lighter by itself. Away from its page it draws nothing.
+- The picture keeps a shape between a square and a wide screen's (2.4 times as wide as high), in the middle of the room the window leaves it.
 
 ## Keys
 
