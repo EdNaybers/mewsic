@@ -33,6 +33,8 @@ Every theme has its own picture at the foot of the menu. One click changes every
 | **Playlists** by hand, by rule, or song by song with one icon. | **Genres** sorted into families and styles, from the tags you have. |
 | ![An album with its songs](docs/album.webp) | ![Six composers on a light theme](docs/composers.webp) |
 | **Albums** with everything at hand. The heart keeps a song or a whole album. | **Composers** by name, however the tags spell them, with their works gathered. |
+| ![The compact player with the sleep timer's list open](docs/compact.webp) | ![A track being dragged to another place in the queue](docs/queue.webp) |
+| **Compact player**: the same queue and sound in a small window (Ctrl+M). Here with the **sleep timer**'s list open. | **The queue**: drag a track to where it should play, or move it with Alt+Up and Alt+Down. Ctrl+Z takes it back. |
 
 ## What it does
 

@@ -14,6 +14,7 @@ Smaller:
 
 - The "When the queue ends" list on the Queue page follows a change made in Settings.
 - Linux on X11: a click made right after choosing from a menu or a drop-down list, without moving the mouse first, could do nothing: GTK went on taking the closed menu for what was under the pointer. (Wayland was not affected.)
+- Windows: when Mewsic looked for its own window (to tie Windows' media controls to it at the start, or to come to the front when started a second time), it could take one of its own tooltips or menus for it while nothing played. They are told apart now.
 
 ## 2.1.2 (December 26, 2026)
 
