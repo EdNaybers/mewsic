@@ -1,6 +1,7 @@
 """One Mewsic at a time, and files handed to the one that runs (mew/onlyone.py): tried with real processes, the way
 Windows starts them. Several starts in the same moment, names in other scripts, thousands of files at once, a start
-that says nothing, a Mewsic that is just closing. Windows only."""
+that says nothing, a Mewsic that is just closing, one that is closing and does not go, and two that cannot find each
+other. Windows only."""
 import os, sys, json, time, subprocess
 import wintest as W
 from wintest import ok, group, attempt
@@ -42,6 +43,17 @@ if len(sys.argv) > 1:                       # ---- one of the helpers this test 
         print(json.dumps({"how": onlyone.start(json.loads(sys.argv[2]), 10)}), flush=True)
     elif mode == "--raw":
         print(json.dumps({"how": "raw", "r": onlyone._hand_over(json.loads(sys.argv[2]), 6)}), flush=True)
+    elif mode == "--slow":                  # a start with a short clock, while the Mewsic that runs keeps saying that it is closing
+        t = time.time()
+        how = onlyone.start([], 4, limit=float(sys.argv[2]))
+        print(json.dumps({"how": how, "took": round(time.time() - t, 1)}), flush=True)
+    elif mode == "--deaf":                  # a Mewsic that could not open a pipe: it runs, holds its data folder, and cannot be found
+        t = time.time()
+        how = onlyone.start([], 4, lock_wait=float(sys.argv[3]))
+        if how == "deaf":
+            open(sys.argv[4], "w").close()
+            time.sleep(float(sys.argv[2]))
+        print(json.dumps({"how": how, "took": round(time.time() - t, 1)}), flush=True)
     elif mode == "--race":
         how = onlyone.start([f"from {os.getpid()}"], 10)
         got = []
@@ -132,4 +144,29 @@ onlyone.closing()
 del got[:]
 r = result(child("--raw", "[]"))
 ok(r.get("r") == os.getpid() and got == [], "a start that arrives while Mewsic closes is told to wait for it to end, and then starts itself", str(r))
+
+group("a Mewsic that is closing and does not go")
+# this process goes on saying "I am closing" and stays: a later start must give up by its one clock (here 6 seconds, 45 in real use)
+r = result(child("--slow", "6"), limit=60)
+ok(r.get("how") == "closing" and 5.0 <= (r.get("took") or 0) <= 14.0, "a later start waits by one clock and then says that the first one will not go (2.1 gave it another half minute after every answer, up to 200 times)", str(r))
+
+group("two that cannot find each other")
+# as if Windows would open no pipe: neither can ask the other. The data folder's lock keeps the second from running beside the first.
+D = W.fresh("onlyone-lock")
+env = dict(os.environ, MEWSIC_TEST_NO_PIPE="1", MEWSIC_DATA=D)
+def lone(*args):
+    return subprocess.Popen(plat.helper_command(ME) + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+mark = os.path.join(D, "first-is-up")
+a = lone("--deaf", "12", "3", mark)
+end = time.time() + 30
+while not os.path.exists(mark) and time.time() < end and a.poll() is None:
+    time.sleep(0.1)
+ok(os.path.exists(mark), "the first one runs (without a pipe) and holds its data folder", f"running: {a.poll() is None}")
+rb = result(lone("--deaf", "0", "2", mark + "-b"))
+ok(rb.get("how") == "taken" and 1.5 <= (rb.get("took") or 0) <= 8.0, "a second one finds the data folder taken, waits a moment for it, and ends instead of running beside the first", str(rb))
+ra = result(a)
+ok(ra.get("how") == "deaf", "the first one was not disturbed", str(ra))
+rc = result(lone("--deaf", "0", "2", mark + "-c"))
+ok(rc.get("how") == "deaf" and (rc.get("took") or 0) < 2.0, "once the first one has gone, the next start runs at once", str(rc))
+ok(os.path.exists(os.path.join(D, "running.lock")), "the lock is a file in the data folder of that Mewsic", str(os.listdir(D)))
 W.done()

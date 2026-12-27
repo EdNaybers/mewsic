@@ -32,7 +32,10 @@ SCHEMA_VER = 13          # 13 = Mewsic 1.3: hearts, genre families and styles
 ADDED_COLS = (("tracks", "loved", "REAL"), ("albums", "loved", "REAL"), ("albums", "family", "TEXT DEFAULT ''"),
               ("albums", "styles", "TEXT DEFAULT ''"), ("albums", "gsrc", "TEXT DEFAULT ''"))
 ADDED_INDEXES = ("CREATE INDEX IF NOT EXISTS albums_family ON albums(family)", "CREATE INDEX IF NOT EXISTS albums_artist ON albums(artist)",
-                 "CREATE INDEX IF NOT EXISTS tracks_loved ON tracks(loved) WHERE loved IS NOT NULL")
+                 "CREATE INDEX IF NOT EXISTS tracks_loved ON tracks(loved) WHERE loved IS NOT NULL",
+                 # which playlists a track is in: asked at every start of a track (the sign beside the heart) and for every track
+                 # that leaves the library. Without it each of those read through every entry of every playlist.
+                 "CREATE INDEX IF NOT EXISTS pl_by_track ON playlist_items(track_id, playlist_id)")
 TRACK_COLS = ("path dir mtime size title artist albumartist album trackno discno year genre composer duration "
               "samplerate bits channels codec bitrate added has_art").split()
 TRACK_SELECT = ("id, path, dir, title, artist, albumartist, album, album_id, trackno, discno, year, genre, composer, duration, "

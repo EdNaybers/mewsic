@@ -1,5 +1,28 @@
 # What's new in Mewsic
 
+## 2.1.2 (December 26, 2026)
+
+How Mewsic gets along with the desktop around it, and four things that make it lighter.
+
+Linux:
+
+- **Media keys and the sound applet**: a jump the desktop asked for was made in whatever track played by then, also when it was meant for a track that had just ended. Such a request is dropped now, and so is a place outside the track. Jumps are announced to the desktop, so its applet shows the right position, and volume, Shuffle and Repeat changed inside Mewsic reach it too.
+- **Follow each track's sample rate**: the sound system's rate stayed forced after a track that could not be played, after a track at an unusual rate, and with exclusive output, and at every start Mewsic cleared a forced rate even if somebody else had set it. It is given back now whenever no track needs it, to what it was before, and a rate that is not Mewsic's is left alone.
+- **Giving the default player back**: a kind of file given to another app in the meantime went back to the older one all the same. Only the kinds Mewsic still opens are given back.
+
+Windows:
+
+- A second start while Mewsic was closing and did not go could wait for a very long time. It waits 45 seconds at most and then says so.
+- Two Mewsics that cannot find each other could run on the same data. The one that runs holds a lock in its data folder.
+- `Mewsic.exe --check` asked by a program without a terminal ended with "all is well" and had checked nothing. It checks, writes what it found into `check.txt` among its data, and ends with the real result.
+
+Lighter:
+
+- Which playlists a track is in is looked up by an index: with large playlists, the start of every track and every library check are faster by a wide margin.
+- Importing playlist files no longer reads the whole library into memory for each file.
+- Measuring speed "Gentle" never measures more tracks at once than "Normal" (it did on computers with fewer than eight processors).
+- Settings opens at once. The list of outputs, the backups and the count of cover copies fill in when the sound system and the drives have answered.
+
 ## 2.1.1 (December 26, 2026)
 
 Repairs. Most of them need a bad day to show: a full disk, a power cut, a drive that is not connected. All of them were in 2.0 as well.

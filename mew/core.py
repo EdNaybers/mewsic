@@ -84,9 +84,7 @@ class Core(GObject.GObject):
         self.player.connect("state", lambda _p, st: self.emit("state", st))
         self.settings.on_change(self._on_setting)
         self._load_session()
-        if self.settings.get("native_rate") and not plat.WIN:   # in case an earlier run ended without releasing the sound system's rate
-            import threading, subprocess
-            threading.Thread(target=lambda: subprocess.run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"], capture_output=True), daemon=True).start()
+        self.player.rate.recover()      # an earlier run that ended without giving the sound system's rate back left a note of it
         GLib.timeout_add_seconds(10, self._tick)
         GLib.timeout_add_seconds(75, lambda: self._backup_tick() and False)      # the daily backup, once the start-up rush is over
         GLib.timeout_add_seconds(20 * 60, self._backup_tick)
@@ -896,9 +894,10 @@ class Core(GObject.GObject):
                 res["tracks"] = opened.in_order(self._tracks_for(files, tell))
                 if play or on_lists is None:
                     from . import plfiles
+                    finder = plfiles.Matcher(self.db)
                     for l in lists:
                         try:
-                            m = plfiles.match(self.db, l)
+                            m = plfiles.match(self.db, l, finder)
                         except (OSError, ValueError) as e:
                             res["bad"].append(f"{os.path.basename(l)} could not be read: {getattr(e, 'strerror', None) or e}.")
                             continue
@@ -1010,9 +1009,10 @@ class Core(GObject.GObject):
         def work():
             from . import plfiles
             good, bad = [], []
+            finder = plfiles.Matcher(self.db)
             for p in paths:
                 try:
-                    good.append(plfiles.match(self.db, p))
+                    good.append(plfiles.match(self.db, p, finder))
                 except (OSError, ValueError) as e:
                     bad.append(f"{os.path.basename(p)} could not be read: {getattr(e, 'strerror', None) or e}.")
                 except Exception as e:

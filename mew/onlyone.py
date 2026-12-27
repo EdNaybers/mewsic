@@ -9,6 +9,7 @@ their own. Windows lets only the same user write into it, and nothing from anoth
 
     start(paths)   "handed": a Mewsic that runs took them, this process is done.  "first": this is the one, and it listens.
                    "stuck": one is there and does not answer.                     "deaf": this is the one, but it could not listen.
+                   "closing": one is closing and has not gone in time.            "taken": one that cannot be reached has the data folder.
     attach(sink)   the app is ready: sink(paths) is called for everything that has arrived and arrives (on the listening thread)
     closing()      from now on a newcomer is told to wait until this Mewsic has gone, and then starts as the first itself
 """
@@ -136,6 +137,8 @@ def _serve(h):
 def _listen():
     """Open the pipe and start listening. True: this is the first Mewsic. False: another one got there a moment before.
     None: Windows would not open a pipe at all."""
+    if os.environ.get("MEWSIC_TEST_NO_PIPE"):
+        return None                           # (a test: as if Windows would not open one)
     h = _k().CreateNamedPipeW(pipe_name(), PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
                               1, 65536, 65536, 0, None)
     if not _good(h):
@@ -151,6 +154,8 @@ def _listen():
 # ---------------------------------------------------------------------------------------------- a later start
 def _hand_over(paths, patience):
     """True: taken. False: no Mewsic runs. None: one is there and does not answer. A number: one is closing (its process number)."""
+    if os.environ.get("MEWSIC_TEST_NO_PIPE"):
+        return False                          # (a test: as if there were no pipe to find)
     k = _k()
     name = pipe_name()
     end = time.monotonic() + patience
@@ -187,22 +192,65 @@ def _hand_over(paths, patience):
         k.CloseHandle(h)
 
 
-def start(paths, patience=15.0):
+def start(paths, patience=15.0, limit=45.0, lock_wait=10.0):
+    """One clock runs for all of it: `limit` seconds after this start began, a Mewsic that is still closing counts as one
+    that will not go ("closing"). Before, each answer "I am closing" was given another half minute, up to 200 times."""
     from . import plat
-    for _ in range(200):
-        r = _hand_over(paths, patience)
+    end = time.monotonic() + limit
+    while True:
+        left = end - time.monotonic()
+        if left <= 0:
+            return "closing"
+        r = _hand_over(paths, min(patience, max(1.0, left)))
         if r is True:
             return "handed"
         if r is None:
             return "stuck"
         if r is not False:                    # a Mewsic that is closing: when it has gone, this one takes its place
-            plat.wait_gone(r, 30)
+            plat.wait_gone(r, max(0.0, min(30.0, end - time.monotonic())))
             time.sleep(0.05)
             continue
         mine = _listen()
-        if mine:
-            return "first"
-        if mine is None:
-            return "deaf"
+        if mine or mine is None:
+            # This is the Mewsic that runs. If another one has the data folder all the same (one that could not open a pipe
+            # and so could not be found), two would write one index, one queue and one settings file: this start ends.
+            if not own_data(wait=lock_wait):
+                return "taken"
+            return "first" if mine else "deaf"
         time.sleep(0.05)                      # another start became the first in this very moment: hand over to that one
-    return "deaf"
+
+
+_owned = None
+
+
+def own_data(folder=None, wait=10.0):
+    """The Mewsic that runs holds a lock in its data folder for as long as it lives; Windows gives the lock back when the
+    process ends, however it ends. False: another process still holds it after `wait` seconds (one that is on its way
+    out lets go within moments). Any other trouble with the lock, on a drive that knows no locks, is no reason not to
+    start."""
+    global _owned
+    if _owned is not None or os.name != "nt":
+        return True
+    try:
+        import msvcrt
+        from . import config
+        f = open(os.path.join(folder, "running.lock") if folder else config.data_path("running.lock"), "a+b")
+    except Exception as e:
+        print("data folder lock:", e)
+        return True
+    end = time.monotonic() + wait
+    while True:
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            break
+        except OSError as e:
+            if not isinstance(e, PermissionError) and e.errno not in (13, 36):     # not "locked by someone else"
+                print("data folder lock:", e)
+                break
+            if time.monotonic() >= end:
+                f.close()
+                return False
+            time.sleep(0.2)
+    _owned = f
+    return True

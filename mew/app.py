@@ -379,6 +379,7 @@ class App(Gtk.Application):
             try:
                 from .mpris import Mpris
                 self.mpris = Mpris(self)
+                self.core.player.connect("seeked", lambda _p, sec: self.mpris.seeked(sec))
             except Exception as e:
                 print("media keys unavailable:", e)
         if plat.WIN:                  # Windows' own media controls: the keys, the panel beside the volume, the lock screen
@@ -1021,6 +1022,10 @@ class App(Gtk.Application):
     def _on_setting(self, key, value):
         if key in ("volume", "leveling_mode", "native_rate") and "now" in self.pages:
             self.pages["now"].refresh_chips(probe=key == "native_rate")      # what the chips say depends on these
+        if key in ("volume", "shuffle", "repeat") and not plat.WIN and not getattr(self, "_remotes_due", 0):
+            # the Linux desktop's media controls show these too (Windows' panel has none of the three); a volume slider being
+            # dragged is one message, not fifty
+            self._remotes_due = GLib.timeout_add(150, lambda: setattr(self, "_remotes_due", 0) or self._remotes_changed() or False)
         if key == "theme":
             self._by_hand = self.core.started
             w = getattr(self, "_settings_win", None)

@@ -64,30 +64,35 @@ def take(settings):
     if me is None:
         return "Mewsic's launcher entry was not found. Run the installer again."
     before = dict(settings.get("open_before") or {})
+    for k in TYPES:
+        was = current(k)[0]
+        if was and was != DESKTOP:
+            before[k] = was
+    settings.set("open_before", before)         # noted and saved first: if the change stops halfway, what was there is still known
     try:
         for k in TYPES:
-            was = current(k)[0]
-            if was and was != DESKTOP:
-                before[k] = was
             me.set_as_default_for_type(k)
     except Exception as e:
         return str(e)
-    settings.set("open_before", before)
     return "" if is_mewsic() else f"The system still opens them with {current()[1] or 'something else'}. Your desktop's own settings (Default Applications) decide here."
 
 
 def give_back(settings):
-    """Undo take(): each kind of file goes back to the app that opened it before."""
+    """Undo take(): each kind of file that Mewsic still opens goes back to the app that opened it before. A kind that has
+    been given to another app since is that app's now and is left alone (before, it was handed back to the older one all
+    the same). If this stops halfway, what is still to be given back stays noted, and a second try finishes it."""
     before = earlier(settings)
+    left, err = dict(settings.get("open_before") or {}), ""
     try:
-        me = _app(DESKTOP)
         for k in TYPES:
-            old = _app(before.get(k))
-            if old is not None:
-                old.set_as_default_for_type(k)
-            elif me is not None and current(k)[0] == DESKTOP:
-                Gio.AppInfo.reset_type_associations(k)
+            if current(k)[0] == DESKTOP:
+                old = _app(before.get(k))
+                if old is not None:
+                    old.set_as_default_for_type(k)
+                else:
+                    Gio.AppInfo.reset_type_associations(k)
+            left.pop(k, None)
     except Exception as e:
-        return str(e)
-    settings.set("open_before", {})
-    return ""
+        err = str(e)
+    settings.set("open_before", left if err else {})
+    return err

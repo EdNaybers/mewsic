@@ -162,13 +162,27 @@ def _tail(a, b):
 class Matcher:
     """Finds playlist entries in the library. Surest way first: the very path; the same file name in the same folder(s) somewhere
     else; the same name with another ending (an MP3 that has since been replaced by a FLAC); the artist and title."""
+    COLS = "id, path, title, artist, albumartist, album, duration, size"
+
     def __init__(self, db):
-        self.rows = db.q("SELECT id, path, title, artist, albumartist, album, duration, size FROM tracks")
-        self.path, self.low, self.name, self.stem, self.tag = {}, {}, defaultdict(list), defaultdict(list), defaultdict(list)
+        # An entry that names a library file by its very path is found by asking the index for that path. Only when an
+        # entry is not found that way is the whole library read and sorted for the other ways, once, and kept for the
+        # rest of the playlists read with this Matcher. (Before, every playlist file read all of it, used or not.)
+        self.db, self.rows = db, None
+        self.loads = 0
+        self.low, self.name, self.stem, self.tag = {}, defaultdict(list), defaultdict(list), defaultdict(list)
+
+    def _exact(self, p):
+        return self.db.q1(f"SELECT {self.COLS} FROM tracks WHERE path=?", (p,))
+
+    def _all(self):
+        if self.rows is not None:
+            return
+        self.rows = self.db.q(f"SELECT {self.COLS} FROM tracks")
+        self.loads += 1
         for r in self.rows:
             parts = _parts(r["path"])
             r["_p"] = parts
-            self.path[r["path"]] = r
             self.low.setdefault("/".join(parts), r)
             self.name[parts[-1]].append(r)
             self.stem[parts[-1].rpartition(".")[0]].append(r)
@@ -187,7 +201,10 @@ class Matcher:
         p = full_path(e, base)
         own = None
         if p:
-            r = self.path.get(p) or self.low.get("/".join(_parts(p)))
+            r = self._exact(p)
+            if not r:
+                self._all()
+                r = self.low.get("/".join(_parts(p)))
             if r:
                 return r, "path"
             # The entry names a file that is there, outside the library. That file is what the list means, so nothing is
@@ -197,6 +214,7 @@ class Matcher:
                 own = os.path.getsize(p) if os.path.isfile(p) else None
             except OSError:
                 own = None
+        self._all()
         raw = e.get("path") or ""
         if raw.lower().startswith("file:"):
             raw = local_path(raw) or raw
@@ -243,12 +261,13 @@ def say(e):
     return name + (f"   ({e['path']})" if name and e.get("path") else (e.get("path") or ""))
 
 
-def match(db, path):
+def match(db, path, matcher=None):
     """Read a playlist file and look its tracks up. {name, path, ids, total, moved, tags, streams, outside: [paths], missing: [text],
-    found: [library id | path of a file outside the library | None], one for every entry}"""
+    found: [library id | path of a file outside the library | None], one for every entry}. matcher: the one Matcher of a batch
+    of playlist files, so that the library is read for it once at most."""
     name, entries = read(path)
     base = os.path.dirname(os.path.abspath(path))
-    m = Matcher(db)
+    m = matcher or Matcher(db)
     out = {"name": name.strip()[:120] or "Imported playlist", "path": path, "ids": [], "total": len(entries), "moved": 0, "tags": 0, "streams": 0, "outside": [], "missing": [], "found": []}
     for e in entries:
         r, how = m.find(e, base)

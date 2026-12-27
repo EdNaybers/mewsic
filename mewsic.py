@@ -145,7 +145,16 @@ if __name__ == "__main__":
                 sys.stdout = sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace")
                 print()
             except OSError:
-                sys.exit(0)
+                # No terminal either (started by an installer, a scheduled task, another program without one). --version and
+                # --help have nobody to tell. --check is still made: what it finds goes into check.txt among Mewsic's data,
+                # and its result is the exit code. (Before, it ended here with "all is well" and had checked nothing.)
+                if sys.argv[1] != "--check":
+                    sys.exit(0)
+                try:
+                    from mew import config
+                    sys.stdout = sys.stderr = open(config.data_path("check.txt"), "w", encoding="utf-8", errors="replace")
+                except Exception:
+                    sys.stdout = sys.stderr = open(os.devnull, "w")
         if sys.argv[1] == "--check":
             sys.exit(check())
         from mew import config
@@ -170,14 +179,18 @@ if __name__ == "__main__":
         how = onlyone.start([a if "://" in a else os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("--")])
         if how == "handed":
             sys.exit(0)
-        if how == "stuck":
+        if how in ("stuck", "closing", "taken"):
             _log_to_file()
-            print("Another Mewsic is running and did not answer, so this start ends here.", flush=True)
+            print({"stuck": "Another Mewsic is running and did not answer, so this start ends here.",
+                   "closing": "A Mewsic that was closing has not gone after 45 seconds, so this start ends here.",
+                   "taken": "Another Mewsic has the data folder open and cannot be reached, so this start ends here."}[how], flush=True)
             if not os.environ.get("MEWSIC_QUIET_FAILURE"):
                 try:
                     import ctypes
-                    ctypes.windll.user32.MessageBoxW(None, "Mewsic is running already, but it is not answering.\n\nIf its window does not react either, end it in Task Manager "
-                                                     "(Ctrl+Shift+Esc), then start Mewsic again.", "Mewsic", 0x30)
+                    ctypes.windll.user32.MessageBoxW(None, ("Mewsic was closing when it was started again, and it has still not finished.\n\nEnd it in Task Manager "
+                                                            "(Ctrl+Shift+Esc), then start Mewsic again." if how == "closing" else
+                                                            "Mewsic is running already, but it is not answering.\n\nIf its window does not react either, end it in Task Manager "
+                                                            "(Ctrl+Shift+Esc), then start Mewsic again."), "Mewsic", 0x30)
                 except Exception:
                     pass
             sys.exit(1)

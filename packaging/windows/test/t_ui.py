@@ -658,7 +658,7 @@ def settings_shot():
                str([t[:60] for t in texts if "PipeWire" in t or "EasyEffects" in t][:3]))
             ok("If something feels slow" not in allt, "the Linux-only performance log is not offered")
             ok("File Explorer" in allt and "file manager" not in allt, "it says File Explorer, not file manager", str([t[:70] for t in texts if "file manager" in t][:3]))
-        dds = [d for d in find_all(w, Gtk.DropDown) if d.get_mapped()]
+        dds = [d for d in find_all(w, Gtk.DropDown) if d.get_mapped() and d.get_sensitive()]      # (the list of outputs opens once the sound system has answered)
         app._set_win = w
         if dds:
             app._dd = dds[0]

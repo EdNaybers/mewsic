@@ -298,7 +298,7 @@ check("a file that goes away while it is being measured stays unmeasured; one th
 db.con.close()
 
 db, root, order = library("off", 12)
-sc, st = scanner(db, workers=2)
+sc, st = scanner(db, workers=3)                              # (three: "2" is the setting's Gentle, which is one at a time on a small computer)
 slow = []
 
 
@@ -311,12 +311,12 @@ def slowly(path, stop=None, nice=True):
 
 
 L.measure = slowly
-sc.start(); wait(lambda: len(slow) == 2, 20)
-sc.set_workers(3)                                            # stops the two, and means to start three once they are gone
+sc.start(); wait(lambda: len(slow) == 3, 20)
+sc.set_workers(4)                                            # stops the three, and means to start four once they are gone
 time.sleep(0.05); sc.halt()                                  # leveling is switched off before that has happened
 time.sleep(1.5)
 n = len(slow)
-check("measuring switched off while a change of workers was still restarting it: it stays off (2.1 started it again)", not sc.running and n == 2 and db.loudness_left(L.SCAN_VER) == 12, f"running {sc.running}, files begun {n}")
+check("measuring switched off while a change of workers was still restarting it: it stays off (2.1 started it again)", not sc.running and n == 3 and db.loudness_left(L.SCAN_VER) == 12, f"running {sc.running}, files begun {n}")
 L.measure = counting
 sc.set_workers(2); fine = wait(lambda: st["ended"] and not sc.running)
 check("... and a later order to measure is obeyed", fine and db.loudness_left(L.SCAN_VER) == 0)

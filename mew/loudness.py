@@ -322,7 +322,7 @@ class LoudnessScanner:
 
     def __init__(self, db, workers=0, progress=None, measured=None, ended=None):
         self.db = db
-        self.n = self.auto_workers() if not workers else max(0, workers)
+        self.n = self.workers_for(workers)
         self.progress = progress or (lambda done, left: None)
         self.measured = measured or (lambda tid: None)
         self.ended = ended or (lambda away: None)
@@ -348,13 +348,24 @@ class LoudnessScanner:
     def auto_workers():
         return max(1, min(8, (os.cpu_count() or 4) // 4))
 
+    @classmethod
+    def workers_for(cls, setting):
+        """How many tracks are measured at once for a value of the setting: 0 Normal (by the number of processors), 2 Gentle,
+        16 Fast, below 0 paused. Gentle is never more than Normal: on a computer with fewer than eight processors Normal
+        is one at a time, and "2 at a time" was the faster of the two there."""
+        if not setting:
+            return cls.auto_workers()
+        if setting < 0:
+            return 0
+        return min(2, cls.auto_workers()) if setting == 2 else setting
+
     @property
     def running(self):
         return self._alive > 0
 
     def set_workers(self, n, then_start=True):
         """Change how many tracks are measured at once (-1 pauses). Takes effect as soon as the running files finish."""
-        self.n = self.auto_workers() if not n else (0 if n < 0 else n)
+        self.n = self.workers_for(n)
         self.only_urgent = self.n <= 0
         with self.lock:
             self._gen += 1

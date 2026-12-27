@@ -23,9 +23,24 @@ class SettingsWindow(Gtk.Window):
         content = Gtk.Overlay(child=sw); self.set_child(content)
         self.edges = Edges(self, content)
         k = Gtk.EventControllerKey(); k.connect("key-pressed", lambda _c, kv, *_: kv == Gdk.KEY_Escape and (self.close() or True)); self.add_controller(k)
+        self._shut = False            # closed: what a helper thread brings after that is dropped
         self.build()
         h = app.core.connect("backup", lambda *_: self._backups())
-        self.connect("close-request", lambda *_: app.core.disconnect(h) and False)
+        self.connect("close-request", lambda *_: setattr(self, "_shut", True) or (app.core.disconnect(h) and False))
+
+    def later(self, find, show):
+        """Three things in this window are asked of something that may take its time: the sound system (its outputs), the
+        backup folder (a drive that sleeps, or is not there) and the folder of cover copies (tens of thousands of files).
+        The window does not wait for them: find() runs beside it, and show(what it found) fills the place in when the
+        answer is there, unless the window has been closed meanwhile."""
+        def work():
+            try:
+                got = find()
+            except Exception as e:
+                print("settings:", e)
+                return
+            GLib.idle_add(lambda: (None if self._shut else show(got)) and False)
+        threading.Thread(target=work, daemon=True).start()
 
     # ---- row helpers
     def section(self, text):
@@ -36,7 +51,8 @@ class SettingsWindow(Gtk.Window):
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         v.append(label(name, css="name", wrap=True))
         if desc:
-            v.append(label(desc, css="desc", wrap=True))
+            r.desc = label(desc, css="desc", wrap=True)
+            v.append(r.desc)
         r.append(v)
         if control is not None:
             control.set_valign(Gtk.Align.CENTER); r.append(control)
@@ -137,35 +153,52 @@ class SettingsWindow(Gtk.Window):
         self._backups()
 
         self.section("Sound output")
-        outs = P.list_outputs()
-        opts = [(("auto", ""), "Follow the system's default output")]
-        opts += [(("device", o["name"]), f"Always use: {o['label']}") for o in outs["shared"]]
-        opts += [(("exclusive", o["name"]), f"Exclusive: {o['label']}") for o in outs["exclusive"]]
         cur = (s.get("output_mode"), s.get("output_device") if s.get("output_mode") != "auto" else "")
         if not cur[1]:
             cur = ("auto", "")
-        elif cur not in [o[0] for o in opts]:
-            # The output Mewsic is set to is not there right now. It still is what Mewsic will try, so the list says so,
-            # instead of showing the system's default as if that had been chosen.
-            opts.append((cur, f"Not connected: {s.get('output_label') or cur[1]}" + (" (exclusive)" if cur[0] == "exclusive" else "")))
-        dd = Gtk.DropDown.new_from_strings([o[1] for o in opts])
-        vals = [o[0] for o in opts]
-        dd.set_selected(vals.index(cur))
+        # The list of outputs is asked of the sound system, which can take seconds on a bad day. Until it answers, the list
+        # holds the present choice alone and cannot be opened.
+        opts = [(cur, "Follow the system's default output" if cur == ("auto", "") else ("Exclusive: " if cur[0] == "exclusive" else "Always use: ") + (s.get("output_label") or cur[1]))]
+        vals = [cur]
+        dd = Gtk.DropDown.new_from_strings([opts[0][1]])
+        dd.set_sensitive(False); dd.set_tooltip_text("Asking the sound system for its outputs...")
+        self.out_dd, self.out_known = dd, False
         def set_out(d, _p):
+            if not self.out_known or d.get_selected() >= len(vals):
+                return                # the list is being filled in, nobody chose anything
             mode, dev = vals[d.get_selected()]
             core.set_output(mode, dev, opts[d.get_selected()][1].split(": ", 1)[-1] if mode != "auto" else "")
             if mode == "exclusive":
                 core.notify("Exclusive output: Mewsic now talks to the sound card directly. Other apps stay silent while it plays, and playing fails if another app is using the card."
                             if not plat.WIN else "Exclusive output: Mewsic now has this output to itself. Other apps stay silent while it plays, and playing fails if another app holds the output.", "info")
         dd.connect("notify::selected", set_out)
+        def outputs(outs):
+            now = (s.get("output_mode"), s.get("output_device") if s.get("output_mode") != "auto" else "")
+            now = now if now[1] else ("auto", "")
+            new = [(("auto", ""), "Follow the system's default output")]
+            new += [(("device", o["name"]), f"Always use: {o['label']}") for o in outs["shared"]]
+            new += [(("exclusive", o["name"]), f"Exclusive: {o['label']}") for o in outs["exclusive"]]
+            if now not in [o[0] for o in new]:
+                # The output Mewsic is set to is not there right now. It still is what Mewsic will try, so the list says so,
+                # instead of showing the system's default as if that had been chosen.
+                new.append((now, f"Not connected: {s.get('output_label') or now[1]}" + (" (exclusive)" if now[0] == "exclusive" else "")))
+            self.out_known = False
+            opts[:] = new; vals[:] = [o[0] for o in new]
+            dd.set_model(Gtk.StringList.new([o[1] for o in new]))
+            dd.set_selected(vals.index(now))
+            dd.set_sensitive(True); dd.set_tooltip_text(None)
+            self.out_known = True
+            if plat.WIN and outs["exclusive"]:
+                out_row.desc.set_label(win_text(True))
+        win_text = lambda excl: ("Follow the system: plays through whatever Windows has as its default output.\n"
+                                 "Always use: sends Mewsic to one named output.\n"
+                                 + ("Exclusive: Mewsic takes the output for itself, with nothing of Windows' mixer in between, and plays each track at its own sample rate where the device takes it. "
+                                    "Other apps are silent meanwhile.\n" if excl else "")
+                                 + "Otherwise Windows runs each output at one sample rate (Sound settings, the output's properties, Advanced). Music at another rate is converted "
+                                 "by Mewsic with its best resampler. For CD rips without any conversion, set the output to 44100 Hz there.")
+        self.later(P.list_outputs, outputs)
         if plat.WIN:
-            self.row("Where the sound goes",
-                     "Follow the system: plays through whatever Windows has as its default output.\n"
-                     "Always use: sends Mewsic to one named output.\n"
-                     + ("Exclusive: Mewsic takes the output for itself, with nothing of Windows' mixer in between, and plays each track at its own sample rate where the device takes it. "
-                        "Other apps are silent meanwhile.\n" if outs["exclusive"] else "")
-                     + "Otherwise Windows runs each output at one sample rate (Sound settings, the output's properties, Advanced). Music at another rate is converted "
-                     "by Mewsic with its best resampler. For CD rips without any conversion, set the output to 44100 Hz there.", dd)
+            out_row = self.row("Where the sound goes", win_text(False), dd)
         else:
             self.row("Where the sound goes",
                      "Follow the system: plays through the normal sound system, alongside other apps. If EasyEffects is running, the sound passes through it.\n"
@@ -192,7 +225,7 @@ class SettingsWindow(Gtk.Window):
                  "Each track is read and measured once, in the background at low priority, and new music as it arrives. Only leveling uses this, so nothing is measured while leveling is off." + ("" if loudness.FFMPEG else " ffmpeg is missing, so measuring cannot run: run the installer again."))
 
         self.choice("loudness_workers", "Measuring speed", "How many tracks are measured at the same time. Measuring always runs at low priority; pick Gentle if the desktop feels sluggish while it runs, or pause it and continue later.",
-                    [(0, f"Normal ({loudness.LoudnessScanner.auto_workers()} at a time)"), (2, "Gentle (2 at a time)"), (16, "Fast (16 at a time)"), (-1, "Paused")])
+                    [(0, f"Normal ({loudness.LoudnessScanner.auto_workers()} at a time)"), (2, f"Gentle ({loudness.LoudnessScanner.workers_for(2)} at a time)"), (16, "Fast (16 at a time)"), (-1, "Paused")])
 
         self.section("Look")
         self.theme_dd = self.choice("theme", "Theme", "Changes every color at once. The palette button beside the Settings button in the top bar shows all of them with their colors. A playlist can bring its own: the palette button on the playlist's page.", [(k, themes.THEMES[k]["label"]) for k in themes.ORDER])
@@ -237,16 +270,27 @@ class SettingsWindow(Gtk.Window):
         else:
             self.row("MilkDrop", "Its engine or its presets were not found, so it is not in the scene list. Installing Mewsic again brings them back.")
 
-        n, size, sets = app.art.copies()
         by = {r["art_src"]: r["n"] for r in core.db.q("SELECT art_src, COUNT(*) AS n FROM albums WHERE art_src IS NOT NULL GROUP BY art_src")}
         where = ", ".join(f"{by[k]} {t}" for k, t in (("embedded", "inside the music files"), ("folder", "as picture files in album folders"), ("fetched", "fetched by Mewsic")) if by.get(k))
         left = app.art.bg_left()
-        self.row("Small copies of covers", f"Your covers stay where they are, untouched ({where or 'none yet'}). For the walls and lists Mewsic keeps one small copy of each at "
-                 f"exactly the size a tile has on this screen ({app.art.px} pixels) and a tiny one for list rows; the originals are only opened for the album page and Now playing. "
-                 f"A separate helper makes the copies at the lowest priority. Copies of other sizes you have used are kept too, so going back to one is immediate. "
-                 f"Now: {n} copies in {sets} size{'' if sets == 1 else 's'}, {backup.fmt_size(size)}, in {config.cache_path('thumbs')}"
-                 + (f" ({left} covers still to do)." if left else "."),
-                 self._copies_buttons())
+        copies = lambda now: (f"Your covers stay where they are, untouched ({where or 'none yet'}). For the walls and lists Mewsic keeps one small copy of each at "
+                              f"exactly the size a tile has on this screen ({app.art.px} pixels) and a tiny one for list rows; the originals are only opened for the album page and Now playing. "
+                              f"A separate helper makes the copies at the lowest priority. Copies of other sizes you have used are kept too, so going back to one is immediate. "
+                              f"Now: {now}, in {config.cache_path('thumbs')}" + (f" ({left} covers still to do)." if left else "."))
+        cbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        cbox.append(button("refresh", "Make them again", tip="Throws the small copies of every size away and makes the size in use again in the background; other sizes follow when you use them. Only needed if covers look wrong.", cb=self._redo_copies))
+        crow = self.row("Small copies of covers", copies("counting them"), cbox)       # tens of thousands of files: counted beside the window, not before it
+        def counted(got):
+            (n, size, sets), (un, unsize) = got
+            crow.desc.set_label(copies(f"{n} copies in {sets} size{'' if sets == 1 else 's'}, {backup.fmt_size(size)}"))
+            if un:
+                b = button("trash", f"Remove {backup.fmt_size(unsize)} not in use", tip=f"Removes the copies for the {un} other size{'s' if un != 1 else ''} you have used. The size on screen now is not touched. A size "
+                           "you go back to later is made again in the background.")
+                def go():
+                    self.app.core.notify(f"Removed the copies of covers for sizes not in use: {backup.fmt_size(self.app.art.drop_unused())} free again.", "ok")
+                    b.set_visible(False)
+                b.connect("clicked", lambda _b: go()); cbox.append(b)
+        self.later(lambda: (app.art.copies(), app.art.unused()), counted)
         self._sync_look()
         self.switch("covers_ahead", "Make the copies ahead of time", "In the background, a little after Mewsic starts, so the walls open at once. Off: a cover's copy is made when you first come across it, which takes a moment each time.")
         self.section("Online lookups")
@@ -302,18 +346,6 @@ class SettingsWindow(Gtk.Window):
     def _sync_look(self):
         self.cover_sc.set_sensitive(self.s.get("resizing") != "off")
 
-    def _copies_buttons(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.append(button("refresh", "Make them again", tip="Throws the small copies of every size away and makes the size in use again in the background; other sizes follow when you use them. Only needed if covers look wrong.", cb=self._redo_copies))
-        n, size = self.app.art.unused()
-        if n:
-            b = button("trash", f"Remove {backup.fmt_size(size)} not in use", tip=f"Removes the copies for the {n} other size{'s' if n != 1 else ''} you have used. The size on screen now is not touched. A size you go back to is made again then.")
-            def go():
-                self.app.core.notify(f"Removed the copies of covers for sizes not in use: {backup.fmt_size(self.app.art.drop_unused())} free again.", "ok")
-                b.set_visible(False)
-            b.connect("clicked", lambda _b: go()); box.append(b)
-        return box
-
     def _redo_copies(self):
         app = self.app
         def go():
@@ -350,16 +382,28 @@ class SettingsWindow(Gtk.Window):
         own = not self.s.get("backup_dir")
         self.bk_where.set_label(d + ("  (inside Mewsic's own folder: safe from a damaged index or a slip of the hand, not from this drive failing)" if own else ""))
         self.bk_default.set_visible(not own)
+        # The folder may be on a drive that takes its time (asleep, or not there today), and every backup is opened to read
+        # what it holds: looked at beside the window. Until then the list as it was stays, or a line saying so.
+        self._bk_asked = n = getattr(self, "_bk_asked", 0) + 1
+        if self.bk_list.get_first_child() is None:
+            self.bk_list.append(label("Looking at the backups...", css="dim"))
+        def find():
+            bs = backup.list_backups(d)
+            return n, bs, [backup.info(b["path"]) for b in bs]
+        self.later(find, self._show_backups)
+
+    def _show_backups(self, got):
+        n, bs, infos = got
+        if n != self._bk_asked:
+            return                    # asked again since (another folder, a new backup): that answer is on its way
         clear(self.bk_list)
-        bs = backup.list_backups(d)
         if not bs:
             self.bk_list.append(label("No backups yet. The first one is made about a minute after Mewsic starts.", css="dim"))
             return
         total = sum(b["size"] for b in bs)
         self.bk_list.append(label(f"{len(bs)} backup{'s' if len(bs) != 1 else ''}, {backup.fmt_size(total)} in all, newest first:", css="desc"))
         kinds = {"daily": "daily", "manual": "made by hand"}
-        for b in bs:
-            i = backup.info(b["path"])
+        for b, i in zip(bs, infos):
             r = Gtk.Box(spacing=8); r.add_css_class("card"); r.add_css_class("bk-row")
             what = kinds.get(b["label"], b["label"].replace("before-", "before the upgrade to ") if b["label"].startswith("before-") and b["label"][7:8].isdigit() else b["label"].replace("-", " "))
             facts = (f"{i['tracks']} tracks, {i.get('measured', 0)} loudness measurements" + (f", {i['hearts']} heart{'s' if i['hearts'] != 1 else ''}" if i.get("hearts") else "")

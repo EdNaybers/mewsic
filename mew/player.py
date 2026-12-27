@@ -6,7 +6,7 @@ Signal path:  decoder -> [convert] -> gain -> spectrum tap -> [convert] -> sound
   - Gain is driven by a control curve keyed to track position, swapped at the exact sample where the next track begins (gapless-safe).
 """
 import warnings
-import os, json, math, subprocess, threading, shlex, time, ctypes
+import os, json, math, re, subprocess, threading, shlex, time, ctypes
 from collections import deque
 import gi
 gi.require_version("Gst", "1.0")
@@ -51,6 +51,115 @@ def _run(cmd, timeout=3):
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
     except Exception:
         return ""
+
+
+class ForcedRate:
+    """PipeWire's clock.force-rate, which "native sample rate" sets so that the sound system runs at the rate of the file.
+    The rate belongs to the whole computer, so: one request at a time and in the order given, the newest one winning;
+    given back as soon as no track of Mewsic's needs it; given back to what was there before Mewsic set its first one,
+    not to "none"; and left alone once somebody else has changed it. A note in the data folder says that a rate of
+    Mewsic's is in force, so that a run that ended without giving it back (a crash, a power cut) is made up for at the
+    next start, and so that a rate nobody noted there is known to be somebody else's."""
+    CMD = ["pw-metadata", "-n", "settings", "0", "clock.force-rate"]
+
+    def __init__(self, note, cmd=None):
+        self.note, self.cmd = note, list(cmd or self.CMD)
+        self.ours = 0                 # the rate of ours that is in force (0: none)
+        self.before = 0               # what our first one took the place of
+        self.asked = 0                # the newest request
+        self._gen = self._done = 0
+        self._recover = False
+        self._cv = threading.Condition()
+        self._thread = None
+
+    def read(self):
+        """The rate that is forced right now (0: none), or None when that cannot be told."""
+        m = re.search(r"value:'(\d+)'", _run(self.cmd))
+        return int(m.group(1)) if m else None
+
+    def _noted(self, d):
+        try:
+            if d is None:
+                os.remove(self.note)
+            else:
+                with open(self.note + ".tmp", "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+                plat.replace(self.note + ".tmp", self.note)
+        except OSError:
+            pass
+
+    def _wake(self):
+        self._gen += 1
+        if self._thread is None or not self._thread.is_alive():
+            self._thread = threading.Thread(target=self._work, daemon=True, name="rate")
+            self._thread.start()
+        self._cv.notify_all()
+        return self._gen
+
+    def set(self, rate, wait=0.0):
+        """Ask for this rate, or with 0 give it back. Returns at once, or with `wait` after that many seconds at most, for
+        a caller that wants it in force before going on. True: done on return."""
+        rate = int(rate or 0)
+        with self._cv:
+            self.asked = rate
+            if not rate and not self.ours and self._done == self._gen:
+                return True           # nothing of ours is set and nothing is under way: nothing to give back
+            gen = self._wake()
+            end = time.monotonic() + wait
+            while self._done < gen and time.monotonic() < end:
+                self._cv.wait(max(0.01, end - time.monotonic()))
+            return self._done >= gen
+
+    def recover(self):
+        """At the start: if an earlier run left its note, see to it (on the worker, the window does not wait)."""
+        if os.path.exists(self.note):
+            with self._cv:
+                self._recover = True
+                self._wake()
+
+    def _work(self):
+        while True:
+            with self._cv:
+                while self._done == self._gen:
+                    self._cv.wait()
+                want, gen, rec, self._recover = self.asked, self._gen, self._recover, False
+            try:
+                if rec:
+                    self._left_over()
+                self._apply(want)
+            except Exception as e:
+                print("sample rate:", e)
+            with self._cv:
+                self._done = gen
+                self._cv.notify_all()
+
+    def _left_over(self):
+        try:
+            with open(self.note, encoding="utf-8") as f:
+                d = json.load(f)
+            was, before = int(d.get("set") or 0), int(d.get("before") or 0)
+        except (OSError, ValueError, TypeError, AttributeError):
+            was = before = 0
+        if was and not self.ours and self.read() == was:      # still the one that run had set: back to what it had found
+            _run(self.cmd + [str(before)])
+        if not self.ours:
+            self._noted(None)
+
+    def _apply(self, want):
+        if want == self.ours:
+            return
+        if want:
+            if not self.ours:
+                self.before = self.read() or 0
+            self._noted({"set": want, "before": self.before})
+            _run(self.cmd + [str(want)])
+            self.ours = want
+        else:
+            now = self.read()
+            if now is None or now == self.ours:               # ours still (or it cannot be told): give it back
+                _run(self.cmd + [str(self.before)])
+            self.ours = self.before = 0
+            self._noted(None)
 
 
 WIN_SINKS = ("wasapi2sink", "wasapisink", "directsoundsink")        # Windows: the newest way to the sound system first
@@ -139,6 +248,7 @@ class Player(GObject.GObject):
         "ended": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "error": (GObject.SignalFlags.RUN_FIRST, None, (str, object)),
         "want-next": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        "seeked": (GObject.SignalFlags.RUN_FIRST, None, (float,)),       # a jump inside the track, to this second
     }
 
     def __init__(self, settings):
@@ -156,7 +266,7 @@ class Player(GObject.GObject):
         self._wave = deque(maxlen=64)
         self._wave_want = set()       # who wants the last moments of sound kept (the visualizers)
         self._tap_id = 0; self._tap_pad = None
-        self._forced_rate = 0
+        self.rate = ForcedRate(os.path.join(config.DATA, "forced-rate.json"))
         self.out_info = {}
         self.spectrum_raw = None      # the latest full spectrum (while a visualizer is showing)
         self.spectrum_low = None      # the latest lowest few values only (while just the header cat listens)
@@ -186,6 +296,7 @@ class Player(GObject.GObject):
         dev = self.settings.get("output_device")
         self.exclusive = False
         if test:
+            self.exclusive = mode == "exclusive" and bool(dev)        # (a test's stand-in output is told apart the same way)
             return Gst.parse_bin_from_description(test, True)
         if plat.WIN:
             # Windows' sound system takes one sample rate per output (the one chosen in its sound settings), so music at another rate
@@ -284,6 +395,8 @@ class Player(GObject.GObject):
         if plan and was in ("playing", "paused"):
             self.play(plan, start_at=pos, paused=(was == "paused"))
             self._quiet_start = plan                    # as in _restart_at: its start is not announced as a new track
+        else:
+            self._release_rate()
 
     def _apply_float_path(self):
         self._sf = None
@@ -478,6 +591,7 @@ class Player(GObject.GObject):
         else:
             self._renew(stuck=True)
         self._set_state("stopped")
+        self._release_rate()                     # nothing plays: the sound system's rate is not ours to hold on to
         self.emit("error", message, plan)
         return False
 
@@ -589,15 +703,12 @@ class Player(GObject.GObject):
         return rate if self.settings.get("native_rate") and not self.exclusive and rate in (44100, 48000, 88200, 96000, 176400, 192000) else 0
 
     def _after_start(self, plan):
-        rate = self._want_rate(plan)      # a gapless hand-over to a track with another rate: switch as it begins
-        if rate and rate != self._forced_rate:
-            self._forced_rate = rate
-            threading.Thread(target=_run, args=(["pw-metadata", "-n", "settings", "0", "clock.force-rate", str(rate)],), daemon=True).start()
+        # a gapless hand-over to a track with another rate: switch as it begins. A track whose rate the sound system is not
+        # asked for (an unusual one, or the setting was switched off meanwhile) gives the last one back.
+        self.rate.set(self._want_rate(plan))
 
     def _release_rate(self):
-        if self._forced_rate:
-            self._forced_rate = 0
-            threading.Thread(target=_run, args=(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"],), daemon=True).start()
+        self.rate.set(0)
 
     # ---- control (main thread)
     def play(self, plan, start_at=0.0, paused=False):
@@ -615,10 +726,11 @@ class Player(GObject.GObject):
             GLib.idle_add(self._fail, lack, plan)
             return
         rate = self._want_rate(plan)
-        if rate and rate != self._forced_rate:   # a fresh start: switch the sound system first, so the opening notes are not caught in the switch
-            self._forced_rate = rate
-            _run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", str(rate)], timeout=2)
+        if rate and rate != self.rate.asked:     # a fresh start: switch the sound system first, so the opening notes are not caught in the switch
+            self.rate.set(rate, wait=2.0)
             time.sleep(0.12)
+        else:
+            self.rate.set(rate)                  # (with 0, as with an output of Mewsic's own: the last one is given back)
         self.pipe.set_property("uri", plan["uri"])
         self._start_at = start_at
         if start_at > 0.5:
@@ -676,9 +788,7 @@ class Player(GObject.GObject):
         t = threading.Thread(target=self._down, args=(Gst.State.NULL,), daemon=True)
         t.start(); t.join(2.0)
         self.stuck = t.is_alive() or bool(self._left)
-        if self._forced_rate:
-            _run(["pw-metadata", "-n", "settings", "0", "clock.force-rate", "0"])
-            self._forced_rate = 0
+        self.rate.set(0, wait=3.0)
 
     def position(self):
         ok, pos = self.pipe.query_position(Gst.Format.TIME)
@@ -696,10 +806,12 @@ class Player(GObject.GObject):
         with self._lock:
             handed = bool(self._handed)         # the next track has been given to GStreamer and has not started yet
         if handed and self.current is not None:
-            return self._restart_at(max(0.0, seconds))
-        self._settle()
-        self._wave.clear()
-        self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(max(0, seconds) * SEC))
+            self._restart_at(max(0.0, seconds))
+        else:
+            self._settle()
+            self._wave.clear()
+            self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(max(0, seconds) * SEC))
+        self.emit("seeked", float(max(0.0, seconds)))
 
     def _restart_at(self, seconds):
         """About two seconds before a track ends, the next one is handed to GStreamer so the change is gapless. From then on

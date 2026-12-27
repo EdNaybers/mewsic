@@ -206,6 +206,8 @@ $null = Run-Py "t_onlyone" $console "$here\t_onlyone.py" "" 180 @{ MEWSIC_DATA =
 $null = Run-Py "t_keep" $console "$here\t_keep.py" "" 420 @{} $r
 $null = Run-Py "t_ends" $console "$here\t_ends.py" "" 600 @{} $r
 $null = Run-Py "t_queue" $console "$here\t_queue.py" "" 480 @{} $r
+$null = Run-Py "t_check" $console "$here\t_check.py" "" 900 @{} $r
+$null = Run-Py "t_light" $console "$here\t_light.py" "" 420 @{} $r
 
 Group "through Windows' sound system"
 $need = @{ MEWSIC_DATA = "$work\player-data" }

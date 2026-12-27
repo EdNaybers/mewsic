@@ -108,10 +108,47 @@ class Mpris:
         elif method == "Stop":
             c.stop()
         elif method == "Seek":
-            c.player.seek(c.player.position() + params.unpack()[0] / 1e6)
+            self._seek_by(params.unpack()[0])
         elif method == "SetPosition":
-            c.player.seek(params.unpack()[1] / 1e6)
+            self._set_position(*params.unpack())
         inv.return_value(None)
+
+    def _track_path(self):
+        it = self.core.current()
+        return f"{PATH}/track/{it['qid']}" if it else PATH + "/TrackList/NoTrack"
+
+    def _set_position(self, track_id, micros):
+        """A place in the track with this id. The desktop may ask for it a moment after that track has ended: such a request
+        is for a track that is no longer the one playing and is dropped, as is a place outside the track (both as MPRIS
+        has it). Before, the id was not looked at, and the jump was made in whatever played by then."""
+        p = self.core.player
+        if p.state not in ("playing", "paused") or track_id != self._track_path():
+            return
+        length = p.duration()
+        if micros < 0 or (length and micros > length * 1e6):
+            return
+        p.seek(micros / 1e6)
+
+    def _seek_by(self, micros):
+        """Forward or back by so much: before the start is the start, past the end is the next track (as MPRIS has it)."""
+        p = self.core.player
+        if p.state not in ("playing", "paused"):
+            return
+        to, length = p.position() + micros / 1e6, p.duration()
+        if length and to >= length:
+            self.core.next()
+        else:
+            p.seek(max(0.0, to))
+
+    def seeked(self, seconds):
+        """Tell listeners about a jump inside the track, wherever it was asked for: they count the position on by themselves
+        and would show the old one otherwise."""
+        if not self.con:
+            return
+        try:
+            self.con.emit_signal(None, PATH, "org.mpris.MediaPlayer2.Player", "Seeked", GLib.Variant("(x)", (int(max(0.0, seconds) * 1e6),)))
+        except Exception as e:
+            print("mpris:", e)
 
     def changed(self):
         """Tell listeners (panel applets, media-key daemons) that state or track changed."""

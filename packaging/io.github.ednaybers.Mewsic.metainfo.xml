@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.1.2" date="2026-12-26">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1.2</url>
+      <description>
+        <p>The desktop's media controls jump in the right track and show the right position. The sound system's sample rate is given back properly. Giving the default player back leaves alone what was given to another app since. Playlists are looked up by an index, playlist files import faster, and Settings opens at once.</p>
+      </description>
+    </release>
     <release version="2.1.1" date="2026-12-26">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.1.1</url>
       <description>
