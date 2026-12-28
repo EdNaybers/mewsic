@@ -949,7 +949,8 @@ def add_button(cb, css=(), size=16):
 
 ADD_TIP = "Add this track to a playlist"
 LEAP_TIP = ("Next album (Ctrl+Shift+Right): on to the next album in the queue.\n"
-            "If the queue has no other album, one is added and played, picked at random from what the Albums page is set to show.")
+            "If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: "
+            "the genres chosen there, or the set it shows.")
 
 
 def allow_add(btn, t):

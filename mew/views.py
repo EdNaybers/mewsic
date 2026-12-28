@@ -584,14 +584,22 @@ class AlbumsPage(WallPage):
             self.app.core.play_random_albums()
 
     def random_source(self):
-        """For 'Next album': (the albums to pick one from, which those are in words); (None, "") for the whole library."""
-        if not self.narrowed():
-            return None, ""
+        """For 'Next album': (the albums to pick one from, which those are in words); (None, "") for the whole library.
+        It is what this page is set to. A set it shows that is a real part of the library (a letter, a decade, the hearted
+        ones ...) counts while it shows. The genres chosen under 'By genre' count whenever any are chosen, also while the
+        page shows something else that is no such set (12 random, as after every start, or all albums): they are kept from
+        one start to the next, and are what a listener means by 'the genres I have set'."""
         v = self.view
-        words = (f"the albums by bands under {self.letter}" if v == "letter" else f"the albums in {self._what()}" if v == "genre" else
-                 (f"the albums of the {self.decade}s" if self.decade else "the albums without a year") if v == "decade" else
-                 {"loved": "the hearted albums", "hires": "the hi-res albums", "never": "the albums not played yet"}.get(v, "the albums shown on the Albums page"))
-        return self._pool(), words
+        if self.narrowed() and v != "genre":
+            words = (f"the albums by bands under {self.letter}" if v == "letter" else
+                     (f"the albums of the {self.decade}s" if self.decade else "the albums without a year") if v == "decade" else
+                     {"loved": "the hearted albums", "hires": "the hi-res albums", "never": "the albums not played yet"}.get(v, "the albums shown on the Albums page"))
+            return self._pool(), words
+        if self.inc or self.exc:
+            rows = self.rows if v == "genre" else self.app.core.db.albums(genre=self.inc or None, exclude_genre=self.exc or None)
+            d = genres.describe(self.inc, self.exc)
+            return rows, (f"the albums in {d}" if self.inc else "the albums " + d.replace("everything ", "", 1))
+        return None, ""
 
     def show(self, family=None, style=None, loved=None, view=None, letter=None, decade=None, **_):
         """Called with no arguments, the wall keeps what it shows. A family, and a style in it, switches it to that one

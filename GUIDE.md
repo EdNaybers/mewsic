@@ -18,7 +18,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 - Click an album's play button, double-click a song, or drop files and folders on the window. Files from outside your library play from where they are, without being added to it.
 - **Random albums** plays whole albums, picked at random. **Shuffle** in the bar mixes songs.
-- **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to show: its genres, a letter, a decade, the hearted ones, the hi-res ones, or those not played yet. Set to none of these, as it is after every start, the pick is from the whole library. Albums that are in the queue already are passed over while there are others.
+- **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: the genres chosen under "By genre", which count whenever any are chosen, or the part of the library the page shows (a letter, a decade, the hearted ones, the hi-res ones, those not played yet). With neither, the pick is from the whole library. The notice says where the album came from. Albums that are in the queue already are passed over while there are others.
 - The heart keeps a song or an album. All of them are in the auto playlist **Favorites**.
 - **Leveling** (the button with the small bars, beside the volume):
 

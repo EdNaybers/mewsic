@@ -589,7 +589,7 @@ class Core(GObject.GObject):
                     album = a
                     break
         if not tracks:
-            return self.notify((f"Next album: there is no other album among {what}. What it picks from is what the Albums page is set to show." if pool is not None
+            return self.notify((f"Next album: there is no other album among {what}. What it picks from is what the Albums page is set to." if pool is not None
                                 else "Next album: there is no other album in the library to go on to."), "warn")
         if not self.items:
             self.set_queue(tracks)
