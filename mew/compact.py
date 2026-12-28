@@ -128,10 +128,11 @@ class CompactWindow(Gtk.Window):
             self.set_child(fixed)
             d = Gtk.GestureDrag(button=1)
             d.connect("drag-begin", lambda *_: self._drag_off())
+            # (When the desktop takes the pointer away in the middle of a drag, GTK ends the drag as if the button had been
+            # let go there, "drag-end" included: the panel then goes to where it had been dragged so far.)
             d.connect("drag-update", self._dragged); d.connect("drag-end", self._dropped)
-            d.connect("cancel", lambda *_: self._drag_off())         # the desktop took the pointer away in the middle of it
             fixed.add_controller(d)
-            self.connect("unmap", lambda *_: self._drag_off())       # ... or the panel itself went (made anew, or back to the big window)
+            self.connect("unmap", lambda *_: self._drag_off())       # the panel itself went in the middle of one (made anew, or back to the big window)
             m = Gtk.GestureClick(button=3)
             m.connect("pressed", lambda g, _n, x, y: (g.set_state(Gtk.EventSequenceState.CLAIMED), self._pin_menu(x, y)))
             fixed.add_controller(m)
@@ -246,8 +247,8 @@ class CompactWindow(Gtk.Window):
         return True
 
     def _drag_off(self):
-        """A drag is over without the panel having been let go somewhere (a new one begins, the desktop took the pointer
-        away, the panel went): the panel is where it was, visible, and the sheet with its picture is gone."""
+        """A drag is over without the panel having been let go somewhere (a new one begins, or the panel itself went):
+        the panel is where it was, visible, and the sheet with its picture is gone."""
         d, self._pin_new = self._pin_new, None
         if self._pin_tick:
             self.remove_tick_callback(self._pin_tick); self._pin_tick = 0

@@ -89,7 +89,7 @@ class Mpris:
     def _call(self, _con, _sender, _path, iface, method, params, inv):
         c = self.core
         if method == "Raise":
-            self.app.top().present()
+            self.app.activate()         # as a second start does: the window that shows comes forward, or the big one if the compact player is pinned
         elif method == "Quit":
             self.app.shut()
         elif method == "Next":
