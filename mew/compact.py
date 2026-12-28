@@ -13,6 +13,34 @@ from .widgets import label, button, set_icon, set_heart, Cover, NoticeBar, bind_
 WIDE, COVER = 322, 112          # the column beside the cover, and the cover, in pixels
 
 
+def shown(w, then, late=None, most=300):
+    """Call then() once what the window `w` draws next is on the screen: its next frame has been drawn and handed over,
+    and the desktop has asked for the one after it, which it does when it has put the first on the screen. Should
+    that not come about within `most` milliseconds (a window that is not drawn at all), late() is called instead."""
+    st = {"drawn": False, "done": False}
+    def fin(f):
+        if not st["done"]:
+            st["done"] = True
+            if f is not None:
+                f()
+        return False
+    clock = w.get_frame_clock() if w.get_realized() else None
+    if clock is None:
+        w.connect("realize", lambda *_: st["done"] or shown(w, lambda: fin(then), None, most))
+        GLib.timeout_add(most, fin, late or then)
+        return
+    hid = clock.connect("after-paint", lambda *_: st.__setitem__("drawn", True))
+    def tick(*_):
+        if st["done"] or st["drawn"]:
+            clock.disconnect(hid)
+            fin(then)
+            return False
+        return True
+    w.add_tick_callback(tick)
+    w.queue_draw()                  # (so that there is a frame to wait for)
+    GLib.timeout_add(most, fin, late or then)
+
+
 class Wide(Gtk.LayoutManager):
     """One child at exactly this width, and as high as it needs to be at that width. The window is as large as what is in
     it, so without this a long title, or a long notice, would make it wider."""
@@ -51,7 +79,9 @@ class CompactWindow(Gtk.Window):
         self._pin_new = None            # ... and while it is dragged: what is known of the drag (see _dragged)
         self._pin_upper = False         # ... it sits in the top half of its screen: a notice then makes it grow downwards
         self._pin_room = None           # ... the room panels may use on its screen, as last seen while it was dragged
-        self._pin_tick = 0
+        self._panel = self._veil = None
+        self._pin_skip = False          # ... the press that is under way went down on a button: no drag comes of it
+        self.drags = []                 # ... what the last few drags did, the latest last (for the log, and for the tests)
         if self.pinned:
             saved = core.settings.get("compact_pin") or [pin.GAP, pin.GAP, 0]
             self._pin = [int(saved[0]), int(saved[1]), int(saved[2])]
@@ -61,6 +91,9 @@ class CompactWindow(Gtk.Window):
         # holds as its title bar afterwards: on a Windows screen set to 125 % or more that is the wrapper uiscale puts around it.)
         self.set_titlebar(Gtk.Box())
         self.get_titlebar().set_visible(False)
+        self._ptr = None                # where GTK was last told the pointer is, in the window's own measure (None: not on it)
+        self._stale = 0.0               # ... and by how much that has been wrong since, because the window's upper edge moved under it (see _press_check)
+        self._stale_at = 0.0
         self._timer = 0
         self._drag_until = 0.0
         self._pos_text = None
@@ -96,9 +129,10 @@ class CompactWindow(Gtk.Window):
         pair = Gtk.Box(valign=Gtk.Align.CENTER); pair.append(self.heart); pair.append(self.addb)
         self.prev = button("prev", tip="Previous track (or back to the start of this one)", css="transport", cb=core.prev, size=16)
         self.play = button("play", tip="Play (Space)", css="play-main", cb=core.toggle, size=18)
-        self.next = button("next", tip="Next track", css="transport", cb=core.next, size=16)
+        self.next = button("next", tip="Next track (Ctrl+Right)", css="transport", cb=core.next, size=16)
+        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=16)
         tr = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
-        for w in (self.prev, self.play, self.next):
+        for w in (self.prev, self.play, self.next, self.leap):
             w.set_valign(Gtk.Align.CENTER); tr.append(w)
         self.sleep = sleepui.make_button(app, below=True); self.sleep.set_valign(Gtk.Align.CENTER)
         ctl.set_start_widget(pair); ctl.set_center_widget(tr); ctl.set_end_widget(self.sleep)
@@ -121,23 +155,39 @@ class CompactWindow(Gtk.Window):
         if plat.WIN:
             self.notice.connect("notify::child-revealed", lambda *_: self.notice.get_child_revealed() or GLib.timeout_add(60, self._lower))
         root.append(self.notice)
+        self._body, self._notice_above = body, False
+        if self.pinned:
+            self.notice.text.set_selectable(False)      # the panel is dragged by its notice as by any other place that is not a button (its hover text still has all of it)
+        self.notice.connect("notify::reveal-child", self._notice_side)
         fixed = Gtk.Box(); fixed.append(root); fixed.set_layout_manager(Wide(COVER + 14 + WIDE + 26))
         if self.pinned:
             # Nothing moves a panel but the program it belongs to: dragged anywhere that is not a button, it follows.
             fixed.add_css_class("pin-body"); fixed.set_overflow(Gtk.Overflow.HIDDEN)
-            self.set_child(fixed)
+            self._panel = fixed                                 # what is seen: this is what the picture shows while it is dragged ...
+            self._veil = Gtk.Box(); self._veil.append(fixed)    # ... and what holds it: this is what turns see-through then (see _dragged)
+            self.set_child(self._veil)
             d = Gtk.GestureDrag(button=1)
-            d.connect("drag-begin", lambda *_: self._drag_off())
+            self._drag_g = d
+            d.connect("drag-begin", self._pressed)
             # (When the desktop takes the pointer away in the middle of a drag, GTK ends the drag as if the button had been
             # let go there, "drag-end" included: the panel then goes to where it had been dragged so far.)
             d.connect("drag-update", self._dragged); d.connect("drag-end", self._dropped)
             fixed.add_controller(d)
-            self.connect("unmap", lambda *_: self._drag_off())       # the panel itself went in the middle of one (made anew, or back to the big window)
+            # the panel itself went in the middle of one (made anew, or back to the big window): the press that began it is over for GTK too
+            self.connect("unmap", lambda *_: (self._drag_off(), self._drag_g.reset()))
             m = Gtk.GestureClick(button=3)
-            m.connect("pressed", lambda g, _n, x, y: (g.set_state(Gtk.EventSequenceState.CLAIMED), self._pin_menu(x, y)))
+            m.connect("pressed", lambda g, _n, x, y: (g.set_state(Gtk.EventSequenceState.CLAIMED), self._pin_menu(x, y + self._stale)))
             fixed.add_controller(m)
         else:
             self.set_child(Gtk.WindowHandle(child=fixed))
+        # where the pointer is, as far as GTK has been told, and a look at each press before it is acted on (see _press_check)
+        mo = Gtk.EventControllerMotion(); mo.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        mo.connect("enter", lambda _c, x, y: self._pointer_at(x, y)); mo.connect("motion", lambda _c, x, y: self._pointer_at(x, y))
+        mo.connect("leave", lambda *_: self._pointer_at(None, None))
+        self.add_controller(mo)
+        pr = Gtk.GestureClick(button=1); pr.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        pr.connect("pressed", self._press_check)
+        self.add_controller(pr)
         self.set_focus(self.play)
         keys = Gtk.EventControllerKey(); keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", lambda _c, keyval, _code, state: app.common_key(keyval, state, self))
@@ -146,6 +196,26 @@ class CompactWindow(Gtk.Window):
         self.connect("notify::visible", lambda *_: self._run())
         if self.find_property("suspended") is not None:         # minimized or fully covered: the clock rests
             self.connect("notify::suspended", lambda *_: self._run())
+
+    def _notice_side(self, *_):
+        """A notice is about to come. It opens on the side the window grows to, so that the buttons stay where they are
+        under the pointer: above them where the window is held by its lower edge (down on the screen it grows upwards),
+        below them everywhere else. (Below them always, a second press on a button would land on the notice.)"""
+        if not self.notice.get_reveal_child():
+            return
+        above = False
+        if self.pinned:
+            above = not self._pin_upper
+        elif place.kind():
+            r = self._rect or place.rect(self)
+            scr = place.screen_of(r) if r else None
+            above = bool(scr) and r[1] + r[3] / 2 > scr[1][1] + scr[1][3] / 2
+        if above == self._notice_above:
+            return
+        self._notice_above = above
+        self.notice.get_parent().reorder_child_after(self.notice, None if above else self._body)
+        self.notice.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN if above else Gtk.RevealerTransitionType.SLIDE_UP)
+        (self.notice.box.add_css_class if above else self.notice.box.remove_css_class)("above")
 
     # ---- pinned to the screen (Wayland desktops: see pin.py)
     def _pin_size(self):
@@ -191,8 +261,53 @@ class CompactWindow(Gtk.Window):
             return
         if self._pin_upper:
             b += h0 - h
+        elif self._ptr is not None:
+            self._stale += h - h0                           # its upper edge moved, the pointer did not: see _press_check
+            self._stale_at = time.monotonic()
         self._pin_set(r, b, rest=False)
         self._pin[2] = h
+
+    # GTK knows where the pointer is as counted from the window's upper left corner, and it is told when the pointer moves.
+    # Down on the screen the compact player is held by its lower edge: when it gets higher or lower (a notice, a track
+    # with fewer lines of text) its upper edge moves, and so the pointer, which has not moved, is somewhere else as
+    # counted from that corner. Nothing tells GTK so until the mouse really moves (sway does tell it; COSMIC, X11
+    # and Windows do not), and until then GTK sends a click to whatever now lies where the pointer used to be
+    # counted: a second click on a button, without the mouse moving in between, would miss it. So Mewsic keeps count
+    # of how far the upper edge has moved since the pointer was last heard of, and a press that comes while that is
+    # not nought goes to the button that really lies under the pointer.
+    def _pointer_at(self, x, y):
+        if x is None:
+            self._ptr, self._stale = None, 0.0
+            return
+        if self._stale and self._ptr is not None:
+            if (x, y) == self._ptr:
+                return              # GTK asking itself anew what lies under the pointer, with the place it knew: nothing new about where it is
+            was = self._ptr[1]
+            # told anew after the change (nearer to where it must be now than to where it was counted), or told well after it
+            if abs(y - (was + self._stale)) <= abs(y - was) or time.monotonic() - self._stale_at > 0.15:
+                self._stale = 0.0
+        self._ptr = (x, y)
+
+    def _control_at(self, x, y):
+        """The button or slider at this place of the window, or None."""
+        w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while w is not None and not isinstance(w, (Gtk.Button, Gtk.MenuButton, Gtk.Range, Gtk.Editable)):
+            w = w.get_parent()
+        return w
+
+    def _press_check(self, g, _n, _x, _y):
+        if not self._stale or self._ptr is None:
+            return
+        ev = g.get_current_event()
+        if ev is not None and ev.get_surface() is not self.get_surface():      # a press in a menu that hangs on the window: not this window's
+            return
+        x, y = self._ptr                                    # where GTK counts the pointer (what a press itself reports differs between desktops)
+        real, counted = self._control_at(x, y + self._stale), self._control_at(x, y)
+        if real is None and counted is None:
+            return                                          # no button either way: the panel's own to deal with (a drag)
+        g.set_state(Gtk.EventSequenceState.CLAIMED)         # what lies where the pointer was counted does not get this press ...
+        if isinstance(real, (Gtk.Button, Gtk.MenuButton)) and real.get_sensitive():
+            GLib.idle_add(lambda: real.activate() and False)        # ... the button that is under the pointer does
 
     # Dragging it. A program is told where the pointer is only as counted from its own panel's corner, and desktops differ
     # in what that means once the panel moves under a pointer that holds it (counted from where the panel is now, or from
@@ -200,90 +315,148 @@ class CompactWindow(Gtk.Window):
     # screen comes up, a picture of the panel on it at the same place, and the panel itself turns invisible where it
     # is; the picture follows the pointer, which is exact on every desktop and as smooth as anything GTK draws. On
     # letting go the panel is sent to where the picture is, shown again, and the sheet goes. The sheet takes no clicks
-    # and no keys, and exists only for as long as the drag lasts.
+    # and no keys, and exists only for as long as the mouse button is held down.
+    #
+    # All of that is made ready when the button goes down on the panel, not when the pointer has moved far enough to
+    # count as a drag: by then (a tenth of a second later, as hands go) the picture stands, and moves with the first
+    # step. Each stage waits until the one before it is on the screen (see `shown`), so at no moment is the panel
+    # to be seen twice, or not at all.
+    #
+    # Two things GTK does decide how the panel is made invisible. A widget at opacity 0 has no picture of itself any
+    # more, so the picture on the sheet would be empty; and a window with nothing at all to draw is not drawn again,
+    # so what it showed last stays on the screen. (Both together were 2.2.1's mistake: the panel stayed where it was
+    # for the whole drag and jumped at the end.) So it is not the panel that turns see-through but the box around it,
+    # and not to nothing but to one part in 255, which no eye sees and GTK still draws.
+    UNSEEN = 0.004
+
+    def _on_control(self, x, y):
+        """Whether this place on the panel belongs to something that is pressed for its own sake: a button, the seek bar."""
+        w = self._panel.pick(x, y, Gtk.PickFlags.DEFAULT)
+        while w is not None and w is not self._panel:
+            if isinstance(w, (Gtk.Button, Gtk.MenuButton, Gtk.Range, Gtk.Editable)):
+                return True
+            w = w.get_parent()
+        return False
+
+    def _pressed(self, g, x, y):
+        self._drag_off()
+        # a button is pressed, not dragged by: the panel has no part in such a press. (Noted here, not refused to GTK:
+        # a press that is refused stays with the gesture as refused, and the next ones on the panel would be too.)
+        self._pin_skip = self._on_control(x, y + self._stale)
+        if self._pin_skip:
+            return
+        self._pin_new = d = {"from": (self._pin[0], self._pin[1]), "at": (self._pin[0], self._pin[1]), "moving": False, "ready": False, "clear": False,
+                             "t0": time.monotonic(), "reports": 0, "steps": 0, "up": None, "by": ""}
+        sheet = d["sheet"] = Gtk.Window(application=self.app, title="Mewsic", can_focus=False, can_target=False)
+        sheet.add_css_class("mew-sheet")
+        pin.make(sheet, 0, 0, pin.screen_of(self), whole=True)
+        pic = d["pic"] = Gtk.Picture(paintable=Gtk.WidgetPaintable.new(self._panel), can_shrink=False, halign=Gtk.Align.END, valign=Gtk.Align.END, can_target=False)
+        pic.set_margin_end(d["at"][0]); pic.set_margin_bottom(d["at"][1])
+        sheet.set_child(pic)
+        def through(*_):
+            import cairo
+            sf = sheet.get_surface()
+            if sf is not None:
+                sf.set_input_region(cairo.Region())             # every click goes through it to what lies beneath
+        def clear():
+            # ... and the panel is gone from the screen: its picture is all there is of it, and can move
+            if self._pin_new is d:
+                d["clear"] = True
+                self._drag_step(d)
+        def up(by):
+            # its picture is on the screen, exactly over the panel: now the panel can go ...
+            if d["ready"] or self._pin_new is not d:
+                return
+            through()
+            d["ready"], d["up"], d["by"] = True, time.monotonic() - d["t0"], by
+            self._pin_room = (sheet.get_width(), sheet.get_height())        # the room the desktop's own bars leave on this screen
+            self._veil.set_opacity(self.UNSEEN)
+            shown(self, clear, clear, most=200)
+        sheet.connect("map", through)
+        sheet.present()
+        shown(sheet, lambda: up("drawn"), lambda: up("time"), most=400)
+
     def _dragged(self, g, ox, oy):
-        if self._pin_new is None:
+        d = self._pin_new
+        if d is None:
+            if self._pin_skip:                              # this press went down on a button
+                return
+            ok, x, y = g.get_start_point()                  # (a press GTK did not report as the beginning of one)
+            if ok:
+                self._pressed(g, x, y)
+            d = self._pin_new
+            if d is None:
+                return
+        if not d["moving"]:
             if not self.drag_check_threshold(0, 0, int(ox), int(oy)):       # a click with an unsteady hand is not a drag
                 return
             g.set_state(Gtk.EventSequenceState.CLAIMED)
-            self._pin_new = d = {"from": (self._pin[0], self._pin[1]), "at": (self._pin[0], self._pin[1]), "ready": False}
-            body = self.get_child()
-            sheet = d["sheet"] = Gtk.Window(application=self.app, title="Mewsic", can_focus=False, can_target=False)
-            sheet.add_css_class("mew-sheet")
-            pin.make(sheet, 0, 0, pin.screen_of(self), whole=True)
-            pic = d["pic"] = Gtk.Picture(paintable=Gtk.WidgetPaintable.new(body), can_shrink=False, halign=Gtk.Align.END, valign=Gtk.Align.END, can_target=False)
-            pic.set_margin_end(d["at"][0]); pic.set_margin_bottom(d["at"][1])
-            sheet.set_child(pic)
-            def up(*_):
-                # its picture is on the screen, exactly over the panel: now the panel can go
-                import cairo
-                sf = sheet.get_surface()
-                if sf is not None:
-                    sf.set_input_region(cairo.Region())             # every click goes through it to what lies beneath
-                if self._pin_new is d:
-                    d["ready"] = True
-                    self._pin_room = (sheet.get_width(), sheet.get_height())        # the room the desktop's own bars leave on this screen
-                    body.set_opacity(0)
-                return False
-            sheet.connect("map", lambda *_: GLib.timeout_add(50, up))
-            sheet.present()
-            self._pin_tick = self.add_tick_callback(self._follow)
-        self._pin_new["offset"] = (ox, oy)
+            d["moving"], d["t1"] = True, time.monotonic()
+        d["offset"] = (ox, oy); d["reports"] += 1
+        self._drag_step(d)
 
-    def _follow(self, *_):
-        d = self._pin_new
-        if not d:
-            self._pin_tick = 0
-            return False
-        off = d.pop("offset", None)
-        if off is None or not d["ready"]:
-            if off is not None:
-                d["offset"] = off
-            return True
+    def _drag_step(self, d):
+        """The picture goes to where the pointer has taken it (once it is the only one of the two on the screen)."""
+        off = d.get("offset")
+        if off is None or not d["clear"]:
+            return
         sheet = d["sheet"]
         w, h = self._pin_size()
-        d["at"] = (max(0, min(d["from"][0] - int(round(off[0])), sheet.get_width() - w)), max(0, min(d["from"][1] - int(round(off[1])), sheet.get_height() - h)))
-        d["pic"].set_margin_end(d["at"][0]); d["pic"].set_margin_bottom(d["at"][1])
-        return True
+        at = (max(0, min(d["from"][0] - int(round(off[0])), sheet.get_width() - w)), max(0, min(d["from"][1] - int(round(off[1])), sheet.get_height() - h)))
+        if at != d["at"]:
+            d["at"] = at; d["steps"] += 1
+            d["pic"].set_margin_end(at[0]); d["pic"].set_margin_bottom(at[1])
 
     def _drag_off(self):
-        """A drag is over without the panel having been let go somewhere (a new one begins, or the panel itself went):
-        the panel is where it was, visible, and the sheet with its picture is gone."""
+        """Whatever a press or a drag had put up goes, without the panel having been let go somewhere (a new press comes, or
+        the panel itself went): the panel is where it was, and visible."""
         d, self._pin_new = self._pin_new, None
-        if self._pin_tick:
-            self.remove_tick_callback(self._pin_tick); self._pin_tick = 0
-        if d is None:
-            return
-        body = self.get_child()
-        if body is not None:
-            body.set_opacity(1)
-        d["sheet"].destroy()
+        if self._veil is not None:
+            self._veil.set_opacity(1)
+        if d is not None:
+            d["sheet"].destroy()
 
     def _dropped(self, *_):
         d, self._pin_new = self._pin_new, None
+        self._pin_skip = False
         if d is None:
             return
-        if self._pin_tick:
-            self.remove_tick_callback(self._pin_tick); self._pin_tick = 0
-        off = d.pop("offset", None)
-        if off is not None:                                 # the last report, if no frame has taken it up yet
-            w, h = self._pin_size()
-            right, bottom = d["from"][0] - int(round(off[0])), d["from"][1] - int(round(off[1]))
-            room = (d["sheet"].get_width(), d["sheet"].get_height()) if d["ready"] else self._pin_room
-            if room and room[0] and room[1]:
-                d["at"] = (max(0, min(right, room[0] - w)), max(0, min(bottom, room[1] - h)))
-            else:                                           # let go before its picture was up, the first time: by the screen's size
-                d["at"] = pin.fit(right, bottom, (w, h), pin.screen_of(self))
-            if d["ready"]:
-                d["pic"].set_margin_end(d["at"][0]); d["pic"].set_margin_bottom(d["at"][1])
-        body = self.get_child()
-        self._pin_set(*d["at"])                             # the panel goes there, still invisible ...
-        self.app.core.settings.set("compact_pin", list(self._pin))
+        def gone():
+            d["sheet"].destroy()                            # ... and the picture goes
         def show():
-            body.set_opacity(1)                             # ... shows itself under its picture ...
-            GLib.timeout_add(120, lambda: d["sheet"].destroy() and False)       # ... and the picture goes
-            return False
-        GLib.timeout_add(120 if d["ready"] else 0, show)
+            if self._pin_new is None and self._veil is not None:
+                self._veil.set_opacity(1)                   # ... shows itself under its picture ...
+            shown(self, gone, gone, most=300)
+        off = d.get("offset")
+        if not d["moving"] or off is None:                  # a click, not a drag: nothing moves
+            return show() if d["ready"] else self._drag_off_one(d)
+        w, h = self._pin_size()
+        if d["ready"]:
+            d["clear"] = True
+            self._drag_step(d)                              # the picture is where it was let go ...
+        else:                                               # let go before its picture was up: by the room last seen, or by the screen's size
+            right, bottom = d["from"][0] - int(round(off[0])), d["from"][1] - int(round(off[1]))
+            room = self._pin_room
+            d["at"] = (max(0, min(right, room[0] - w)), max(0, min(bottom, room[1] - h))) if room and room[0] and room[1] else pin.fit(right, bottom, (w, h), pin.screen_of(self))
+        self._pin_set(*d["at"])                             # ... the panel goes there, still invisible ...
+        self.app.core.settings.set("compact_pin", list(self._pin))
+        now = time.monotonic()
+        k = {"from": d["from"], "to": tuple(self._pin[:2]), "reports": d["reports"], "steps": d["steps"], "took": now - d["t1"], "held": now - d["t0"], "up": d["up"], "by": d["by"]}
+        self.drags = self.drags[-9:] + [k]
+        if len(self.drags) <= 3 or not d["ready"] or not d["steps"]:           # (the first few of a run, and any that did not go as it should)
+            print(f"compact player: dragged from {k['from'][0]},{k['from'][1]} to {k['to'][0]},{k['to'][1]} (from the right, from the bottom) in {k['took']:.2f} s: "
+                  + (f"its picture was up {k['up'] * 1000:.0f} ms after the button went down ({k['by']}) and moved {k['steps']} times for {k['reports']} reports of the pointer" if d["ready"]
+                     else f"let go before its picture was up ({k['reports']} reports of the pointer)"), flush=True)
+        if d["ready"]:
+            shown(self, show, show, most=300)
+        else:
+            self._drag_off_one(d)
+
+    def _drag_off_one(self, d):
+        """This press never had its picture up: the sheet goes at once, the panel was visible all along."""
+        d["sheet"].destroy()
+        if self._pin_new is None and self._veil is not None:
+            self._veil.set_opacity(1)
 
     def pin_home(self):
         """Back down into the right corner."""
@@ -305,7 +478,7 @@ class CompactWindow(Gtk.Window):
         if len(pin.screens()) > 1:
             rows.append(("Move to the next screen", "expand", self.pin_next_screen))
         rows += [None, ("Unpin: an ordinary window again", "pin", lambda: self.app.core.settings.set("compact_top", False))]
-        widgets.Menu(self.get_child(), rows, x, y, above=True)
+        widgets.Menu(self._panel, rows, x, y, above=True)
 
     # ---- its place on the screen (Windows and X11: see place.py)
     def placed(self, at, sz):
@@ -359,6 +532,9 @@ class CompactWindow(Gtk.Window):
         # themselves, and several steps of one change follow each other faster than the desktop answers.
         x, y = place.held(old, sz)
         self._rect, self._rect_at = (x, y, sz[0], sz[1]), time.monotonic()
+        if y != old[1] and self._ptr is not None:           # its upper edge moves, the pointer does not: see _press_check
+            self._stale += (old[1] - y) / max(1, self.get_scale_factor())
+            self._stale_at = time.monotonic()
         place.put(self, x, y)
         return False
 
@@ -395,6 +571,9 @@ class CompactWindow(Gtk.Window):
 
     def sync_top(self):
         on = bool(self.app.core.settings.get("compact_top"))
+        if getattr(self.b_top, "_shown_on", None) != on:
+            set_icon(self.b_top, "pin-on" if on else "pin", 13)     # filled while it holds, an outline while it does not
+            self.b_top._shown_on = on
         widgets.mark_on(self.b_top, on)
         if pin.can():
             self.b_top.set_tooltip_text("Pinned: on top of other windows, at a place it keeps. Drag it where you want it; right-click for more.\nClick to make it an ordinary window again." if on

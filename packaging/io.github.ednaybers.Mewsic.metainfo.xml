@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.2.2" date="2026-12-27">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2.2</url>
+      <description>
+        <p>Next album: a button in the player bar and the compact player (a leaping cat) that goes on to the next album in the queue, and brings one at random when there is none. The pin of the compact player is filled while it is on. Mended: the pinned compact player follows the pointer while it is dragged.</p>
+      </description>
+    </release>
     <release version="2.2.1" date="2026-12-27">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2.1</url>
       <description>

@@ -59,10 +59,12 @@ class PlayerBar(Gtk.Box):
         self.shuffle = button("shuffle", css=("toggle", "mode"), cb=lambda: core.set_shuffle(not core.settings.get("shuffle")))
         self.prev = button("prev", tip="Previous track (or back to the start of this one)", css="transport", cb=core.prev, size=18)
         self.play = button("play", tip="Play (Space)", css="play-main", cb=core.toggle, size=20)
-        self.next = button("next", tip="Next track", css="transport", cb=core.next, size=18)
+        self.next = button("next", tip="Next track (Ctrl+Right)", css="transport", cb=core.next, size=18)
+        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=18)
         self.repeat = button("repeat", tip="Repeat: off, whole queue, this track", css=("toggle", "mode"), cb=self._cycle_repeat)
-        for w in (self.shuffle, self.prev, self.play, self.next, self.repeat):
+        for w in (self.shuffle, self.prev, self.play, self.next, self.leap, self.repeat):
             w.set_valign(Gtk.Align.CENTER); tr.append(w)
+        tr.set_layout_manager(widgets.RowLayout(8, spare=(self.leap,)))      # in the narrowest window the row does without the cat
         mid.append(tr)
         sk = Gtk.Box(spacing=8)
         self.pos = label("0:00", css="timelabel", xalign=1.0); self.dur = label("0:00", css="timelabel")
@@ -708,6 +710,13 @@ class App(Gtk.Application):
         elif not self._on_close():
             self.win.destroy()
 
+    def next_album(self, *_):
+        """The leaping cat in both players: on to the next album (Core.next_album). When the queue has no other album
+        ahead, the one that is added comes from what the Albums page is set to show, as its own 'Random albums' does."""
+        page = self.pages["albums"] if getattr(self, "pages", None) is not None else None
+        pool, what = page.random_source() if page is not None else (None, "")
+        self.core.next_album(pool, what)
+
     def common_key(self, keyval, state, win):
         """Keys that mean the same in the big window and in the compact player. Returns True for one that was dealt with."""
         ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK); alt = bool(state & Gdk.ModifierType.ALT_MASK)
@@ -723,6 +732,8 @@ class App(Gtk.Application):
             return False
         if keyval == Gdk.KEY_space:
             self.core.toggle(); return True
+        if ctrl and state & Gdk.ModifierType.SHIFT_MASK and keyval == Gdk.KEY_Right:
+            self.next_album(); return True
         if ctrl and keyval == Gdk.KEY_Right:
             self.core.next(); return True
         if ctrl and keyval == Gdk.KEY_Left:

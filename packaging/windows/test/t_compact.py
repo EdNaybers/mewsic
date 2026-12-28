@@ -28,7 +28,7 @@ REAL = W.WIN or (X11 and subprocess.run(["which", "xdotool"], capture_output=Tru
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0"); gi.require_version("Graphene", "1.0")
 from gi.repository import GLib, Gtk, Gdk, Gio, Graphene
-from mew import app as A, config, plat, uiscale, widgets as MW
+from mew import app as A, config, place, plat, uiscale, widgets as MW
 from mew.widgets import fmt_time
 
 app = A.App()
@@ -833,6 +833,83 @@ else:
         def compact17():
             c = core()
             c.player.pause(); c.player.seek(1.5)
+
+        # ---------------------------------------------------------- 2.2.2: Next album, where a notice opens, the pin's look
+        @step(600)
+        def leap1():
+            group("Next album (the leaping cat), where a notice opens, the look of the pin")
+            c, w = core(), C()
+            icon = lambda b: b.get_child().get_icon_name() if isinstance(b.get_child(), Gtk.Image) else None
+            ok(icon(w.leap) == "mew-leap-symbolic" and w.leap.get_mapped() and icon(app.bar.leap) == "mew-leap-symbolic" and w.leap.get_prev_sibling() is w.next,
+               "both players have the cat right after Next track, drawn as the leaping cat", f"{icon(w.leap)} / {icon(app.bar.leap)}")
+            ok((w.leap.get_tooltip_text() or "").startswith("Next album (Ctrl+Shift+Right)") and MW.short_name(w.leap.get_tooltip_text()) == "Next album", "its hover text names what it does and its key; a screen reader calls it 'Next album'")
+            on = bool(c.settings.get("compact_top"))
+            ok((not w.b_top.get_visible()) or (icon(w.b_top) == ("mew-pin-on-symbolic" if on else "mew-pin-symbolic") and w.b_top.has_css_class("on") == on),
+               "the pin is filled while it is on, an outline while it is off", f"shown={w.b_top.get_visible()} on={on} icon={icon(w.b_top)}")
+            c.settings.set("endless", "off")
+            w.notice.set_reveal_child(False)
+            first = c.db.albums()[0]["id"]
+            c.set_queue(c.db.album_tracks(first))
+            S["leap_first"] = first
+
+        until("(one album in the queue, playing)", lambda: core().player.state == "playing" and core().current()["t"].get("album_id") == S["leap_first"] and not C().notice.get_reveal_child(), 8000)
+
+        @step(900)
+        def leap2():
+            w = C()
+            S["leap_h"], S["leap_at"] = w.get_height(), screen_xy(w.leap)
+            r = place.rect(w) if place.kind() else None
+            scr = place.screen_of(r) if r else None
+            S["leap_low"] = bool(scr) and r[1] + r[3] / 2 > scr[1][1] + scr[1][3] / 2 if place.kind() else (w.pinned and not w._pin_upper)
+            press(w.leap)
+
+        until("the cat pressed with no other album in the queue: an album is added and plays, and the notice says which",
+              lambda: core().current()["t"].get("album_id") != S["leap_first"] and core().player.state == "playing" and note(C()).startswith("Next album: "), 10000)
+
+        @step(900)
+        def leap3():
+            c, w = core(), C()
+            a = c.current()["t"].get("album_id"); S["leap_second"] = a
+            new = [i for i in c.items if i["t"].get("album_id") == a]
+            ok([i["t"]["id"] for i in new] == [t["id"] for t in c.db.album_tracks(a)] and c.current()["t"]["id"] == new[0]["t"]["id"] and c.items[-1] is new[-1], "the album stands whole at the end of the queue and plays from its first track")
+            ok(w._notice_above == S["leap_low"] and (next(kids(w.notice.get_parent())) is w.notice) == S["leap_low"],
+               "the notice opens on the side the window grows to: above the buttons when it sits low on the screen, below them otherwise", f"low on the screen: {S['leap_low']}, above: {w._notice_above}")
+            now = screen_xy(w.leap)
+            if S["leap_low"] and (place.kind() or w.pinned):
+                ok(abs(now[0] - S["leap_at"][0]) <= 2 and abs(now[1] - S["leap_at"][1]) <= 2 and w.get_height() > S["leap_h"], "low on the screen the window grew upwards and the cat is where it was, under the pointer", f"{S['leap_at']} -> {now}, height {S['leap_h']} -> {w.get_height()}")
+            shot("compact_next_album")
+            if REAL:
+                click_here()                # the pointer has not moved: a second press where it stands
+            else:
+                w.leap.emit("clicked")
+
+        until("pressed again on the spot: on to yet another album", lambda: core().current()["t"].get("album_id") not in (S["leap_first"], S["leap_second"]) and core().player.state == "playing", 10000)
+
+        @step(700)
+        def leap4():
+            c, w = core(), C()
+            S["leap_third"] = c.current()["t"].get("album_id")
+            app.pages["albums"].set_view("decade", decade=(c.db.album(S["leap_first"]).get("year") or 0) // 10 * 10)
+            pool, what = app.pages["albums"].random_source()
+            S["leap_pool"] = {a["id"] for a in pool or []}
+            ok(pool is not None and S["leap_first"] in S["leap_pool"] and what.startswith("the albums of the "), "the Albums page set to a decade: Next album is given that decade's albums to pick from", f"{what}: {sorted(S['leap_pool'])}")
+            if REAL:
+                w.set_focus(None); keys("ctrl+shift+right")
+            else:
+                app.next_album()
+
+        until("Ctrl+Shift+Right: an album of that decade, and the notice says where from",
+              lambda: core().current()["t"].get("album_id") in S["leap_pool"] and core().current()["t"].get("album_id") != S["leap_third"] and "picked at random from the albums of the " in note(C()), 10000)
+
+        @step(600)
+        def leap5():
+            c, w = core(), C()
+            app.pages["albums"].set_view("random")
+            ok(app.pages["albums"].random_source() == (None, ""), "the Albums page back on 12 random: the pick is from the whole library again")
+            w.notice.set_reveal_child(False)
+            c.player.pause(); c.player.seek(1.5)
+
+        until("the notice dismissed: the window is as high as before", lambda: abs(C().get_height() - S["leap_h"]) <= 1, 8000)
 
         @step(500)
         def compact18():

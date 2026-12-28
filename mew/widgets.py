@@ -351,6 +351,49 @@ class SpareLayout(Gtk.LayoutManager):
             x += cw + self.gap
 
 
+class RowLayout(Gtk.LayoutManager):
+    """Children side by side at their own widths, the row as a whole in the middle. The ones named in `spare` are the first
+    to go when the row gets less room than all of them need: they are not shown then, and the others close up."""
+    __gtype_name__ = "MewRowLayout"
+
+    def __init__(self, gap=8, spare=()):
+        super().__init__()
+        self.gap, self.spare = gap, tuple(spare)
+
+    def do_get_request_mode(self, _w):
+        return Gtk.SizeRequestMode.CONSTANT_SIZE
+
+    def _kids(self, w):
+        c = w.get_first_child()
+        while c is not None:
+            if c.should_layout():
+                yield c
+            c = c.get_next_sibling()
+
+    def _sum(self, kids):
+        return sum(c.measure(Gtk.Orientation.HORIZONTAL, -1)[1] for c in kids) + self.gap * max(0, len(kids) - 1)
+
+    def do_measure(self, w, orientation, _for_size):
+        kids = list(self._kids(w))
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return self._sum([c for c in kids if c not in self.spare]), self._sum(kids), -1, -1
+        h = max([c.measure(orientation, -1)[1] for c in kids] or [0])
+        return h, h, -1, -1
+
+    def do_allocate(self, w, width, height, _baseline):
+        kids = list(self._kids(w))
+        show = kids if self._sum(kids) <= width else [c for c in kids if c not in self.spare]
+        x = max(0, (width - self._sum(show)) // 2)
+        for c in kids:
+            c.set_child_visible(c in show)
+            if c in show:
+                cw = c.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+                ch = min(height, c.measure(Gtk.Orientation.VERTICAL, -1)[1])
+                r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = x, (height - ch) // 2, cw, ch
+                c.size_allocate(r, -1)
+                x += cw + self.gap
+
+
 class PairLayout(Gtk.LayoutManager):
     """Two columns: the first takes `share` of the width, between `least` and `most()` pixels, the second takes the rest. A first
     column that is hidden takes nothing. on_width is told when the first column's width changes. picture: the first column is a
@@ -905,6 +948,8 @@ def add_button(cb, css=(), size=16):
 
 
 ADD_TIP = "Add this track to a playlist"
+LEAP_TIP = ("Next album (Ctrl+Shift+Right): on to the next album in the queue.\n"
+            "If the queue has no other album, one is added and played, picked at random from what the Albums page is set to show.")
 
 
 def allow_add(btn, t):

@@ -12,6 +12,7 @@
 - From the whole library, or only from what the wall shows: one genre, one decade, your hearts.
 - Five albums at a time, or any number from 1 to 30.
 - "When the queue ends: add a random album" keeps the music going all day, album after album.
+- **Next album**, the leaping cat beside Next, skips to the next album in the queue, and when there is none it brings one at random: from the whole library, or from the genres, the decade or the hearts the wall is set to.
 - An artist's page plays that artist's albums in random order, and the queue can reshuffle its albums. Neither breaks an album up.
 - **Random albums** is an auto playlist as well, and you can make your own: random Classical albums, or random albums of anything but Christmas music.
 

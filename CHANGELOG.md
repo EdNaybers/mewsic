@@ -1,5 +1,15 @@
 # What's new in Mewsic
 
+## 2.2.2 (December 27, 2026)
+
+A button for the next album, and repairs to the compact player.
+
+- **Next album**: the leaping cat beside Next in the player bar and in the compact player, or Ctrl+Shift+Right. It goes on to the first track in the queue that is from another album. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to show (its genres, a letter, a decade, the hearted ones, the hi-res ones, those not played yet), or from the whole library when it is set to none of these. Albums that are in the queue already are passed over while there are others. With Shuffle on, the new album's tracks follow in any order; with Repeat on the whole queue, it goes round to the queue's first other album. In the narrowest window the bar does without the cat.
+- **The pin says what it does**: filled, on a tinted disc, while the compact player is pinned or kept on top, and an outline while it is not.
+- **Mended, Wayland desktops with the compact player pinned**: while it was dragged it stayed where it was and only jumped to its new place when let go. It follows the pointer now. (GTK stops drawing a window that has nothing left to draw, and that is how 2.2.1 hid the panel under its moving picture.) What a drag needs is made ready when the mouse button goes down, so the picture moves with the first step.
+- **A button is never a handle**: a press that goes down on a button and slides off it neither presses the button nor drags the player. The pinned player can be dragged by a notice as by any other place that is not a button.
+- **Notices in the compact player open on the side it grows to**: above the buttons when it sits low on the screen, below them when it sits high. The buttons stay where they are under the pointer, so a button can be pressed again at once, also without moving the mouse first.
+
 ## 2.2.1 (December 27, 2026)
 
 Where Mewsic's windows stand, and a shape for the visualizer.

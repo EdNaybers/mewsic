@@ -337,7 +337,7 @@ class SettingsWindow(Gtk.Window):
         self.row("Drag and drop", "Music files and folders dropped on the window go to the end of the queue. Playlist files (.m3u, .m3u8, .pls, .xspf) are imported as playlists; the small arrow beside PLAYLISTS does the same.")
 
         self.section("Keys")
-        self.row("Keyboard", "Space: play or pause. Ctrl with + and -: larger or smaller text and pictures in the main area, Ctrl+0: back to 100%. Ctrl+Right and Ctrl+Left: next and previous track. Ctrl+F: search. Alt+Left: back. F11: fullscreen visualizer (Escape leaves it, Left and Right change the scene; with MilkDrop, Up and Down step through presets, R picks a random one, F marks a favorite, M opens the menu). Double-click a track to play it; right-click almost anything for more. The keyboard's media keys work too.")
+        self.row("Keyboard", "Space: play or pause. Ctrl with + and -: larger or smaller text and pictures in the main area, Ctrl+0: back to 100%. Ctrl+Right and Ctrl+Left: next and previous track. Ctrl+Shift+Right: next album. Ctrl+F: search. Alt+Left: back. F11: fullscreen visualizer (Escape leaves it, Left and Right change the scene; with MilkDrop, Up and Down step through presets, R picks a random one, F marks a favorite, M opens the menu). Double-click a track to play it; right-click almost anything for more. The keyboard's media keys work too.")
 
         if not plat.WIN:              # the log reads what Linux tells about a process
             self.section("If something feels slow")

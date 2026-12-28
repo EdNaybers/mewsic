@@ -572,11 +572,26 @@ class AlbumsPage(WallPage):
             return self.app.core.db.albums(never=True)
         return self.rows
 
+    def narrowed(self):
+        """Whether the page is set to a part of the library that random picks are taken from: 'Random albums' here, and
+        'Next album' in the player."""
+        return self.filtered() and not (self.view == "genre" and not (self.inc or self.exc))
+
     def _random(self):
-        if self.filtered() and not (self.view == "genre" and not (self.inc or self.exc)):
+        if self.narrowed():
             self.app.core.play_random_from(self._pool(), f" from {self._what()}")
         else:
             self.app.core.play_random_albums()
+
+    def random_source(self):
+        """For 'Next album': (the albums to pick one from, which those are in words); (None, "") for the whole library."""
+        if not self.narrowed():
+            return None, ""
+        v = self.view
+        words = (f"the albums by bands under {self.letter}" if v == "letter" else f"the albums in {self._what()}" if v == "genre" else
+                 (f"the albums of the {self.decade}s" if self.decade else "the albums without a year") if v == "decade" else
+                 {"loved": "the hearted albums", "hires": "the hi-res albums", "never": "the albums not played yet"}.get(v, "the albums shown on the Albums page"))
+        return self._pool(), words
 
     def show(self, family=None, style=None, loved=None, view=None, letter=None, decade=None, **_):
         """Called with no arguments, the wall keeps what it shows. A family, and a style in it, switches it to that one

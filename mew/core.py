@@ -546,6 +546,69 @@ class Core(GObject.GObject):
         else:
             self.notify("That was the last track in the queue", "info")
 
+    def _album_of(self, t):
+        """What a track belongs to when the queue is stepped through album by album: its album. (A file from outside the
+        library has one too: the album its tags name, within its folder; without such a tag it is an album by itself.)"""
+        a = t.get("album_id")
+        return ("album", a) if a is not None else ("file", t.get("path") or t.get("id"))
+
+    def next_album(self, pool=None, what=""):
+        """On to the next album. That is the first track ahead in the queue, in the order it plays, that is from another
+        album than the one playing. If none is ahead, an album is put at the end of the queue and played: one picked at
+        random out of `pool` (the albums the Albums page is set to show; `what` says which, in words), or out of the
+        whole library when pool is None. Albums that are in the queue already are passed over while there are others."""
+        cur = self.current()
+        if cur is None and self.items and self.order:
+            return self.play_qid(self.order[0])
+        if cur is not None and self.cur in self.order:
+            here = self._album_of(cur["t"])
+            p = self.order.index(self.cur)
+            by = {i["qid"]: i for i in self.items}
+            for q in self.order[p + 1:] + (self.order[:p] if self.settings.get("repeat") == "all" else []):
+                if q in by and self._album_of(by[q]["t"]) != here:
+                    return self.play_qid(q)
+        now = cur["t"].get("album_id") if cur and not cur["t"].get("outside") else None
+        have = []                                           # the library's albums that are in the queue, those nearest its end first
+        for i in reversed(self.items):
+            a = i["t"].get("album_id")
+            if a is not None and not i["t"].get("outside") and a not in have:
+                have.append(a)
+                if len(have) >= 2000:
+                    break
+        album, tracks = None, []
+        if pool is None:
+            for a in self.db.random_albums(1, exclude_ids=have) or self.db.random_albums(1, exclude_ids=[now] if now is not None else ()):
+                album, tracks = a, self.db.album_tracks(a["id"])
+        else:
+            rows = [a for a in pool if a.get("ntracks")]
+            fresh = [a for a in rows if a["id"] not in have] or [a for a in rows if a["id"] != now]
+            random.shuffle(fresh)
+            for a in fresh[:6]:                             # (the page's list can be older than the library: an album that has gone since is passed over)
+                tracks = self.db.album_tracks(a["id"])
+                if tracks:
+                    album = a
+                    break
+        if not tracks:
+            return self.notify((f"Next album: there is no other album among {what}. What it picks from is what the Albums page is set to show." if pool is not None
+                                else "Next album: there is no other album in the library to go on to."), "warn")
+        if not self.items:
+            self.set_queue(tracks)
+        else:
+            new = self._wrap(tracks)
+            for i in new:
+                i["auto"] = True                            # not from the playlist that was started
+            qids = [i["qid"] for i in new]
+            self.items += new
+            if self.settings.get("shuffle") and self.cur in self.order:
+                random.shuffle(qids)                        # (Shuffle is on: the album's tracks in any order, straight after the one playing)
+                p = self.order.index(self.cur)
+                self.order[p + 1:p + 1] = qids
+            else:
+                self.order += qids
+            self._changed()
+            self.play_qid(qids[0])
+        self.notify(f"Next album: {album['title']} by {album['artist']}, picked at random" + (f" from {what}" if what else "") + " and added to the queue", "info")
+
     def _order_step(self, d):
         if self.cur not in self.order:
             return []

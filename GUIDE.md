@@ -18,6 +18,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 - Click an album's play button, double-click a song, or drop files and folders on the window. Files from outside your library play from where they are, without being added to it.
 - **Random albums** plays whole albums, picked at random. **Shuffle** in the bar mixes songs.
+- **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to show: its genres, a letter, a decade, the hearted ones, the hi-res ones, or those not played yet. Set to none of these, as it is after every start, the pick is from the whole library. Albums that are in the queue already are passed over while there are others.
 - The heart keeps a song or an album. All of them are in the auto playlist **Favorites**.
 - **Leveling** (the button with the small bars, beside the volume):
 
@@ -52,7 +53,7 @@ With "let the track finish first" ticked, a timed stop waits for the end of the 
 
 ## The compact player
 
-The button in the header that shows a small window, or Ctrl+M, swaps the big window for a small one: the cover, title, artist and album, the progress, previous, play and next, the heart, "add to a playlist" and the sleep timer.
+The button in the header that shows a small window, or Ctrl+M, swaps the big window for a small one: the cover, title, artist and album, the progress, previous, play, next and next album, the heart, "add to a playlist" and the sleep timer.
 
 - It is the same Mewsic: the same queue and the same sound. The music plays on through the change, both ways.
 - Drag it by any place that is not a button.
@@ -62,8 +63,8 @@ The button in the header that shows a small window, or Ctrl+M, swaps the big win
 
 Where it stands:
 
-- It starts down in the right corner of the screen, comes back wherever you leave it, and stays on top of other windows. The **pin** in its top row switches "on top" off and on, and so does Settings, under "Compact player".
-- A notice makes it higher for a while. It then grows away from the edge of the screen it is nearest to: upwards when it sits at the bottom.
+- It starts down in the right corner of the screen, comes back wherever you leave it, and stays on top of other windows. The **pin** in its top row switches "on top" off and on, and so does Settings, under "Compact player". The pin is filled while it is on and an outline while it is off.
+- A notice makes it higher for a while. It then grows away from the edge of the screen it is nearest to: upwards when it sits at the bottom. The notice opens on that side, above the buttons there, so the buttons stay where they are under the pointer.
 - On a Linux desktop that runs on Wayland, the pin does a little more, because such a desktop places every window itself. Pinned, the compact player is a panel fastened to the screen: on top, at the place you drag it to, and there again next time. Right-click it for "Back to the bottom right corner", for the next screen if you have more than one, and for unpinning. Unpinned, it is an ordinary window that the desktop places. A window that fills the whole screen (a film, a game) covers the pinned player, as it covers the desktop's own bars. Starting Mewsic again while the pinned player shows (a click on its launcher or in the dock) brings the big window back. This needs a desktop with "layer shell": COSMIC, KDE Plasma, Sway, Hyprland and others have it, GNOME does not, and there the pin is not shown.
 
 ## Playlists
@@ -87,6 +88,7 @@ Where it stands:
 |---|---|
 | Space | Play or pause |
 | Ctrl+Right, Ctrl+Left | Next, previous |
+| Ctrl+Shift+Right | Next album |
 | Ctrl+F | Search |
 | Ctrl+M | The compact player, and back |
 | Alt+Up, Alt+Down | Queue page: move the selected track up or down |
