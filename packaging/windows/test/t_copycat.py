@@ -111,6 +111,33 @@ check("the least contrast found anywhere: writing 7 or more, dim writing 4 or mo
       least[("text", "bg3")] >= 6.95 and least[("dim", "bg3")] >= 3.95 and least[("accent_text", "bg3")] >= 4.55 and least[("accent_text", "bg2")] >= 5.55 and least[("on_fill", "fill")] >= 4.55,
       {f"{a}/{b}": round(x, 2) for (a, b), x in least.items()})
 check("writing in the album's color can be told from the dim writing: more colorful, and a little lighter", not far, far[:2])
+def blend(bg, fg, a):
+    """A see-through color over a ground, as the screen mixes them."""
+    return tuple(b * (1 - a) + f * a for b, f in zip(bg, fg))
+
+
+def on_washes(t):
+    """The contrast of writing where a wash of the accent lies under it (the stylesheet's own numbers): the marked page in
+    the side menu, the small rounded labels on the window's ground and on a card, a switch that is on, selected text."""
+    c = {k: C.unhex(x) for k, x in t.items() if isinstance(x, str) and x.startswith("#")}
+    c.setdefault("accent_text", c["accent"])
+    return {"marked page": C.contrast(c["accent_text"], blend(c["bg1"], c["accent"], 0.20)), "label": C.contrast(c["accent_text"], blend(c["bg0"], c["accent"], 0.13)),
+            "label on a card": C.contrast(c["accent_text"], blend(c["bg2"], c["accent"], 0.13)), "switch": C.contrast(c["accent_text"], blend(c["bg1"], c["accent"], 0.14)),
+            "selected text": C.contrast(c["text"], blend(c["bg0"], c["accent"], 0.35))}
+
+
+worst = {}
+for v in C.LEVELS:
+    for t in [None] + [(h, am, st) for h in range(0, 360, 2) for am in (0.0, 0.5, 1.0) for st in (0.0, 0.5, 1.0)]:
+        for k, x in on_washes(C.palette(t, v)).items():
+            worst[k] = min(worst.get(k, 99), x)
+hand_worst = {}
+for k_, t in themes.THEMES.items():
+    if t["dark"] and not t.get("follows"):
+        for k, x in on_washes(t).items():
+            hand_worst[k] = min(hand_worst.get(k, 99), x)
+check("writing on a wash of the album's color (the marked page, labels, selected text) keeps 4.8 or more", min(worst.values()) >= 4.8, {k: round(x, 2) for k, x in worst.items()})
+check("... which in every such place is more than the hand-made dark theme that is hardest to read there", all(worst[k] > hand_worst[k] for k in worst), {k: (round(worst[k], 2), round(hand_worst[k], 2)) for k in worst})
 for v in C.LEVELS:
     p = C.palette(None, v)
     check(f"no cover ({v}): reads well, and is charcoal and silver, with next to no color in it", C.check(p) == [] and all(C.lch(C.unhex(p[k]))[1] < 0.02 for k in GROUNDS + ("accent2", "text", "dim", "fill")),
