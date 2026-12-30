@@ -246,6 +246,12 @@ $r = Join-Path $Results "compact"; New-Item -ItemType Directory -Force -Path $r 
 $e = @{ MEWSIC_DATA = "$work\compact-data" } + $sinkEnv
 Seed-Data "$work\compact-data" @{}
 $null = Run-Py "t_compact" $console "$here\t_compact.py" "" 300 $e $r
+if (-not (Select-String -Path "$r\t_compact.out.txt" -Pattern "RESULT" -Quiet)) {
+    foreach ($k in "a", "b", "c", "d", "e", "f") {
+        Seed-Data "$work\compact-try-$k" @{}
+        $null = Run-Py "t_compact_try_$k" $console "$here\t_compact.py" "" 120 (@{ MEWSIC_DATA = "$work\compact-try-$k"; MEWSIC_TRY = $k } + $sinkEnv) $r
+    }
+}
 $null = Run-Py "t_compact_start" $console "$here\t_compact.py" "--start" 180 $e $r
 if (Test-Path "$work\compact-data\mewsic.log") { Copy-Item "$work\compact-data\mewsic.log" "$r\mewsic.log" }
 $e = @{ MEWSIC_DATA = "$work\compact-menu-data"; MEWSIC_QUIET_POPOVERS = "1" } + $sinkEnv

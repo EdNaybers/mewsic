@@ -8,6 +8,11 @@ were written and tried before any Windows machine saw them."""
 import json, os, sys, tempfile, time, traceback
 
 WIN = os.name == "nt"
+try:
+    import faulthandler
+    faulthandler.enable()               # should the program itself crash: where it was, into the errors file
+except Exception:
+    pass
 HOME = os.environ.get("MEWSIC_HOME") or ""
 CODE = os.environ.get("MEWSIC_CODE") or (os.path.join(HOME, "app") if HOME else os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 sys.path.insert(0, CODE)

@@ -274,6 +274,19 @@ def selected():
     return it.d["title"] if it is not None else None
 
 
+TRY = os.environ.get("MEWSIC_TRY", "")
+if TRY:
+    from mew import lately as LA
+    if TRY == "c":
+        LA.Paw.announce = lambda *_: None
+    if TRY == "d":
+        LA.Paw.flash = lambda *_: None
+    if TRY == "e":
+        LA.Paw._changed = lambda *_: None
+    if TRY == "f":
+        MW.tips_let_through = lambda *_: None
+
+
 def note(w=None):
     """The newest line behind the paw (2.4: both windows show the same list)."""
     return app.lately.lines[0]["text"] if app.lately.lines else ""
@@ -471,10 +484,16 @@ else:
         @step(400)
         def sleep_said():
             ok(note().startswith("Sleep timer: the music stops when this album ends") and "Keep going is on, and the music stops there all the same." in note(), "the notice says when the music stops, and that Keep going does not change it", note())
+            if TRY == "a":
+                return
             app.paw.open()
 
         @step(700)
         def sleep_off():
+            if TRY == "a":
+                return core().cancel_sleep()
+            if TRY == "b":
+                app.paw.pop.popdown(); return core().cancel_sleep()
             acts = lately_buttons(app)
             shot("lately")
             if ok("Turn it off" in acts, "and the list behind the paw offers 'Turn it off'", str(list(acts))):
@@ -520,6 +539,11 @@ else:
                 mouse_btn(False)
 
         until("let go: the track is where the line was, selected", lambda: seen() == [S["t"][0], S["t"][4], S["t"][1], S["t"][2], S["t"][3]] + S["t"][5:] and (not REAL or selected() == S["t"][4]), 6000)
+
+        if TRY:
+            @step(1500)
+            def tried():
+                print("NOTE still here:", TRY, flush=True); os._exit(0)
 
         @step(400)
         def moved_said():
