@@ -295,19 +295,28 @@ button.chipbtn.alt:hover { background: alpha(@mew_accent, 0.24); }
 """},
 }
 # The themes that follow the cover. "follows" names the version (copycat.LEVELS): how deep the ground is. None is ever
-# light: that does not depend on the cover. "two": the play button, the sliders and the hearts are in the cover's second
-# color, where it has one (see copycat.palette). The colors here are those of no cover; set_tone() puts in the cover's.
+# light: that does not depend on the cover. "two": the ground is in one color and everything that is highlighted in
+# another (see copycat.pair). The colors here are those of no cover; set_tone() puts in the cover's.
 # (Prowl and Pounce were "Copycat" and "Copycat Dusk" in 2.3. Their keys are the ones settings have saved, so they stay.)
 _FOLLOW_EXTRA = """
 window.mew { background-image: radial-gradient(ellipse at 90% -10%, alpha(@mew_accent, 0.09), transparent 46%); }
 headerbar.top { background: transparent; }
 .sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.13); }
 """
+# With two colors, each keeps to its place: the glow in the corner is the ground's own color (the highlights' color over
+# the ground's would mix to a gray or a brown), the thin edge of the panels and their headings are the highlights'.
+_FOLLOW_EXTRA_TWO = """
+window.mew { background-image: radial-gradient(ellipse at 90% -10%, alpha(@mew_accent2, 0.10), transparent 46%); }
+headerbar.top { background: transparent; }
+.sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.16); }
+.sidebar .section, .section-head { color: alpha(@mew_accent_text, 0.85); }
+"""
 for _k, _v, _two, _scene, _label in (("copycat", "dark", False, "copycat", "Copycat Prowl (one color from the cover that plays)"),
                                      ("copycatdusk", "dusk", False, "copycat-pounce", "Copycat Pounce (the same, a shade lighter)"),
-                                     ("copycatcalico", "dark", True, "copycat-calico", "Copycat Calico (two colors from the cover that plays)"),
+                                     ("copycatcalico", "dark", True, "copycat-calico", "Copycat Calico (two colors: the cover's and a second)"),
                                      ("copycattabby", "dusk", True, "copycat-tabby", "Copycat Tabby (the same two, a shade lighter)")):
-    THEMES[_k] = {"label": _label, "dark": True, "scene": _scene, "outline": True, "follows": _v, "two": _two, "extra": _FOLLOW_EXTRA, **copycat.palette(None, _v, _two)}
+    THEMES[_k] = {"label": _label, "dark": True, "scene": _scene, "outline": True, "follows": _v, "two": _two,
+                  "extra": _FOLLOW_EXTRA_TWO if _two else _FOLLOW_EXTRA, **copycat.palette(None, _v, _two)}
 _REST = {k: dict(t) for k, t in THEMES.items() if t.get("follows")}       # as they are with nothing playing
 _tone = None
 

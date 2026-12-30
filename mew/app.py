@@ -917,8 +917,8 @@ class App(Gtk.Application):
         return pal
 
     def palette(self):
-        """The stand-in covers' colors. Under a theme that follows the cover they are that theme's charcoal and silver
-        whatever plays: stand-in covers are drawn once, not anew for every album."""
+        """The stand-in covers' colors. Under a theme that follows the cover they are that theme's colors for no cover
+        (charcoal and silver, or charcoal and gold) whatever plays: stand-in covers are drawn once, not anew for every album."""
         c = themes.rgba_at_rest
         return (c(self.theme, "accent"), c(self.theme, "accent2"), c(self.theme, "bg0"))
 

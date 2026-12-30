@@ -15,9 +15,12 @@ The rules of the second step are fixed, so that whatever the cover, the result i
     There it stays next to charcoal, or leans to the handsome neighbor (pine green, wine red), and the cover's color
     is left to what is light enough to carry it: gold, amber, lime.
   - One color (Prowl, Pounce): the ground is tinted with the cover's main color, what is marked is in it, and so are
-    the buttons; the second accent is a quiet silver. Two colors (Calico, Tabby): the same, but the play button, the
-    sliders, the switches and the hearts are in the cover's second color, as a calico cat has a patch of another color.
-  - A cover with no color to speak of (black and white, gray) gives charcoal and silver. So does no cover at all.
+    the buttons; the second accent is a quiet silver.
+  - Two colors (Calico, Tabby): the ground is in one color and everything that is highlighted (what is marked, the play
+    button, the sliders, the switches, the hearts) is in another, on every cover, as a calico cat is never of one color.
+    The cover's own two where it has two; where it has one, that one and a metal that goes with it (see pair()).
+  - A cover with no color to speak of (black and white, gray) gives charcoal and silver, or charcoal and gold in the
+    two-color themes. So does no cover at all.
   - Everything is worked out in OKLCH, where equal numbers look equally light whatever the color, and is then checked
     as contrast the way WCAG counts it: NEED lists the pairs that are read against each other and the least contrast
     each must keep, and lightness is moved until it is there.
@@ -297,60 +300,130 @@ def _clear(L, C, hue, grounds, need, step=0.006, stop=0.985):
         L += step
 
 
-def palette(t, version="dark", two=False):
-    """The named colors of a theme (hex strings) for a cover's tone, or for none (None: charcoal and silver).
-    The ground is tinted with the cover's main color and what is marked (the page you are on, the track that plays) is
-    in it. two: where the cover has a clear second color, the play button, the sliders, the switches and the hearts
-    are in that one, and so is the second accent; without `two`, and for a cover with one color only, they are in the
-    main color too and the second accent is a quiet silver."""
-    lv = LEVELS[version]
-    hue, amount, strength, hue2, strength2 = (tuple(t) + (None, 0.0))[:5] if t else (NEUTRAL_HUE, 0.0, 0.0, None, 0.0)
+# ---------------------------------------------------------------- two colors (Calico, Tabby)
+# A ground takes a cover's hue where that hue stays a color when it is dark (carries): not from orange-red through orange
+# and yellow to where yellow ends, where a dark ground is cocoa, brown or olive. The two tables say what goes with a
+# color the cover has only one of: a metal for the highlights over a ground that has the cover's color (gold; copper
+# where gold would be too near the cover's own color or sits badly, over yellow-green and sea green), and a night blue
+# for the ground under a cover's orange, gold or yellow.
+GOLDEN = (34.0, YELLOW_ENDS)
+_METAL = ((0, 82), (20, 84), (34, 86), (112, 66), (135, 72), (152, 80), (168, 80), (182, 66), (212, 66), (236, 84), (275, 86), (310, 88), (345, 84), (360, 82))
+_NIGHT = ((0, 232), (34, 232), (60, 250), (85, 262), (112, 272), (360, 272))
+GOLD = (84.0, 0.35)        # ... and the metal that goes with charcoal
+NIGHT_SHOWS = 0.9          # how much of the color it may have a night ground has
+
+
+def carries(hue):
+    """Whether a dark ground can have this hue and be a color (see GOLDEN)."""
+    return not GOLDEN[0] < hue % 360 <= GOLDEN[1]
+
+
+def _grounded(hue):
+    """A cover's hue as the ground of the two-color themes takes it. The same, except at the two edges of what a ground
+    can carry, where the one-color themes let the ground fade toward gray: a scarlet is taken as the red beside it and
+    the first yellow-greens as the next ones, so that the ground has room to show its color (see _TINT)."""
+    return 28.0 if 28 < hue <= GOLDEN[0] else 116.0 if GOLDEN[1] < hue < 116 else hue
+
+
+def _vivid(hue, strength):
+    """How colorful what is highlighted is, in a color of this hue and strength."""
+    return 0.060 + 0.085 * strength + 0.020 * murk(hue)
+
+
+def _between(h1, s1, h2, s2):
+    """How far two highlight colors are from each other on the color plane (0.09: told apart at a glance)."""
+    v1, v2 = _vivid(h1, s1), _vivid(h2, s2)
+    return math.sqrt((v1 - v2) ** 2 + 4 * v1 * v2 * math.sin(math.radians(_apart(accent_hue(h1), accent_hue(h2))) / 2) ** 2)
+
+
+def pair(t):
+    """((hue, amount) of the ground, (hue, strength) of what is highlighted) of the two-color themes for a cover's tone.
+    The two are always different colors:
+      the cover has two colors      the ground has the main one, the highlights the second (the other way round where
+                                    only the second can be a ground). Not where the second is a faint color near the
+                                    first: there the cover counts as having one color.
+      the cover has one color       the ground has it and the highlights are a metal that goes with it: gold, or copper.
+                                    An orange, golden or yellow cover has its color in the highlights, over a night blue.
+      the cover has none (or no     charcoal and gold
+      cover)
+    The ground of these themes shows its color even where little of the cover has it, as long as the color is a clear
+    one: a black cover with a red figure gives a red ground here (and red marks on charcoal in the one-color themes)."""
+    if not t:
+        return None, GOLD
+    hue, amount, strength, hue2, strength2 = (tuple(t) + (None, 0.0))[:5]
     hue %= 360
-    both = bool(two and t and hue2 is not None)
-    knob, knob_strength = (hue2 % 360, strength2) if both else (hue, strength)      # the color of the buttons and sliders
-    hg, m = ground_hue(hue), murk(hue)
+    seen = max(amount, (0.5 + 0.5 * amount) * _ramp(strength, 0.10, 0.40))
+    if hue2 is not None:
+        hue2 %= 360
+        if carries(hue) and _between(hue, strength, hue2, max(strength2, 0.25)) >= 0.09:
+            return (_grounded(hue), seen), (hue2, max(strength2, 0.25))
+        # the second color as the ground: where it makes a clear ground (a yellow-green makes a faint one) that is not
+        # the ground the one-color themes have for this cover
+        if not carries(hue) and carries(hue2) and not YELLOW_ENDS < hue2 < 140 and (tint_room(hue) < 0.05 or _apart(ground_hue(hue2), ground_hue(hue)) >= 50):
+            return (_grounded(hue2), NIGHT_SHOWS), (hue, strength)
+    if carries(hue):
+        return (_grounded(hue), seen), (_table(_METAL, hue), 0.28 + 0.22 * strength)
+    return (_table(_NIGHT, hue), NIGHT_SHOWS), (hue, strength)
+
+
+def palette(t, version="dark", two=False):
+    """The named colors of a theme (hex strings) for a cover's tone, or for none (None).
+    One color (two=False): the ground is tinted with the cover's main color, what is marked is in it and so are the
+    buttons; the second accent is a quiet silver. No cover, or a cover without a color: charcoal and silver.
+    Two colors (two=True): the ground is in one color and everything that is highlighted (what is marked, the play
+    button, the sliders, the switches, the hearts) is in another, see pair(); the second accent is the ground's color
+    made light."""
+    if two:
+        ground, mark = pair(t)
+    else:
+        hue, amount, strength = (t[0] % 360, t[1], t[2]) if t else (0.0, 0.0, 0.0)
+        ground, mark = ((hue, amount), (hue, strength)) if t else (None, None)
+    return _colors(version, ground, mark, two)
+
+
+def _colors(version, ground, mark, two=False):
+    """The named colors for a ground of (hue, amount) and highlights of (hue, strength). None for the ground is
+    charcoal, None for the highlights is steel and silver."""
+    lv = LEVELS[version]
+    hue, amount = ground if ground else (NEUTRAL_HUE, 0.0)
+    hg, m = (ground_hue(hue), murk(hue)) if ground else (hue, murk(hue))
     most = tint_room(hue) * lv["tint"]
     least = 0.04 - 0.02 * m                                             # (where a hue turns to mud, the ground starts nearer to gray)
-    tint = (least + max(0.0, most - least) * amount) if t else 0.035      # the ground's colorfulness, as a share of its lightness
+    tint = (least + max(0.0, most - least) * amount) if ground else 0.035     # the ground's colorfulness, as a share of its lightness
     c = {}
     for i, L in enumerate(lv["bg"]):
         c[f"bg{i}"] = oklch(L, tint * L, hg)
     c["line"] = oklch(lv["line"], tint * lv["line"] * 1.1, hg)
     c["text"] = _clear(lv["text"], 0.008 + 0.012 * amount * (1 - m), hg, (c["bg3"],), 7.0)
-    c["dim"] = oklch(lv["dim"], (0.016 + 0.024 * amount * min(1.0, most / 0.24)) if t else 0.012, hg)
+    c["dim"] = oklch(lv["dim"], (0.016 + 0.024 * amount * min(1.0, most / 0.24)) if ground else 0.012, hg)
     c["dim"] = _clear(*lch(c["dim"])[:2], hg, (c["bg2"],), 4.8); c["dim"] = _clear(*lch(c["dim"])[:2], hg, (c["bg3"],), 4.0)
-
-    def marking(h, s):
-        """(for shapes, for writing, colorfulness, hue) of what is marked in a color. Writing is lifted a little further
-        than shapes: it is told from the dim writing by its color and by being a little lighter."""
-        vivid, ah = ((0.060 + 0.085 * s + 0.020 * murk(h)), accent_hue(h)) if t else (0.035, STEEL_HUE)
-        shape = _clear((lv["accent"] + _table(_LIFT, ah)) if t else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
-        La = max(lch(shape)[0], lch(c["dim"])[0] + 0.02)
-        text = _clear(La, vivid, ah, (c["bg2"],), 5.6)
-        return shape, _clear(lch(text)[0], vivid, ah, (c["bg3"],), 4.6), vivid, ah
-    c["accent"], c["accent_text"], vivid, ah = marking(hue, strength)
+    # what is marked, for shapes and for writing. Writing is lifted a little further than shapes: it is told from the
+    # dim writing by its color and by being a little lighter.
+    knob, strength = (mark[0] % 360, mark[1]) if mark else (0.0, 0.0)
+    vivid, ah = (_vivid(knob, strength), accent_hue(knob)) if mark else (0.035, STEEL_HUE)
+    c["accent"] = _clear((lv["accent"] + _table(_LIFT, ah)) if mark else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
+    La = max(lch(c["accent"])[0], lch(c["dim"])[0] + 0.02)
+    c["accent_text"] = _clear(lch(_clear(La, vivid, ah, (c["bg2"],), 5.6))[0], vivid, ah, (c["bg3"],), 4.6)
     c["on_accent"] = oklch(0.20, min(0.04, vivid), ah)
-    # the hearts and the second accent: with one color, the accent again and a quiet silver; with two, the second color
-    if both:
-        kh = accent_hue(knob)
-        c["heart"] = marking(knob, knob_strength)[1]
-        c["accent2"] = _clear(lv["silver"] - 0.02 + 0.5 * _table(_LIFT, kh), 0.045 + 0.050 * knob_strength, kh, (c["bg2"],), 6.0)
+    c["heart"] = c["accent_text"]
+    # the second accent: a quiet silver; in the two-color themes, the ground's own color made light
+    if two and ground:
+        c["accent2"] = _clear(lv["silver"] - 0.02, 0.030 + 0.030 * amount * (1 - m), hg, (c["bg2"],), 6.0)
     else:
-        c["heart"] = c["accent_text"]
-        c["accent2"] = _clear(lv["silver"], 0.014 if t else 0.008, hg, (c["bg2"],), 6.0)
+        c["accent2"] = _clear(lv["silver"], 0.014 if ground else 0.008, hg, (c["bg2"],), 6.0)
     # the large buttons and the sliders: a deep fill under light writing where the color is at its best when deep (blue,
     # violet, a strong red), a bright one under dark writing where it is at its best when light (gold, green, sea green,
     # and a red or orange that is not strong: deep, that one is rust, light it is copper)
-    fh = fill_hue(knob) if t else ah
-    if not t:
+    fh = fill_hue(knob) if mark else ah
+    if not mark:
         fl, f2, fc, light = 0.740, 0.630, 0.012, False                      # a silver button
-    elif not (BRIGHT_FILL[0] <= knob < BRIGHT_FILL[1] or (knob < BRIGHT_FILL[0] and knob_strength < 0.9 * earth(knob))):
-        fl, f2, fc, light = 0.530, 0.450, 0.050 + 0.110 * knob_strength, True
+    elif not (BRIGHT_FILL[0] <= knob < BRIGHT_FILL[1] or (knob < BRIGHT_FILL[0] and strength < 0.9 * earth(knob))):
+        fl, f2, fc, light = 0.530, 0.450, 0.050 + 0.110 * strength, True
     else:
         base, up = (0.680 if version == "dark" else 0.710), 0.8 * _table(_LIFT, fh)
-        fl, f2, fc, light = base + up, base - 0.08 + up, 0.040 + 0.080 * knob_strength + 0.025 * murk(fh), False
+        fl, f2, fc, light = base + up, base - 0.08 + up, 0.040 + 0.080 * strength + 0.025 * murk(fh), False
     c["fill"], c["fill2"] = oklch(fl, fc, fh), oklch(f2, fc * 0.92, fh)
-    c["on_fill"] = oklch(0.975, 0.008, fh) if light else oklch(0.17, 0.02 if t else 0.006, fh)
+    c["on_fill"] = oklch(0.975, 0.008, fh) if light else oklch(0.17, 0.02 if mark else 0.006, fh)
     for k, need in (("fill", 4.6), ("fill2", 4.2)):                         # the button gives way to its writing, not the other way round
         L, C, _ = lch(c[k])
         while contrast(c["on_fill"], c[k]) < need and 0.30 < L < 0.90:

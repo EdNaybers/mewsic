@@ -122,6 +122,7 @@ for v in C.LEVELS:
                         if two is False and h2 is not None and (am, st) != (1.0, 1.0):
                             continue                # (with one color the second is not used: tried once per hue)
                         p = C.palette((h, am, st, h2, s2), v, two); n += 1
+                        mk = C.pair((h, am, st, h2, s2))[1][0] if two else h       # the hue of what is highlighted
                         c = {k: C.unhex(x) for k, x in p.items()}
                         wrong = C.check(p)
                         if wrong:
@@ -136,8 +137,7 @@ for v in C.LEVELS:
                             gl, gc, gh = C.lch(c[k])
                             if gc / gl > 0.045 and 22 <= gh <= 128:
                                 mud.append((v, h, am, k, round(gc / gl, 3), round(gh)))
-                        kn = h2 if (two and h2 is not None) else h         # the hue the buttons are made of
-                        if (50 <= h <= 120 and C.lch(c["accent"])[0] < C.LEVELS[v]["accent"] + 0.03) or (50 <= kn <= 120 and C.lch(c["fill"])[0] < 0.70):
+                        if 50 <= mk <= 120 and (C.lch(c["accent"])[0] < C.LEVELS[v]["accent"] + 0.03 or C.lch(c["fill"])[0] < 0.70):
                             pale.append((v, two, h, h2, round(C.lch(c["accent"])[0], 3), round(C.lch(c["fill"])[0], 3)))
                         for k in ("fill", "fill2"):     # the buttons: nothing between gold and leaf green, and nothing deep in a hue that is rust or brown when deep
                             fl, fc, fhue = C.lch(c[k])
@@ -146,6 +146,11 @@ for v in C.LEVELS:
                             if C.lch(c["on_fill"])[0] > 0.9 and fc > 0.03 and 31.5 <= fhue < 205:
                                 rust.append((v, two, h, h2, k, p[k], round(fhue)))
 check(f"{n:,} covers of every color, amount and strength, with and without a second color, in all four themes: every pair that is read together keeps its contrast", not bad, bad[:3])
+for v in C.LEVELS:
+    q = C.palette(None, v, True)
+    if C.check(q):
+        bad.append((v, True, None, C.check(q)))
+check("... and so do the two-color themes with no cover at all", not bad, bad[:3])
 check("... and no ground or line is lighter than the ceiling, which is far from light", lightest <= C.CEILING < 0.5, lightest)
 check("the least contrast found anywhere: writing 7 or more, dim writing 4 or more, writing in the accent 4.6 or more",
       least[("text", "bg3")] >= 6.95 and least[("dim", "bg3")] >= 3.95 and least[("accent_text", "bg3")] >= 4.55 and least[("accent_text", "bg2")] >= 5.55 and least[("on_fill", "fill")] >= 4.55,
@@ -180,11 +185,14 @@ def on_second_washes(t):
             "notice": C.contrast(c["text"], blend(c["bg0"], c["accent2"], 0.22)), "window button": C.contrast(c["text"], blend(c["bg0"], c["accent2"], 0.35))}
 
 
-worst, worst2 = {}, {}
+worst, worst2, heads = {}, {}, 99
 for v in C.LEVELS:
     for two in (False, True):
-        for t in [None] + [(h, am, st, (h + 150) % 360, 1.0) for h in range(0, 360, 2) for am in (0.0, 0.5, 1.0) for st in (0.0, 0.5, 1.0)]:
+        for t in [None] + [(h, am, st, h2, 1.0) for h in range(0, 360, 2) for am in (0.0, 0.5, 1.0) for st in (0.0, 0.5, 1.0) for h2 in ((h + 150) % 360,) + ((None,) if two else ())]:
             p = C.palette(t, v, two)
+            if two:         # the headings of the two-color themes: the highlights' color at 85 in 100, on the side panel and on the window's ground
+                c = {k: C.unhex(p[k]) for k in ("bg0", "bg1", "accent_text")}
+                heads = min(heads, C.contrast(blend(c["bg1"], c["accent_text"], 0.85), c["bg1"]), C.contrast(blend(c["bg0"], c["accent_text"], 0.85), c["bg0"]))
             for k, x in on_washes(p).items():
                 worst[k] = min(worst.get(k, 99), x)
             for k, x in on_second_washes(p).items():
@@ -196,13 +204,16 @@ for k_, t in themes.THEMES.items():
             hand_worst[k] = min(hand_worst.get(k, 99), x)
 check("writing on a wash of the accent (the marked page, labels, selected text) keeps 4.5 or more", min(worst.values()) >= 4.5, {k: round(x, 2) for k, x in worst.items()})
 check("... which in every such place is more than the hand-made dark theme that is hardest to read there", all(worst[k] > hand_worst[k] for k in worst), {k: (round(worst[k], 2), round(hand_worst[k], 2)) for k in worst})
-check("writing on a wash of the second accent (small labels, notices, a window button under the pointer) keeps 4.5 or more, whether that accent is silver or the cover's second color", min(worst2.values()) >= 4.5,
+check("writing on a wash of the second accent (small labels, notices, a window button under the pointer) keeps 4.5 or more, whether that accent is silver or the ground's own color made light", min(worst2.values()) >= 4.5,
       {k: round(x, 2) for k, x in worst2.items()})
+check("the headings of the two-color themes, written in the highlights' color, keep 4.5 or more on the side panel and on the window's ground", heads >= 4.5, round(heads, 2))
 for v in C.LEVELS:
     p = C.palette(None, v)
     check(f"no cover ({v}): reads well, and is charcoal and silver, with next to no color in it", C.check(p) == [] and all(C.lch(C.unhex(p[k]))[1] < 0.02 for k in GROUNDS + ("accent2", "text", "dim", "fill")),
           (C.check(p), [round(C.lch(C.unhex(p[k]))[1], 3) for k in GROUNDS]))
-    check(f"... the same with two colors asked for: there is no second color to use", C.palette(None, v, True) == p)
+    q = C.palette(None, v, True)
+    check(f"... with two colors asked for: the same charcoal, and gold in everything that is highlighted", all(q[k] == p[k] for k in GROUNDS + ("text", "dim", "accent2")) and all(near(hue(q, k), 84, 8) for k in ("accent", "accent_text", "heart", "fill", "fill2"))
+          and chroma(q, "accent") > 0.08 and L(q, "on_fill") < 0.3, (q["accent"], q["fill"], q["bg1"]))
 BLUE = (264, 1.0, 1.0, None, 0.0)
 dark, dusk = C.palette(BLUE, "dark"), C.palette(BLUE, "dusk")
 check("the lighter version is a shade lighter in every ground, and still a dark theme", all(L(dusk, k) > L(dark, k) + 0.05 for k in GROUNDS) and L(dusk, "text") > 0.9 and max(L(dusk, k) for k in GROUNDS) < 0.5,
@@ -222,6 +233,10 @@ check("the stronger the color, the stronger the accent", chroma(C.palette((285, 
 check("one color (Prowl, Pounce): ground, accent, writing and buttons all have the cover's hue, and the second accent is a quiet silver, also when the cover has a second color",
       all(near(hue(dark, k), 264, 10) for k in ("bg1", "bg3", "line", "accent", "accent_text", "fill", "fill2", "dim")) and chroma(dark, "accent2") < 0.02 and L(dark, "accent2") > 0.75
       and C.palette((264, 1.0, 1.0, 30, 1.0)) == dark, [round(hue(dark, k)) for k in ("bg1", "accent", "fill", "dim")])
+PINNED = {((264, 1.0, 1.0), 'dark'): ('#0a142a', '#1a2a4e', '#739efc', '#3a65c7'), ((85, 0.6, 0.7), 'dusk'): ('#2e2c29', '#494641', '#f7c656', '#dbb255'),
+          ((20, 1.0, 1.0), 'dark'): ('#280a0e', '#4b191f', '#ee797b', '#b63943'), ((150, 0.4, 0.5), 'dusk'): ('#253027', '#3c4b3f', '#87ca95', '#82b58c'), (None, 'dark'): ('#141519', '#292c31', '#a7bacd', '#a5acb2')}
+got = {k: tuple(C.palette(k[0], k[1])[c] for c in ("bg1", "bg3", "accent", "fill")) for k in PINNED}
+check("Prowl and Pounce give the colors they gave in 2.3.1 (five covers, written down from it)", got == PINNED, {str(k): v for k, v in got.items() if v != PINNED[k]})
 check("a blue cover: deep buttons with light writing; a golden one: bright buttons with dark writing", L(dark, "fill") < 0.6 and L(dark, "on_fill") > 0.9 and L(C.palette((85, 1.0, 1.0)), "fill") > 0.62 and L(C.palette((85, 1.0, 1.0)), "on_fill") < 0.3,
       (round(L(dark, "fill"), 2), round(L(C.palette((85, 1.0, 1.0)), "fill"), 2)))
 
@@ -253,41 +268,111 @@ check("the measures behind it: orange to yellow-green turn to mud when dark, red
       C.murk(60) == C.murk(100) == 1.0 and C.murk(20) == C.murk(140) == C.murk(264) == 0.0 and C.earth(70) == 1.0 and C.earth(264) == 0.0 and 0 < C.murk(38) < 1)
 
 group("two colors (Calico, Tabby)")
-ICON = (115, 1.0, 1.0, 355, 0.6)
-one, two_ = C.palette(ICON, "dusk"), C.palette(ICON, "dusk", True)
-check("the play button, the sliders and the hearts are in the cover's second color", all(near(hue(two_, k), 355, 12) for k in ("heart", "fill", "fill2")), [round(hue(two_, k)) for k in ("heart", "fill", "fill2")])
-check("everything else stays with its main color, exactly as with one color: the ground, the lines, the writing and what is marked", all(two_[k] == one[k] for k in GROUNDS + ("text", "dim", "accent", "accent_text", "on_accent")))
-check("the second accent is the second color too, light and not loud (with one color it is silver)", near(hue(two_, "accent2"), 355, 12) and L(two_, "accent2") > 0.8 and 0.03 < chroma(two_, "accent2") < 0.12 and chroma(one, "accent2") < 0.02,
-      (two_["accent2"], round(hue(two_, "accent2")), one["accent2"]))
-check("it reads well, and a heart in the second color reads as well as writing in the accent does", C.check(two_) == [] and C.check(C.palette(ICON, "dark", True)) == []
-      and C.contrast(C.unhex(two_["heart"]), C.unhex(two_["bg2"])) >= 5.55 and C.contrast(C.unhex(two_["heart"]), C.unhex(two_["bg3"])) >= 4.55, C.check(two_))
-check("a cover with one color only looks the same in both kinds", C.palette(BLUE, "dark", True) == dark and C.palette(BLUE, "dusk", True) == dusk)
-blue_gold = C.palette((264, 1.0, 1.0, 85, 1.0), "dark", True)
-check("a second color in gold on a blue cover: blue marks, bright gold buttons with dark writing", near(hue(blue_gold, "accent"), 264, 10) and near(hue(blue_gold, "fill"), 85, 10) and L(blue_gold, "on_fill") < 0.3 and L(blue_gold, "fill") > 0.7,
-      (blue_gold["accent"], blue_gold["fill"]))
-gold_blue = C.palette((85, 1.0, 1.0, 264, 1.0), "dark", True)
-check("a second color in blue on a golden cover: the gold is not lost (the ground cannot carry it, what is marked does), and the buttons are deep blue", near(hue(gold_blue, "accent"), 85, 10) and chroma(gold_blue, "accent") > 0.12
-      and near(hue(gold_blue, "fill"), 264, 10) and L(gold_blue, "on_fill") > 0.9, (gold_blue["accent"], gold_blue["fill"]))
+
+
+def apart(a, b):
+    return abs((a - b + 180) % 360 - 180)
+
+
+def de(p, q, k):
+    """How far the color named k is in one set from the same in another (OKLab, times a hundred: 2 can be seen side by side)."""
+    return 100 * math.dist(C.rgb_to_oklab(*C.unhex(p[k])), C.rgb_to_oklab(*C.unhex(q[k])))
+
+
+SOIL = GROUNDS + ("text", "dim")                            # the ground and the plain writing on it
+LIT = ("accent", "accent_text", "heart", "fill", "fill2")   # everything that is highlighted
+for v in C.LEVELS:
+    one, two_ = C.palette(BLUE, v), C.palette(BLUE, v, True)
+    check(f"a cover with one color, blue ({v}): the ground and the plain writing are what the one-color theme has, to the last color", all(two_[k] == one[k] for k in SOIL), [(k, one[k], two_[k]) for k in SOIL if two_[k] != one[k]])
+    check("... and everything that is highlighted is gold: what is marked, the hearts, the play button and the sliders, under dark writing", all(near(hue(two_, k), 85, 8) for k in LIT) and chroma(two_, "accent") > 0.09
+          and L(two_, "fill") > 0.7 and L(two_, "on_fill") < 0.3 and two_["heart"] == two_["accent_text"], [(k, two_[k], round(hue(two_, k))) for k in LIT])
+    check("... the second accent is the ground's blue made light, where the one-color theme has silver", near(hue(two_, "accent2"), 264, 12) and L(two_, "accent2") > 0.75 and 0.03 < chroma(two_, "accent2") < 0.09 and chroma(one, "accent2") < 0.02,
+          (two_["accent2"], one["accent2"]))
+    check("... and it reads well", C.check(two_) == [], C.check(two_))
+metal = {h: C.pair((h, 1.0, 1.0, None, 0.0)) for h in (5, 20, 30, 120, 150, 195, 230, 264, 300, 340)}
+check("red, green, sea green, blue, violet and pink covers: the ground has the cover's color and the highlights a metal, between copper and gold, a good way from that color",
+      all(g[0] == C._grounded(h) and g[1] == 1.0 and 60 <= m[0] <= 90 and apart(m[0], h) >= 45 for h, (g, m) in metal.items()), {h: (g[0], round(m[0])) for h, (g, m) in metal.items()})
+check("... copper over sea green and over yellow-green, where gold would sit badly or too near the cover's own color; gold elsewhere", metal[195][1][0] < 70 and metal[120][1][0] < 70 and all(metal[h][1][0] >= 78 for h in (5, 20, 150, 264, 300, 340)),
+      {h: round(m[0]) for h, (g, m) in metal.items()})
+check("... the metal is richer on a cover of strong color than on a pale one, and never loud", C.pair((264, 1.0, 1.0))[1][1] > C.pair((264, 1.0, 0.2))[1][1] and max(chroma(C.palette((h, 1.0, 1.0), "dark", True), "accent") for h in metal) < 0.14,
+      (C.pair((264, 1.0, 1.0))[1], C.pair((264, 1.0, 0.2))[1]))
+for name, h, night in (("an orange", 55, 247), ("a golden", 85, 262), ("a yellow", 105, 269)):
+    t = (h, 1.0, 1.0, None, 0.0)
+    one, two_ = C.palette(t), C.palette(t, "dark", True)
+    check(f"{name} cover: no ground can be that color, so the cover's color is in what is highlighted, as in the one-color theme, and the ground under it is a night blue",
+          near(hue(two_, "bg1"), night, 8) and chroma(two_, "bg1") / L(two_, "bg1") > 0.14 and apart(hue(two_, "accent"), hue(one, "accent")) < 6 and chroma(two_, "accent") > 0.12
+          and apart(hue(two_, "fill"), hue(one, "fill")) < 6 and chroma(one, "bg1") / L(one, "bg1") < 0.05 and C.check(two_) == [], (two_["bg1"], round(hue(two_, "bg1")), two_["accent"], one["bg1"]))
+check("where a ground can carry a cover's color: red up to scarlet, and from yellow-green round through green, blue and violet to pink; not orange, gold or yellow",
+      all(C.carries(h) for h in (0, 20, 30, 34, 113, 150, 264, 330, 359)) and not any(C.carries(h) for h in (35, 46, 60, 90, 110, 112)), [h for h in range(0, 360) if not C.carries(h)][::11])
+check("a scarlet cover takes the ground of the red beside it, the first yellow-greens that of the next ones: at the edges the ground still has room to show its color", C._grounded(33) == 28 and C._grounded(114) == 116
+      and C._grounded(20) == 20 and C._grounded(264) == 264 and chroma(C.palette((33, 1.0, 1.0), "dark", True), "bg1") > 1.2 * chroma(C.palette((33, 1.0, 1.0)), "bg1"),
+      (C.palette((33, 1.0, 1.0), "dark", True)["bg1"], C.palette((33, 1.0, 1.0))["bg1"]))
+check("no cover at all: charcoal and gold", C.pair(None) == (None, C.GOLD) and 60 <= C.GOLD[0] <= 90)
+
+TWO = (264, 1.0, 1.0, 30.0, 0.8)
+one, two_ = C.palette(TWO, "dusk"), C.palette(TWO, "dusk", True)
+check("a cover with two colors, blue and red: the ground and the plain writing in its main color, as in the one-color theme", all(two_[k] == one[k] for k in SOIL))
+check("... and everything that is highlighted in its second color", all(near(hue(two_, k), 30, 12) for k in LIT) and two_["heart"] == two_["accent_text"] and near(hue(two_, "accent2"), 264, 12), [(k, round(hue(two_, k))) for k in LIT])
+ICON = (116.6, 0.86, 1.0, 1.9, 1.0)
+icon = C.palette(ICON, "dark", True)
+check("a yellow-green cover with crimson on it: a pine green ground (dark yellow-green would be olive), crimson highlights, and it reads well", 130 <= hue(icon, "bg1") <= 150 and all(near(hue(icon, k), 1.9, 14) for k in LIT) and C.check(icon) == [],
+      (icon["bg1"], icon["accent"], icon["fill"]))
+check("a faint second color is given enough strength to be seen as a color", C.pair((264, 1.0, 1.0, 30.0, 0.05))[1] == (30.0, 0.25) and C.pair((264, 1.0, 1.0, 30.0, 0.6))[1] == (30.0, 0.6))
+for name, h2, want in (("blue", 264, 264), ("crimson", 20, 15.6), ("green", 160, 160)):
+    t = (85, 1.0, 1.0, h2, 1.0)
+    one, two_ = C.palette(t), C.palette(t, "dark", True)
+    check(f"a golden cover with {name} on it: the other way round, since only the second color can be a ground: a {name} ground, the gold in what is highlighted", near(hue(two_, "bg1"), want, 6)
+          and chroma(two_, "bg1") / L(two_, "bg1") > 0.1 and all(near(hue(two_, k), 85, 8) for k in LIT) and C.check(two_) == [], (two_["bg1"], round(hue(two_, "bg1")), two_["accent"]))
+check("a golden cover with yellow-green or orange-red on it: neither makes a clear ground, so the night blue it is", near(C.pair((85, 1.0, 1.0, 125, 1.0))[0][0], 262, 4) and near(C.pair((100, 1.0, 1.0, 40, 1.0))[0][0], 267, 5)
+      and C.pair((85, 1.0, 1.0, 125, 1.0))[1] == (85, 1.0), (C.pair((85, 1.0, 1.0, 125, 1.0)), C.pair((100, 1.0, 1.0, 40, 1.0))))
+check("an orange-red cover with raspberry on it: that ground would be the one-color theme's wine red again, so the night blue it is", near(C.pair((40, 1.0, 1.0, 345, 1.0))[0][0], 236, 5), C.pair((40, 1.0, 1.0, 345, 1.0)))
+figure, cast = (28, 0.05, 1.0, None, 0.0), (264, 0.0, 0.1, None, 0.0)
+check("a black cover with a red figure: red marks on next to charcoal in the one-color theme, a red ground with gold here: the ground shows a clear color however little of the cover has it",
+      chroma(C.palette(figure), "bg1") / L(C.palette(figure), "bg1") < 0.07 and chroma(C.palette(figure, "dark", True), "bg1") / L(C.palette(figure, "dark", True), "bg1") > 0.11, (C.palette(figure)["bg1"], C.palette(figure, "dark", True)["bg1"]))
+check("... but a breath of color over a gray cover does not make a colored ground", C.palette(cast, "dark", True)["bg1"] == C.palette(cast)["bg1"] and chroma(C.palette(cast), "bg1") / L(C.palette(cast), "bg1") < 0.06, C.palette(cast, "dark", True)["bg1"])
+check("the more of the cover has the color, the more of it the ground takes on, here too", chroma(C.palette((285, 0.0, 0.15), "dark", True), "bg1") < chroma(C.palette((285, 0.6, 1.0), "dark", True), "bg1") < chroma(C.palette((285, 1.0, 1.0), "dark", True), "bg1"))
+check("a faint second color near the first (a pale teal on a pale blue cover) could not be told from it at a glance: there the cover counts as having one color, and the highlights are the metal",
+      60 <= C.pair((245, 0.1, 0.07, 186, 0.2))[1][0] <= 90 and C.pair((245, 1.0, 1.0, 186, 0.6))[1][0] == 186 and C.pair((245, 0.1, 0.07, 60, 0.2))[1][0] == 60, (C.pair((245, 0.1, 0.07, 186, 0.2)), C.pair((245, 1.0, 1.0, 186, 0.6))))
+# never the one-color theme again: for every cover, either what is highlighted or the ground is plainly another color
+n2, same, least_marks, least_ground = 0, [], (99, None), (99, None)
+for v in C.LEVELS:
+    for t in [None] + [(h, am, st, None, 0.0) for h in range(0, 360, 2) for am in (0.0, 0.5, 1.0) for st in (0.0, 0.1, 0.5, 1.0)] + \
+             [(h, am, st, (h + d) % 360, s2) for h in range(0, 360, 5) for am in (0.0, 1.0) for st in (0.2, 1.0) for d in range(55, 306, 25) for s2 in (0.1, 1.0)]:
+        p1, p2 = C.palette(t, v), C.palette(t, v, True); n2 += 1
+        marks, ground = de(p1, p2, "accent"), de(p1, p2, "bg1")
+        if marks < 8.0 and ground < 2.0:
+            same.append((v, t, round(marks, 1), round(ground, 1)))
+        if ground < 1.0:
+            least_marks = min(least_marks, (round(marks, 1), (v, t)))
+        if marks < 3.0:
+            least_ground = min(least_ground, (round(ground, 1), (v, t)))
+check(f"{n2:,} covers, with one color, with two and with none: the two-color theme is never the one-color theme again: what is highlighted or the ground is plainly another color", not same, same[:4])
+check("... how near they come: where the ground is the same, what is highlighted is 8 or more apart (2 can be seen side by side); where the highlights are the same, the grounds are 2 or more apart",
+      least_marks[0] >= 8.0 and least_ground[0] >= 2.0, (least_marks, least_ground))
 keys = set(themes.THEMES["aurora"]) - {"label", "dark", "scene", "extra"}
-check("every color a hand-made theme names is there", keys <= set(dark) and keys <= set(two_), sorted(keys - set(dark)))
+dark = C.palette(BLUE, "dark")
+check("every color a hand-made theme names is there", keys <= set(dark) and keys <= set(two_) and set(dark) == set(two_), sorted(keys - set(dark)))
 check("the same cover gives the same colors every time", C.palette((123.4, 0.5, 0.5, 300.0, 0.4), "dusk", True) == C.palette((123.4, 0.5, 0.5, 300.0, 0.4), "dusk", True))
-check("a tone of three parts, as 2.3 had it, still gives colors", C.check(C.palette((264, 1.0, 1.0))) == [] and C.palette((264, 1.0, 1.0)) == dark)
+check("a tone of three parts, as 2.3 had it, still gives colors, of both kinds", C.check(C.palette((264, 1.0, 1.0))) == [] and C.palette((264, 1.0, 1.0)) == dark and C.palette((264, 1.0, 1.0), "dark", True) == C.palette(BLUE, "dark", True))
 
 group("the four themes")
 FOUR = ["copycat", "copycatdusk", "copycatcalico", "copycattabby"]
 check("the four are themes, first in the order, and nothing else follows the cover", themes.ORDER[:4] == FOUR and [k for k in themes.ORDER if themes.follows(k)] == FOUR, themes.ORDER[:5])
 check("their names: Prowl and Pounce (one color), Calico and Tabby (two)", [themes.short(k) for k in FOUR] == ["Copycat Prowl", "Copycat Pounce", "Copycat Calico", "Copycat Tabby"], [themes.short(k) for k in FOUR])
+check("... and the line about each says which it is", "one color" in themes.tagline("copycat") and "two colors" in themes.tagline("copycatcalico") and "lighter" in themes.tagline("copycatdusk") and "lighter" in themes.tagline("copycattabby")
+      and max(len(themes.tagline(k)) for k in FOUR) <= 40, [themes.tagline(k) for k in FOUR])
 check("the two of 2.3 keep the names settings have saved for them, so a saved choice still holds", themes.canonical("copycat") == "copycat" and themes.canonical("copycatdusk") == "copycatdusk"
       and themes.THEMES["copycat"]["follows"] == "dark" and themes.THEMES["copycatdusk"]["follows"] == "dusk" and not themes.THEMES["copycat"]["two"] and themes.THEMES["copycattabby"]["two"])
 check("every theme is in the order once", sorted(themes.ORDER) == sorted(themes.THEMES) and len(set(themes.ORDER)) == len(themes.ORDER))
 check("all are dark themes with a name and a line about them", all(themes.THEMES[k]["dark"] is True and themes.short(k) and themes.tagline(k) for k in FOUR), [themes.tagline(k) for k in FOUR])
 themes.set_tone(None)
-check("with nothing playing they are charcoal and silver", all(themes.THEMES[k]["bg1"] == C.palette(None, themes.THEMES[k]["follows"])["bg1"] for k in FOUR))
+check("with nothing playing all four are charcoal: Prowl and Pounce with silver, Calico and Tabby with gold", all(themes.THEMES[k]["bg1"] == C.palette(None, themes.THEMES[k]["follows"])["bg1"] for k in FOUR)
+      and all(chroma(themes.THEMES[k], "accent") < 0.05 for k in FOUR[:2]) and all(chroma(themes.THEMES[k], "accent") > 0.08 and near(hue(themes.THEMES[k], "accent"), 84, 8) for k in FOUR[2:]), [themes.THEMES[k]["accent"] for k in FOUR])
 TWO = (264, 1.0, 1.0, 30.0, 0.8)
 check("told a cover, all four change, each in its own depth and kind", themes.set_tone(TWO) is True and themes.tone() == TWO
       and all({c: x for c, x in themes.THEMES[k].items() if isinstance(x, str) and x.startswith("#")} == C.palette(TWO, themes.THEMES[k]["follows"], themes.THEMES[k]["two"]) for k in FOUR)
-      and themes.THEMES["copycat"]["fill"] != themes.THEMES["copycatcalico"]["fill"] and themes.THEMES["copycat"]["accent"] == themes.THEMES["copycatcalico"]["accent"]
-      and themes.THEMES["copycat"]["bg1"] == themes.THEMES["copycatcalico"]["bg1"] != themes.THEMES["copycattabby"]["bg1"], [themes.THEMES[k]["fill"] for k in FOUR])
+      and themes.THEMES["copycat"]["fill"] != themes.THEMES["copycatcalico"]["fill"] and themes.THEMES["copycat"]["accent"] != themes.THEMES["copycatcalico"]["accent"]
+      and themes.THEMES["copycat"]["bg1"] == themes.THEMES["copycatcalico"]["bg1"] != themes.THEMES["copycattabby"]["bg1"], [(themes.THEMES[k]["accent"], themes.THEMES[k]["fill"]) for k in FOUR])
 check("told the same cover again, nothing changes and they say so", themes.set_tone(TWO) is False and themes.set_tone(list(TWO)) is False)
 dark, dusk = C.palette(TWO, "dark"), C.palette(TWO, "dusk")
 check("the hand-made themes are left alone", themes.THEMES["aurora"]["bg1"] == "#0f152c" and themes.rgba("aurora", "bg1") == themes.rgba_at_rest("aurora", "bg1"))
@@ -295,7 +380,12 @@ check("their colors with nothing playing can still be asked for (stand-in covers
 css = themes.css_colors("copycat")
 check("the stylesheet gets every color by name and nothing that is not a color", all(f"@define-color mew_{k} " in css for k in ("bg0", "bg3", "line", "text", "dim", "accent", "accent2", "accent3", "accent_text", "heart", "fill", "fill2", "on_fill", "knob"))
       and "follows" not in css and "scene" not in css and "mew_two" not in css and dark["accent"] in css)
-check("told no cover, they are charcoal and silver again", themes.set_tone(None) is True and themes.THEMES["copycat"]["bg1"] == C.palette(None)["bg1"] and themes.tone() is None)
+check("told no cover, they are as with nothing playing again", themes.set_tone(None) is True and themes.THEMES["copycat"]["bg1"] == C.palette(None)["bg1"] and themes.THEMES["copycatcalico"]["accent"] == C.palette(None, "dark", True)["accent"] and themes.tone() is None)
+one_css, two_css = themes.extra_css("copycat", config.ART), themes.extra_css("copycatcalico", config.ART)
+check("the two-color themes keep each color to its place: the glow in the corner is the ground's own color, the edge of the panels and their headings are the highlights'",
+      "radial-gradient(ellipse at 90% -10%, alpha(@mew_accent2," in two_css and "alpha(@mew_accent," in two_css and ".section-head { color: alpha(@mew_accent_text" in two_css
+      and "radial-gradient(ellipse at 90% -10%, alpha(@mew_accent," in one_css and "section-head" not in one_css.split("themes/copycat.svg")[1].split("headerbar.top")[1]
+      and themes.extra_css("copycattabby", config.ART).split(".svg")[1] == two_css.split(".svg")[1] and themes.extra_css("copycatdusk", config.ART).split(".svg")[1] == one_css.split(".svg")[1])
 PICS = {"copycat": "copycat", "copycatdusk": "copycat-pounce", "copycatcalico": "copycat-calico", "copycattabby": "copycat-tabby"}
 check("each has a picture of its own for the side menu, named in its rules", all(os.path.isfile(os.path.join(config.ART, "themes", f + ".svg")) and f"themes/{f}.svg" in themes.extra_css(k, config.ART) for k, f in PICS.items())
       and len({open(os.path.join(config.ART, "themes", f + ".svg"), encoding="utf-8").read() for f in PICS.values()}) == 4)

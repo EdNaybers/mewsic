@@ -515,12 +515,13 @@ def copycat_tabby():
     from mew import copycat
     th, t, one = themes.get("copycattabby"), themes.tone(), app._cc["pounce"]
     hue = lambda x: copycat.lch(copycat.unhex(x))[2]
+    off = lambda x, h: abs((hue(x) - h + 180) % 360 - 180)
     want = copycat.palette(t, "dusk", True)
     ok(app.theme == "copycattabby" and all(th[k] == want[k] for k in want) and written() == th["text"] and css_color("fill") in (None, th["fill"]),
        "Copycat Tabby: the colors the rules give for this cover with two colors, and the window is drawn in them", f"tone {t}, button {th['fill']}")
-    ok(all(th[k] == one[k] for k in ("bg0", "bg1", "bg2", "bg3", "line", "text", "dim", "accent", "accent_text")), "its ground, its writing and what is marked are Pounce's: the cover's main color")
-    ok(th["fill"] != one["fill"] and abs((hue(th["fill"]) - copycat.fill_hue(t[3]) + 180) % 360 - 180) < 12 and abs((hue(th["heart"]) - t[3] + 180) % 360 - 180) < 14 and th["accent2"] != one["accent2"],
-       "the play button, the sliders and the hearts are in its second color", f"button {th['fill']} in place of {one['fill']}, heart {th['heart']}")
+    ok(all(th[k] == one[k] for k in ("bg0", "bg1", "bg2", "bg3", "line", "text", "dim")), "its ground and its plain writing are Pounce's: the cover's main color, blue")
+    ok(all(th[k] != one[k] and off(th[k], t[3]) < 14 for k in ("accent", "accent_text", "heart", "fill")) and off(th["accent2"], t[0]) < 14,
+       "everything that is highlighted is in its second color, red: what is marked, the hearts, the play button and the sliders", f"marked {th['accent']} in place of {one['accent']}, button {th['fill']} in place of {one['fill']}")
     ok(copycat.check(th) == [], "it reads well", "; ".join(copycat.check(th)))
     shot("copycat_tabby")
     app.pick_theme("copycatcalico")
@@ -535,6 +536,42 @@ def copycat_calico():
     names = [themes.short(k) for k in themes.ORDER[:4]]
     ok(names == ["Copycat Prowl", "Copycat Pounce", "Copycat Calico", "Copycat Tabby"] and all(themes.follows(k) for k in themes.ORDER[:4]), "the four are first in the list of themes, under their names", ", ".join(names))
     shot("copycat_calico")
+    # A cover with one color only: the same small copy, all blue now.
+    from gi.repository import GdkPixbuf
+    a = app.album_row(core().current()["t"]["album_id"])
+    name = app.art.album_name(a) + "_s"
+    pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 112, 112)
+    pb.fill(0x1f5fd0ff)
+    pb.savev(os.path.join(app.art.dir, name + ".jpg"), "jpeg", ["quality"], ["95"])
+    app.art.tones.pop(app.art.album_key(a), None)
+    app.sync_theme()
+
+
+until("the cover is read again, and it has one color now", lambda: themes.tone() is not None and themes.tone()[3] is None and abs(themes.tone()[0] - 262) < 14, 6000)
+
+
+@step(500)
+def copycat_one_color():
+    from mew import copycat
+    t, th = themes.tone(), themes.get("copycatcalico")
+    hue = lambda x: copycat.lch(copycat.unhex(x))[2]
+    one, want = copycat.palette(t, "dark"), copycat.palette(t, "dark", True)
+    ok(app.theme == "copycatcalico" and all(th[k] == want[k] for k in want) and written() == th["text"] and css_color("accent") in (None, th["accent"]),
+       "a cover with one color, in Copycat Calico: the colors the rules give for it, and the window is drawn in them", f"tone {t}, marked {th['accent']}")
+    ok(all(th[k] == one[k] for k in ("bg0", "bg1", "bg2", "bg3", "line", "text", "dim")) and all(th[k] != one[k] and 60 <= hue(th[k]) <= 95 for k in ("accent", "accent_text", "heart", "fill")),
+       "it is not Copycat Prowl again: the ground is the cover's blue as there, and everything that is highlighted is gold", f"marked {th['accent']} (Prowl has {one['accent']}), button {th['fill']} (Prowl has {one['fill']})")
+    ok(copycat.check(th) == [], "it reads well", "; ".join(copycat.check(th)))
+    shot("copycat_calico_one_color")
+    app.pick_theme("copycat")
+
+
+@step(900)
+def copycat_prowl_again():
+    from mew import copycat
+    t, th = themes.tone(), themes.get("copycat")
+    hue = lambda x: copycat.lch(copycat.unhex(x))[2]
+    ok(app.theme == "copycat" and th == {**th, **copycat.palette(t)} and abs(hue(th["accent"]) - t[0]) < 14 and abs(hue(th["fill"]) - t[0]) < 14 and written() == th["text"],
+       "Copycat Prowl on the same cover: blue all through", f"marked {th['accent']}, button {th['fill']}")
 
 
 @step(300)

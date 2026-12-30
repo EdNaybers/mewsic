@@ -4,7 +4,7 @@ from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
-VERSION = "2.3.1"
+VERSION = "2.3.2"
 AUTHOR = "Ed Naybers"
 PACKAGE = "mewsic-player"             # the name of the .deb: another program has "mewsic"
 HOMEPAGE = "https://github.com/EdNaybers/mewsic"

@@ -1,18 +1,23 @@
 # What's new in Mewsic
 
-## 2.3.1 (December 30, 2026)
+## 2.3.2 (December 30, 2026)
 
 Four themes that take their colors from the cover.
 
 - **Copycat Prowl, Pounce, Calico and Tabby**, at the top of the palette button's list under "From the cover". They have no colors of their own: they take them from the cover of the album that plays, and change when the album does.
 - **Prowl and Pounce: one color.** The cover's main color tints the ground, more so the more of the cover has it. Whatever is marked is in it, and so are the play button and the sliders. The second accent is a quiet silver. Prowl is as deep as the hand-made dark themes, Pounce a shade lighter.
-- **Calico and Tabby: two colors.** The same, and where the cover has a clear second color, the play button, the sliders, the switches and the hearts are in that one. A green painting with magenta in it gives a green window with a magenta play button. A cover with one color looks as it does in Prowl and Pounce. Calico is the deep one, Tabby the lighter.
+- **Calico and Tabby: two colors, on every cover.** The ground is in one color and everything that is highlighted is in another: what is marked, the hearts, the play button, the sliders, the switches and the headings. Calico is the deep one, Tabby the lighter.
+  - A cover with two clear colors gives those two: the main one in the ground, the second in the highlights. A green painting with magenta in it gives a green window with magenta highlights.
+  - A cover with one color gives that color in the ground and a metal that goes with it in the highlights: gold, or copper over sea green and yellow-green. A blue cover gives midnight blue and gold, a red one wine red and gold.
+  - An orange, golden or yellow cover keeps its color in the highlights, where it is light enough to be itself, and the ground under it is a night blue.
+  - A cover without color gives charcoal and gold.
+  - They never repeat Prowl and Pounce. Tried for 16,994 covers with one color, two and none: every time, either the highlights or the ground are plainly another color than in the one-color theme.
 - **Which color is the main one.** The one that most of the cover has, where a lively pixel counts for more than a faint one. Brown, tan, beige, skin and the cast of an old photograph count only as far as they are stronger than those usually are, so they do not outvote a clear color beside them. A second color has to be a good way round the color circle from the first (red beside orange is one color), on a fiftieth of the cover or more, and not next to nothing beside the first.
-- **No mud.** Orange, yellow and yellow-green are themselves only when they are light: dark, they are brown, olive and khaki. So the ground never takes those hues. For orange and yellow it stays next to charcoal, for yellow-green it leans to pine green, and for red and orange-red to wine red (a dark red with orange in it is brown). The color goes where it is light enough to carry it: amber, gold and lime in what is marked, a golden or leaf green play button. A yellow cover gives gold, never green. A red that is not strong gives a copper button, not a rust one.
+- **No mud.** Orange, yellow and yellow-green are themselves only when they are light: dark, they are brown, olive and khaki. So the ground never takes those hues. In Prowl and Pounce it stays next to charcoal for orange and yellow, leans to pine green for yellow-green, and to wine red for red and orange-red (a dark red with orange in it is brown). The color goes where it is light enough to carry it: amber, gold and lime in what is marked, a golden or leaf green play button. A yellow cover gives gold, never green. A red that is not strong gives a copper button, not a rust one.
 - **Always dark.** How deep the ground is never depends on the cover: a white cover gives the same depth as a black one. None of the four comes near a light theme.
-- **Always readable.** The colors are worked out by lightness as the eye sees it (OKLCH) and then checked as contrast the way WCAG counts it; where two are too close, one is moved until they are not. Tried for 13,680 covers (every second hue of the circle in three amounts and three strengths, with and without a second color, in all four themes): the least contrast found was 8.1 for writing, 4.9 for dim writing, 5.1 for writing in the album's color, 4.7 for the sign on the play button, and 4.9 where a wash of a color lies under the writing. WCAG asks 4.5.
-- A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver.
-- The colors change in one step, with no fade, at the moment the cover does. A playlist with a theme of its own still shows that one while it plays, and it can have any of the four as its own. The compact player follows, and so does the visualizer when it is set to the theme's colors. Stand-in covers keep charcoal and silver.
+- **Always readable.** The colors are worked out by lightness as the eye sees it (OKLCH) and then checked as contrast the way WCAG counts it; where two are too close, one is moved until they are not. Tried for 13,680 covers (every second hue of the circle in three amounts and three strengths, with and without a second color, in all four themes): the least contrast found was 8.1 for writing, 4.9 for dim writing, 4.9 for writing in the highlights' color, 4.7 for the sign on the play button, and 5.0 where a wash of a color lies under the writing. WCAG asks 4.5.
+- A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver in Prowl and Pounce, charcoal and gold in Calico and Tabby.
+- The colors change in one step, with no fade, at the moment the cover does. A playlist with a theme of its own still shows that one while it plays, and it can have any of the four as its own. The compact player follows, and so does the visualizer when it is set to the theme's colors. Stand-in covers keep the colors of no cover.
 - What it costs: a cover is looked at once (a thousand pixels of its small copy, picked out and not blended, so that two colors side by side do not mix). At the next album only the colors are handed to the window; the rules that use them are not read again.
 - Each has its own picture at the foot of the side menu, in white and black that let the ground through: Mew beside a record sleeve with two fainter copies (Prowl), leaping off it (Pounce), in a patched coat (Calico), in a striped one (Tabby).
 
@@ -20,6 +25,10 @@ Underneath:
 
 - For every theme, the colors and the rules written against them are two stylesheets now instead of one.
 - In the list of themes, the first theme under a heading no longer has extra room above it.
+
+## 2.3.1 (December 30, 2026)
+
+Not published. Its Calico and Tabby put the cover's second color on the buttons only, and looked like Prowl and Pounce for every cover with one color, which is most covers; 2.3.2 replaces it.
 
 ## 2.3 (December 29, 2026)
 

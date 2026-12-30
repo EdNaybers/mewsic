@@ -63,10 +63,10 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
-    <release version="2.3.1" date="2026-12-30">
-      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.3.1</url>
+    <release version="2.3.2" date="2026-12-30">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.3.2</url>
       <description>
-        <p>Four themes that take their colors from the cover of the album that plays, and change when the album does. Copycat Prowl and Copycat Pounce take the cover's main color; Copycat Calico and Copycat Tabby put its second color on the play button and the sliders as well. The ground is always dark, the contrast of the writing is worked out and kept, and the ground is never brown or olive: orange and yellow show as amber and gold on charcoal. A cover without a color gives charcoal and silver.</p>
+        <p>Four themes that take their colors from the cover of the album that plays, and change when the album does. Copycat Prowl and Copycat Pounce take the cover's main color. Copycat Calico and Copycat Tabby always have two colors, the ground in one and everything highlighted in another: the cover's own two, or its one color with gold beside it. The ground is always dark, the contrast of the writing is worked out and kept, and the ground is never brown or olive: orange and yellow show as amber and gold on charcoal or on night blue. A cover without a color gives charcoal with silver or gold.</p>
       </description>
     </release>
     <release version="2.2.2" date="2026-12-27">
