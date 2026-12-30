@@ -533,6 +533,36 @@ else:
 
         until("Ctrl+Z: the queue is as it was", lambda: seen() == S["t"], 6000)
 
+        if REAL:
+            # Three tracks dragged one after another, the pointer resting on each row until its hover text shows: under Wayland
+            # the next press then went to that hover text, and Mewsic crashed (every version from 2.2 to 2.3.2).
+            def again(i, j):
+                @step(900)
+                def g0():
+                    r = rows(); S["b4"] = seen(); S["name"] = r[i].item.d["title"]
+                    S["from"] = screen_xy(r[i], 0.3); S["to"] = screen_xy(r[j], 0.3, 0.2); mouse_to(*S["from"])
+
+                @step(150)
+                def g1(): mouse_btn(True)
+
+                for k in range(1, 6):
+                    @step(50)
+                    def g2(k=k): mouse_to(S["from"][0], S["from"][1] + (S["to"][1] - S["from"][1]) * k // 5)
+
+                @step(200)
+                def g3(): mouse_btn(False)
+
+                until(f"another one dragged right after it, from place {i + 1} to {j + 1}",
+                      lambda: seen() != S["b4"] and seen().index(S["name"]) == (j if j < i else j - 1), 3000)
+
+            again(4, 1); again(2, 4); again(3, 0)
+
+            @step(300)
+            def again_back():
+                for _ in range(3):
+                    core().undo()
+                ok(seen() == S["t"], "and three times Undo: the queue is as it was", seen()[:6])
+
         @step(400)
         def alt_keys():
             L().select_key(core().shown()[2]["qid"])

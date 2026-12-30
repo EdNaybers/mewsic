@@ -389,6 +389,7 @@ class App(Gtk.Application):
                 mx, w, h = True, int(room[0] * 0.86), int(room[1] * 0.86)
             elif room:
                 w, h = min(w, room[0]), min(h, room[1])
+        self._tops = widgets.all_tips_let_through()
         self.win = Gtk.ApplicationWindow(application=self, title="Mewsic")
         uiscale.open_at(self.win, w, h)
         self.win.add_css_class("mew")

@@ -637,8 +637,55 @@ def open_popover(pop):
         body.set_can_target(False)
         body.add_tick_callback(lambda w, _clock: w.set_can_target(True) or False)
     quiet_when_closed(pop)
+    tips_let_through(pop)
     _hears(pop, True)
     pop.popup()
+
+
+# ---- a hover text and the pointer ----
+# A hover text is a small surface of its own, and GTK (4.14 to 4.24 at least) lets it take the pointer. It often lies over the next
+# row of a list. A hand that goes from one row to the next and stops there is then on the hover text; GTK hides it for that, but on
+# Wayland the pointer is not told until it moves again, and a press goes to the hidden hover text. What GTK remembers as pressed is
+# later thrown away with it, without GTK noticing, and the next movement crashes the whole program (seen when three tracks of the
+# queue were dragged one after another). The cure: a hover text takes no pointer at all. What lies under it gets everything.
+_TIPS = weakref.WeakSet()
+
+
+def tips_let_through(native):
+    """Every hover text that opens at this window or popover, now or later, lets the pointer through."""
+    if native in _TIPS:
+        return
+    _TIPS.add(native)
+    def through(w):
+        surface = w.get_surface()
+        if surface is not None:
+            surface.set_input_region(cairo.Region())
+    def look(kids, pos, _gone, new):
+        for i in range(pos, pos + new):
+            w = kids.get_item(i)
+            if w is None or w.__gtype__.name != "GtkTooltipWindow" or w in _TIPS:
+                continue
+            _TIPS.add(w)
+            w.connect("realize", through)
+            if w.get_realized():
+                through(w)
+    kids = native.observe_children()
+    kids.connect("items-changed", look)
+    native._tip_watch = kids
+    look(kids, 0, 0, kids.get_n_items())
+
+
+def all_tips_let_through():
+    """For every window of Mewsic, now and later (its popovers: open_popover)."""
+    tops = Gtk.Window.get_toplevels()
+    def look(tops, pos, _gone, new):
+        for i in range(pos, pos + new):
+            w = tops.get_item(i)
+            if w is not None:
+                tips_let_through(w)
+    tops.connect("items-changed", look)
+    look(tops, 0, 0, tops.get_n_items())
+    return tops
 
 
 # ---- a closed popover and the pointer ----

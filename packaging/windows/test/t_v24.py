@@ -1,6 +1,6 @@
 """New in 2.4, the parts without a window: the lines behind the paw, the tone controls (measured on the real element and
 through the real engine), a pause in the instant a track starts, the check for a new version, the check-up's list."""
-import math, os, struct, sys, time
+import math, os, struct, sys, tempfile, time
 import wintest as W
 from wintest import ok, group
 
@@ -65,18 +65,17 @@ check("the equalizer is there", tone.there())
 
 def loudest(bands, rate=44100, n=16384):
     """The highest gain in dB the element has with these bands, from its answer to a single click."""
-    pipe = Gst.parse_launch(f"appsrc name=s caps=audio/x-raw,format=F32LE,layout=interleaved,rate={rate},channels=1 format=time ! equalizer-10bands name=e ! appsink name=k sync=false")
+    a, z = (os.path.join(tempfile.gettempdir(), "mewsic-tone-" + x).replace("\\", "/") for x in ("in.wav", "out.raw"))        # (the Windows version has no appsrc)
+    d = struct.pack(f"<{n}f", 0.5, *([0.0] * (n - 1)))
+    with open(a, "wb") as f:
+        f.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(d), b"WAVE", b"fmt ", 16, 3, 1, rate, rate * 4, 4, 32, b"data", len(d)) + d)
+    pipe = Gst.parse_launch(f'filesrc location="{a}" ! wavparse ! equalizer-10bands name=e ! filesink location="{z}"')
     for i, x in enumerate(bands):
         pipe.get_by_name("e").set_property(f"band{i}", float(x))
-    pipe.set_state(Gst.State.PLAYING); src, k = pipe.get_by_name("s"), pipe.get_by_name("k")
-    src.emit("push-buffer", Gst.Buffer.new_wrapped(struct.pack(f"<{n}f", 0.5, *([0.0] * (n - 1))))); src.emit("end-of-stream")
-    out = b""
-    while True:
-        m = k.emit("pull-sample")
-        if m is None:
-            break
-        b = m.get_buffer(); out += b.extract_dup(0, b.get_size())
+    pipe.set_state(Gst.State.PLAYING)
+    pipe.get_bus().timed_pop_filtered(20 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR)
     pipe.set_state(Gst.State.NULL)
+    out = open(z, "rb").read()
     y = struct.unpack(f"<{len(out) // 4}f", out)
     best = -99.0
     for j in range(64):

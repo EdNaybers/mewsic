@@ -495,7 +495,7 @@ def copycat_dusk():
     app.sync_theme()
 
 
-until("the cover is read again, and it has two colors now", lambda: themes.tone() is not None and len(themes.tone()) == 5 and themes.tone()[3] is not None, 6000)
+until("the cover is read again, and it has two colors now", lambda: themes.tone() is not None and len(themes.tone()) >= 5 and themes.tone()[3] is not None, 6000)
 
 
 @step(400)

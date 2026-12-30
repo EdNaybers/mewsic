@@ -44,6 +44,7 @@ Four themes that take their colors from the cover.
 ### Repairs
 
 - Pause pressed in the instant a track starts is no longer lost. Neither is a pause after a new track was started while the music was paused.
+- **A crash is repaired**: under Wayland (seen on Sway, not on COSMIC), a press that landed where a hover text had just shown could end Mewsic a moment later, for instance when several tracks of the queue were dragged one after another. In every version since 2.2. Hover texts let the pointer through now.
 - The big window no longer comes out a few pixels taller after a notice.
 
 ### Underneath
