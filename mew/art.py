@@ -729,7 +729,7 @@ class ArtStore:
                 try:
                     pb = GdkPixbuf.Pixbuf.new_from_file(os.path.join(self.dir, n + ".jpg"))
                     e = copycat.EDGE
-                    s = pb.scale_simple(e, e, GdkPixbuf.InterpType.BILINEAR)
+                    s = pb.scale_simple(e, e, GdkPixbuf.InterpType.NEAREST)        # pixels picked out, not blended: two colors side by side mix to mud
                     t = copycat.tone(s.get_pixels(), e, e, s.get_rowstride(), s.get_n_channels())
                 except Exception:
                     t = None

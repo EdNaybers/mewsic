@@ -1,6 +1,6 @@
 """Color themes. Each is a handful of named colors; the stylesheet (art/style.css) is written against these names only.
 A theme may add a few rules of its own ("extra") for atmosphere: still pictures and soft glows only, nothing that moves.
-Two themes are not written down here color by color: they take their colors from the cover of the album that plays (copycat.py)."""
+Four themes are not written down here color by color: they take their colors from the cover of the album that plays (copycat.py)."""
 import re
 from . import copycat
 
@@ -294,23 +294,26 @@ button.chipbtn.alt:hover { background: alpha(@mew_accent, 0.24); }
 .sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.14); }
 """},
 }
-# The themes that follow the cover. "follows" names the version (copycat.LEVELS): how deep the ground is. Neither is ever
-# light: that does not depend on the cover. The colors written in here are the ones for no cover at all, charcoal and
-# silver; set_tone() puts the playing album's in their place.
+# The themes that follow the cover. "follows" names the version (copycat.LEVELS): how deep the ground is. None is ever
+# light: that does not depend on the cover. "two": the play button, the sliders and the hearts are in the cover's second
+# color, where it has one (see copycat.palette). The colors here are those of no cover; set_tone() puts in the cover's.
+# (Prowl and Pounce were "Copycat" and "Copycat Dusk" in 2.3. Their keys are the ones settings have saved, so they stay.)
 _FOLLOW_EXTRA = """
 window.mew { background-image: radial-gradient(ellipse at 90% -10%, alpha(@mew_accent, 0.09), transparent 46%); }
 headerbar.top { background: transparent; }
 .sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.13); }
 """
-for _k, _v, _label in (("copycat", "dark", "Copycat (takes its colors from the cover that plays)"),
-                       ("copycatdusk", "dusk", "Copycat Dusk (the same, a shade lighter)")):
-    THEMES[_k] = {"label": _label, "dark": True, "scene": "copycat", "outline": True, "follows": _v, "extra": _FOLLOW_EXTRA, **copycat.palette(None, _v)}
+for _k, _v, _two, _scene, _label in (("copycat", "dark", False, "copycat", "Copycat Prowl (one color from the cover that plays)"),
+                                     ("copycatdusk", "dusk", False, "copycat-pounce", "Copycat Pounce (the same, a shade lighter)"),
+                                     ("copycatcalico", "dark", True, "copycat-calico", "Copycat Calico (two colors from the cover that plays)"),
+                                     ("copycattabby", "dusk", True, "copycat-tabby", "Copycat Tabby (the same two, a shade lighter)")):
+    THEMES[_k] = {"label": _label, "dark": True, "scene": _scene, "outline": True, "follows": _v, "two": _two, "extra": _FOLLOW_EXTRA, **copycat.palette(None, _v, _two)}
 _REST = {k: dict(t) for k, t in THEMES.items() if t.get("follows")}       # as they are with nothing playing
 _tone = None
 
-# Listed by the color a theme is built on, so that neighbors in the list look alike: the two that follow the cover, then
+# Listed by the color a theme is built on, so that neighbors in the list look alike: the four that follow the cover, then
 # blue, purple, red, brown and gold, gray, green; then the light ones.
-GROUPS = (("copycat", "copycatdusk"), ("aurora", "observatory", "tidewater"), ("spell", "nebula", "geode", "wisteria", "synthwave"), ("forgehall", "redshift"), ("orchestra", "study", "darkparchment", "goldleaf"),
+GROUPS = (("copycat", "copycatdusk", "copycatcalico", "copycattabby"), ("aurora", "observatory", "tidewater"), ("spell", "nebula", "geode", "wisteria", "synthwave"), ("forgehall", "redshift"), ("orchestra", "study", "darkparchment", "goldleaf"),
           ("chrome", "graffiti", "winterbirch", "serotonin", "witchinghour"), ("machinery", "deepwood"), ("skyborn", "daybreak", "lavender", "parchment"))
 ORDER = [k for g in GROUPS for k in g]
 RENAMED = {"sakura": "wisteria"}     # the pink theme became a purple one in 1.1
@@ -340,7 +343,7 @@ def set_tone(tone):
     _tone = tone
     for t in THEMES.values():
         if t.get("follows"):
-            t.update(copycat.palette(tone, t["follows"]))
+            t.update(copycat.palette(tone, t["follows"], t["two"]))
     return True
 
 
@@ -361,7 +364,7 @@ def css_colors(name):
     t.setdefault("heart", t["accent2"])        # a heart that is given
     # fill, fill2, on_fill: the large buttons, from one corner to the other, and what is written on them. Quieter than the accent:
     # an area that size does not need to be as bright as a line of text to be seen.
-    out = "".join(f"@define-color mew_{k} {v};\n" for k, v in t.items() if k not in ("label", "dark", "extra", "scene", "shade", "outline", "follows"))
+    out = "".join(f"@define-color mew_{k} {v};\n" for k, v in t.items() if k not in ("label", "dark", "extra", "scene", "shade", "outline", "follows", "two"))
     return out + "@define-color mew_knob " + ("mix(@mew_text, @mew_fill2, 0.38)" if t["dark"] else "@mew_fill") + ";\n"
 
 

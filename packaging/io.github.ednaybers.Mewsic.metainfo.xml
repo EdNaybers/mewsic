@@ -20,7 +20,7 @@
       <li>Playlists by hand and by rule, hearts, genres in families and styles</li>
       <li>Lyrics that follow the song</li>
       <li>MilkDrop with thousands of presets, and other visualizers</li>
-      <li>27 themes, each with its own picture, and a cat. Two of them take their colors from the cover of the album that plays</li>
+      <li>29 themes, each with its own picture, and a cat. Four of them take their colors from the cover of the album that plays</li>
     </ul>
     <p>No account, no statistics, and nothing goes online unless you ask for it.</p>
   </description>
@@ -63,10 +63,10 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
-    <release version="2.3" date="2026-12-29">
-      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.3</url>
+    <release version="2.3.1" date="2026-12-30">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.3.1</url>
       <description>
-        <p>Two themes that take their colors from the cover of the album that plays, and change when the album does: Copycat and Copycat Dusk. One color per album, on a ground that is always dark, with writing whose contrast is worked out and kept. A cover without a color gives charcoal and silver.</p>
+        <p>Four themes that take their colors from the cover of the album that plays, and change when the album does. Copycat Prowl and Copycat Pounce take the cover's main color; Copycat Calico and Copycat Tabby put its second color on the play button and the sliders as well. The ground is always dark, the contrast of the writing is worked out and kept, and the ground is never brown or olive: orange and yellow show as amber and gold on charcoal. A cover without a color gives charcoal and silver.</p>
       </description>
     </release>
     <release version="2.2.2" date="2026-12-27">

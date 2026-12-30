@@ -70,9 +70,12 @@ Where it stands:
 ## Themes
 
 - The palette button in the top bar lists every theme with its colors. The list stays open, so you can try several. Settings has the same choice under "Look".
-- **Copycat** and **Copycat Dusk**, at the top of the list, have no colors of their own. They take them from the cover of the album that plays, and change in one step when the album does.
-  - One color per album. The ground is tinted with it, more so the more of the cover has it. The play button, the sliders and whatever is marked (the page you are on, the track that plays) are in it. The rest is a quiet silver.
-  - Both are dark whatever the cover: a white cover gives the same depth as a black one. Copycat is as deep as the other dark themes, Copycat Dusk a shade lighter.
+- The four **Copycat** themes, at the top of the list, have no colors of their own. They take them from the cover of the album that plays, and change in one step when the album does.
+  - **Copycat Prowl** and **Copycat Pounce** take one color: the cover's main one. The ground is tinted with it, more so the more of the cover has it. The play button, the sliders and whatever is marked (the page you are on, the track that plays) are in it. The rest is a quiet silver. Prowl is as deep as the other dark themes, Pounce a shade lighter.
+  - **Copycat Calico** and **Copycat Tabby** take two. Where the cover has a clear second color, the play button, the sliders, the switches and the hearts are in that one; everything else is as in Prowl and Pounce. A cover with one color looks the same in both pairs. Calico is the deep one, Tabby the lighter.
+  - The main color is the one most of the cover has. Brown, tan, beige and skin count for little beside a clear color.
+  - All four are dark whatever the cover: a white cover gives the same depth as a black one.
+  - The ground never comes out brown, olive or khaki. For a cover in orange or yellow it stays next to charcoal, for yellow-green it leans to pine green, for red to wine red, and the cover's color shows where it is light enough to be itself: amber, gold or lime in what is marked and on the buttons.
   - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver.
   - With Shuffle on across albums, the colors change with every track.
 - A playlist can have a theme of its own (see Playlists). While it plays, that one shows.

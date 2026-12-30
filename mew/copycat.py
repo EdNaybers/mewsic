@@ -2,16 +2,21 @@
 
 Two steps, both small enough to run when an album starts (a thousand pixels, a few dozen colors):
 
-  tone(pixels)    what a cover is like: its liveliest color, how much of the cover has that color, how strong it is
-  palette(tone)   the named colors a theme is made of (see themes.py), all built on that one color
+  tone(pixels)    what a cover is like: its main color, how much of the cover has that color, how strong it is, and
+                  its second color if it has a clear one
+  palette(tone)   the named colors a theme is made of (see themes.py), built on those
 
 The rules of the second step are fixed, so that whatever the cover, the result is a dark theme that reads well:
 
   - The ground is dark, always. How dark is set by the version (LEVELS) and never by the cover: a white cover gives the
     same depth as a black one. "dark" is as deep as the hand-made dark themes, "dusk" a shade lighter, and neither
     comes near a light theme.
-  - One color per album. The ground is tinted with it, the more of the cover has it; the accent is that color, lifted
-    until it stands clear of the ground; the second accent is a quiet silver.
+  - No mud. Dark orange is brown, dark yellow is olive, dark yellow-green is khaki: the ground never takes those hues.
+    There it stays next to charcoal, or leans to the handsome neighbor (pine green, wine red), and the cover's color
+    is left to what is light enough to carry it: gold, amber, lime.
+  - One color (Prowl, Pounce): the ground is tinted with the cover's main color, what is marked is in it, and so are
+    the buttons; the second accent is a quiet silver. Two colors (Calico, Tabby): the same, but the play button, the
+    sliders, the switches and the hearts are in the cover's second color, as a calico cat has a patch of another color.
   - A cover with no color to speak of (black and white, gray) gives charcoal and silver. So does no cover at all.
   - Everything is worked out in OKLCH, where equal numbers look equally light whatever the color, and is then checked
     as contrast the way WCAG counts it: NEED lists the pairs that are read against each other and the least contrast
@@ -104,17 +109,43 @@ def contrast(a, b):
 
 # ---------------------------------------------------------------- what a cover is like
 BINS = 36          # of the color circle, ten degrees each
-EDGE = 32          # the cover is looked at as a copy of this many pixels a side
+EDGE = 32          # the cover is looked at as this many pixels a side, picked out of its small copy unmixed
+
+
+def _ramp(x, a, b):
+    """0 at a, 1 at b, straight in between (a may be the larger one)."""
+    return max(0.0, min(1.0, (x - a) / (b - a)))
+
+
+def earth(h):
+    """How much a hue is one of the earth's: orange, straw, yellow, where a color that is not strong is brown, tan,
+    beige, skin or sepia, which nobody calls the color of a cover. 1 from 30 to 110 degrees, 0 before 15 and after 130."""
+    return _ramp(h, 15, 30) if h < 30 else 1.0 if h <= 110 else _ramp(h, 130, 110)
+
+
+def murk(h):
+    """How much a hue turns to mud when it is made dark: orange to brown, yellow to olive, yellow-green to khaki.
+    1 from 45 to 115 degrees, 0 before 32 and after 135."""
+    return _ramp(h, 32, 45) if h < 45 else 1.0 if h <= 115 else _ramp(h, 135, 115)
+
+
+def _apart(h1, h2):
+    return abs((h1 - h2 + 180) % 360 - 180)
 
 
 def tone(px, width, height, rowstride, channels):
-    """(hue, amount, strength) of a picture's liveliest color, or None for a picture without one.
+    """(hue, amount, strength, second hue, its strength) of a picture's main color, or None for a picture without one.
     hue: in degrees around the OKLCH circle (30 red, 90 yellow, 145 green, 265 blue, 330 pink).
     amount: how much of the picture is in that color, 0 (a spot) to 1 (awash with it).
     strength: how lively the color is where it shows, 0 (a cast) to 1 (as strong as colors get).
-    `px` is the picture's bytes, 8 bits a channel, as GdkPixbuf hands them out. Meant for a copy of EDGE x EDGE."""
-    w = [0.0] * BINS; cs = [0.0] * BINS; ax = [0.0] * BINS; ay = [0.0] * BINS; area = [0] * BINS
-    colored = []                                    # (hue, colorfulness) of every pixel that has a color
+    second hue: the picture's other clear color, a good way round the circle from the first, or None; with its strength.
+
+    The main color is the one that the most of the picture has, with these weights: a lively pixel counts for more than
+    a faint one; an earth color (brown, tan, beige, skin, sepia) counts only as far as it is stronger than those are;
+    and of two colors that have about as much of the picture, the one that makes the handsomer dark theme wins.
+    `px` is the picture's bytes, 8 bits a channel, as GdkPixbuf hands them out. Meant for EDGE x EDGE unmixed pixels."""
+    area = [0.0] * BINS; live = [0.0] * BINS; cs = [0.0] * BINS; ax = [0.0] * BINS; ay = [0.0] * BINS; raw = [0.0] * BINS; count = [0] * BINS
+    colored = []                                    # (hue, how much of a color the pixel is) for every pixel that has one
     n = 0
     for y in range(height):
         row = y * rowstride
@@ -123,30 +154,70 @@ def tone(px, width, height, rowstride, channels):
             L, a, b = rgb_to_oklab(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255)
             n += 1
             C = math.hypot(a, b)
-            if C < 0.025 or L < 0.10 or L > 0.97:           # gray, or so dark or so light that its color is anybody's guess
+            if C < 0.022 or L < 0.08 or L > 0.97:           # gray, or so dark or so light that its color is anybody's guess
                 continue
             h = math.degrees(math.atan2(b, a)) % 360
             k = int(h / (360 / BINS)) % BINS
-            wt = C ** 1.5 * min(1.0, (L - 0.10) / 0.15)       # lively counts for more than murky
-            w[k] += wt; cs[k] += C * wt; ax[k] += a * wt; ay[k] += b * wt; area[k] += 1
-            colored.append((h, C))
-    if not n or not colored:
+            e = earth(h)
+            floor = 0.022 + 0.030 * e                         # less colorful than this, and it is no color at all
+            dark = min(1.0, (L - 0.08) / 0.12)                # (the darkest count for less: their hue is shaky)
+            g = min(1.0, max(0.0, C - floor) / 0.06) * dark   # how much of a color this pixel is, 0 to 1
+            wt = C ** 1.5 * dark                              # how lively it is
+            area[k] += g * (1 + 5 * C); live[k] += max(0.0, C - 0.030 * e) ** 1.5 * dark
+            raw[k] += wt; cs[k] += C * wt; ax[k] += a * wt; ay[k] += b * wt; count[k] += 1
+            if g > 0:
+                colored.append((h, g))
+    if not n or not sum(count):
         return None
-    smooth = [0.25 * w[k - 1] + 0.5 * w[k] + 0.25 * w[(k + 1) % BINS] for k in range(BINS)]
-    k = max(range(BINS), key=lambda i: smooth[i])
-    near = [(k + d) % BINS for d in (-2, -1, 0, 1, 2)]     # the peak and its neighbors: fifty degrees of the circle
-    wt = sum(w[i] for i in near)
-    spot = sum(area[i] for i in near) / n
-    if wt <= 0 or spot < 0.012:                             # a dozen stray pixels of a color are not the cover's color
-        return None
-    hue = math.degrees(math.atan2(sum(ay[i] for i in near), sum(ax[i] for i in near))) % 360
-    lively = sum(cs[i] for i in near) / wt
+    def around(v, k):
+        return sum(v[(k + d) % BINS] for d in (-2, -1, 0, 1, 2))        # a bin and its neighbors: fifty degrees of the circle
+    def smooth(v):
+        return [0.25 * v[k - 1] + 0.5 * v[k] + 0.25 * v[(k + 1) % BINS] for k in range(BINS)]
+    def peaks(v):
+        s = smooth(v)
+        return [k for k in range(BINS) if s[k] > 0 and s[k] >= s[k - 1] and s[k] > s[(k + 1) % BINS]]
+    def measure(k):
+        """(hue, how lively, share of the picture's pixels) of the color around bin k."""
+        wt = around(raw, k)
+        if wt <= 0:
+            return None
+        return (math.degrees(math.atan2(around(ay, k), around(ax, k))) % 360, around(cs, k) / wt, around(count, k) / n)
+    # the main color: the most of the picture, handsome hues before muddy ones; a picture of earth colors only has its cast
+    best, top = None, 0.0
+    for k in peaks(area):
+        m = measure(k)
+        if m is None or m[2] < 0.012:               # a dozen stray pixels of a color are not the cover's color
+            continue
+        score = around(area, k) * (1 - 0.45 * murk(m[0]))
+        if score > top:
+            best, top = k, score
+    if best is None:
+        k = max(range(BINS), key=lambda i: smooth(raw)[i])
+        m = measure(k)
+        if m is None or m[2] < 0.012:
+            return None
+        best = k
+    hue, lively, spot = measure(best)
     if lively < 0.032:                                      # a breath of color over a gray picture
         return None
-    wash = sum(min(1.0, C / 0.10) for h, C in colored if abs((h - hue + 180) % 360 - 180) <= 40) / n
+    wash = sum(g for h, g in colored if _apart(h, hue) <= 40) / n
     amount = max(0.0, min(1.0, (wash - 0.02) / 0.38))
     strength = max(0.0, min(1.0, (lively - 0.028) / 0.105)) * min(1.0, spot / 0.03) ** 0.5
-    return (round(hue, 1), round(amount, 3), round(strength, 3))
+    # the second color: the liveliest of the others that is a clear color and has a place of its own on the circle
+    # (a peak of its own, a good way from the first, in a fiftieth of the picture or more, and not next to nothing beside
+    # the first). How much there is of a color is taken where it is fullest, one bin to either side included, so that a
+    # cover does not change its mind over a pixel.
+    def fullest(k):
+        return max(around(live, (k + d) % BINS) for d in (-1, 0, 1))
+    hue2, strength2, top = None, 0.0, 0.0
+    for k in peaks(live):
+        m = measure(k)
+        if m is None or _apart(m[0], hue) < 55 or m[2] < 0.02 or m[1] < 0.045:
+            continue
+        if fullest(k) > top and fullest(k) >= 0.065 * fullest(best):
+            top = fullest(k)
+            hue2, strength2 = m[0], max(0.0, min(1.0, (m[1] - 0.028) / 0.105)) * min(1.0, m[2] / 0.03) ** 0.5
+    return (round(hue, 1), round(amount, 3), round(strength, 3), None if hue2 is None else round(hue2, 1), round(strength2, 3))
 
 
 # ---------------------------------------------------------------- the colors of a theme
@@ -159,22 +230,62 @@ LEVELS = {
 CEILING = 0.47             # no ground or line of any version is lighter than this
 NEUTRAL_HUE = 262          # the cast of charcoal and silver: a cool gray
 STEEL_HUE = 250            # ... and of what is marked in it (the place you are, the track that plays): steel, a touch bluer
-BRIGHT_FILL = (38, 205)    # hues between these (orange, gold, green, sea green) make bright buttons with dark writing
-# How colorful a ground may get, as a share of its lightness, around the circle. Dark blue, violet and wine red stay
-# handsome when they are strong; dark yellow and orange turn to mud, so they are kept quiet (the hand-made themes do the same).
-_TINT = ((0, 0.25), (20, 0.26), (40, 0.17), (60, 0.125), (80, 0.10), (100, 0.09), (125, 0.10), (150, 0.14), (180, 0.14),
+BRIGHT_FILL = (31.5, 205)   # hues between these (orange, gold, green, sea green) make bright buttons with dark writing
+YELLOW_ENDS = 112          # up to here a hue is yellow, past it yellow-green (the purest yellow a screen has is at 110)
+# How colorful a ground may get, as a share of its lightness, around the circle. Dark blue, violet, wine red and pine
+# green stay handsome when they are strong. Dark orange is brown, dark yellow is olive, dark yellow-green is khaki: there
+# the ground stays next to charcoal and the color is left to what is light enough to carry it (see murk()).
+_TINT = ((0, 0.25), (18, 0.27), (28, 0.20), (38, 0.09), (46, 0.035), (60, 0.03), (112, 0.03), (116, 0.10), (125, 0.125), (140, 0.14), (180, 0.14),
          (215, 0.15), (240, 0.18), (262, 0.23), (285, 0.30), (310, 0.30), (335, 0.28), (360, 0.25))
+# How much lighter than elsewhere the accent is, around the circle: gold, yellow and lime are themselves only when light
+# (the same colors a little darker are tan, mustard and olive).
+_LIFT = ((0, 0.0), (30, 0.0), (50, 0.035), (70, 0.075), (95, 0.10), (118, 0.085), (135, 0.05), (150, 0.02), (200, 0.02), (225, 0.0), (360, 0.0))
 # The least contrast between colors that are read against each other. (WCAG asks 4.5 for writing and 3 for shapes.)
 NEED = (("text", "bg3", 7.0), ("dim", "bg2", 4.8), ("dim", "bg3", 4.0), ("accent_text", "bg2", 5.6), ("accent_text", "bg3", 4.6),
         ("accent", "bg2", 4.5), ("accent2", "bg2", 6.0), ("heart", "bg2", 4.5), ("on_accent", "accent", 5.0),
         ("on_fill", "fill", 4.6), ("on_fill", "fill2", 4.2), ("fill", "bg1", 2.2), ("line", "bg1", 1.3))
 
 
-def tint_room(hue):
-    for (h0, s0), (h1, s1) in zip(_TINT, _TINT[1:]):
+def _table(t, hue):
+    for (h0, s0), (h1, s1) in zip(t, t[1:]):
         if h0 <= hue <= h1:
             return s0 + (s1 - s0) * (hue - h0) / (h1 - h0)
-    return _TINT[0][1]
+    return t[0][1]
+
+
+def tint_room(hue):
+    return _table(_TINT, hue)
+
+
+def ground_hue(hue):
+    """The hue the ground is tinted with for a cover of this hue. The same, except where a neighbor is the handsomer
+    dark color: red and red-orange lean to wine red (a dark red with any orange in it is brown, the more so the fainter
+    it is), yellow-green leans to pine green."""
+    if 16 < hue < 46:
+        return 16 - (hue - 16) * 0.1
+    if YELLOW_ENDS < hue < 150:
+        return 150 - (150 - hue) * 0.4
+    return hue
+
+
+def accent_hue(hue):
+    """The hue of what is marked for a cover of this hue. The same, except between gold and green, where a color
+    reads as neither: yellow is kept on the golden side, yellow-green is taken a little way to green."""
+    if 92 < hue <= YELLOW_ENDS:
+        return 92 + (hue - 92) * 0.35
+    if YELLOW_ENDS < hue < 135:
+        return hue + (135 - hue) * 0.35
+    return hue
+
+
+def fill_hue(hue):
+    """The hue of the play button and the sliders. They are larger and darker than writing, and there the stretch
+    between gold and green turns to mustard and pea green: yellow gives a golden button, yellow-green a leaf green one."""
+    if 86 < hue <= YELLOW_ENDS:
+        return 86 + (hue - 86) * 0.3
+    if YELLOW_ENDS < hue < 140:
+        return 140 - (140 - hue) * 0.35
+    return hue
 
 
 def _clear(L, C, hue, grounds, need, step=0.006, stop=0.985):
@@ -186,44 +297,65 @@ def _clear(L, C, hue, grounds, need, step=0.006, stop=0.985):
         L += step
 
 
-def palette(t, version="dark"):
-    """The named colors of a theme (hex strings) for a cover's tone, or for none (None: charcoal and silver)."""
+def palette(t, version="dark", two=False):
+    """The named colors of a theme (hex strings) for a cover's tone, or for none (None: charcoal and silver).
+    The ground is tinted with the cover's main color and what is marked (the page you are on, the track that plays) is
+    in it. two: where the cover has a clear second color, the play button, the sliders, the switches and the hearts
+    are in that one, and so is the second accent; without `two`, and for a cover with one color only, they are in the
+    main color too and the second accent is a quiet silver."""
     lv = LEVELS[version]
-    hue, amount, strength = t if t else (NEUTRAL_HUE, 0.0, 0.0)
+    hue, amount, strength, hue2, strength2 = (tuple(t) + (None, 0.0))[:5] if t else (NEUTRAL_HUE, 0.0, 0.0, None, 0.0)
     hue %= 360
+    both = bool(two and t and hue2 is not None)
+    knob, knob_strength = (hue2 % 360, strength2) if both else (hue, strength)      # the color of the buttons and sliders
+    hg, m = ground_hue(hue), murk(hue)
     most = tint_room(hue) * lv["tint"]
-    tint = (0.04 + max(0.0, most - 0.04) * amount) if t else 0.035        # the ground's colorfulness, as a share of its lightness
+    least = 0.04 - 0.02 * m                                             # (where a hue turns to mud, the ground starts nearer to gray)
+    tint = (least + max(0.0, most - least) * amount) if t else 0.035      # the ground's colorfulness, as a share of its lightness
     c = {}
     for i, L in enumerate(lv["bg"]):
-        c[f"bg{i}"] = oklch(L, tint * L, hue)
-    c["line"] = oklch(lv["line"], tint * lv["line"] * 1.1, hue)
-    c["text"] = _clear(lv["text"], 0.008 + 0.012 * amount, hue, (c["bg3"],), 7.0)
-    c["dim"] = oklch(lv["dim"], (0.016 + 0.024 * amount * min(1.0, most / 0.24)) if t else 0.012, hue)
-    c["dim"] = _clear(*lch(c["dim"])[:2], hue, (c["bg2"],), 4.8); c["dim"] = _clear(*lch(c["dim"])[:2], hue, (c["bg3"],), 4.0)
-    # the accent: the cover's color; writing in it is lifted a little further than shapes
-    # (it is told from the dim writing by its color and by being a little lighter)
-    vivid, ah = ((0.060 + 0.085 * strength), hue) if t else (0.035, STEEL_HUE)
-    c["accent"] = _clear(lv["accent"] if t else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
-    La = max(lch(c["accent"])[0], lch(c["dim"])[0] + 0.02)
-    c["accent_text"] = _clear(La, vivid, ah, (c["bg2"],), 5.6); c["accent_text"] = _clear(lch(c["accent_text"])[0], vivid, ah, (c["bg3"],), 4.6)
-    c["heart"] = c["accent_text"]
-    c["accent2"] = _clear(lv["silver"], 0.014 if t else 0.008, hue, (c["bg2"],), 6.0)        # silver, with a cast of the same color
+        c[f"bg{i}"] = oklch(L, tint * L, hg)
+    c["line"] = oklch(lv["line"], tint * lv["line"] * 1.1, hg)
+    c["text"] = _clear(lv["text"], 0.008 + 0.012 * amount * (1 - m), hg, (c["bg3"],), 7.0)
+    c["dim"] = oklch(lv["dim"], (0.016 + 0.024 * amount * min(1.0, most / 0.24)) if t else 0.012, hg)
+    c["dim"] = _clear(*lch(c["dim"])[:2], hg, (c["bg2"],), 4.8); c["dim"] = _clear(*lch(c["dim"])[:2], hg, (c["bg3"],), 4.0)
+
+    def marking(h, s):
+        """(for shapes, for writing, colorfulness, hue) of what is marked in a color. Writing is lifted a little further
+        than shapes: it is told from the dim writing by its color and by being a little lighter."""
+        vivid, ah = ((0.060 + 0.085 * s + 0.020 * murk(h)), accent_hue(h)) if t else (0.035, STEEL_HUE)
+        shape = _clear((lv["accent"] + _table(_LIFT, ah)) if t else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
+        La = max(lch(shape)[0], lch(c["dim"])[0] + 0.02)
+        text = _clear(La, vivid, ah, (c["bg2"],), 5.6)
+        return shape, _clear(lch(text)[0], vivid, ah, (c["bg3"],), 4.6), vivid, ah
+    c["accent"], c["accent_text"], vivid, ah = marking(hue, strength)
     c["on_accent"] = oklch(0.20, min(0.04, vivid), ah)
+    # the hearts and the second accent: with one color, the accent again and a quiet silver; with two, the second color
+    if both:
+        kh = accent_hue(knob)
+        c["heart"] = marking(knob, knob_strength)[1]
+        c["accent2"] = _clear(lv["silver"] - 0.02 + 0.5 * _table(_LIFT, kh), 0.045 + 0.050 * knob_strength, kh, (c["bg2"],), 6.0)
+    else:
+        c["heart"] = c["accent_text"]
+        c["accent2"] = _clear(lv["silver"], 0.014 if t else 0.008, hg, (c["bg2"],), 6.0)
     # the large buttons and the sliders: a deep fill under light writing where the color is at its best when deep (blue,
-    # violet, red), a bright one under dark writing where it is at its best when light (gold, green, sea green)
+    # violet, a strong red), a bright one under dark writing where it is at its best when light (gold, green, sea green,
+    # and a red or orange that is not strong: deep, that one is rust, light it is copper)
+    fh = fill_hue(knob) if t else ah
     if not t:
         fl, f2, fc, light = 0.740, 0.630, 0.012, False                      # a silver button
-    elif not BRIGHT_FILL[0] <= hue < BRIGHT_FILL[1]:
-        fl, f2, fc, light = 0.530, 0.450, 0.050 + 0.110 * strength, True
+    elif not (BRIGHT_FILL[0] <= knob < BRIGHT_FILL[1] or (knob < BRIGHT_FILL[0] and knob_strength < 0.9 * earth(knob))):
+        fl, f2, fc, light = 0.530, 0.450, 0.050 + 0.110 * knob_strength, True
     else:
-        fl, f2, fc, light = 0.680 if version == "dark" else 0.710, 0.600 if version == "dark" else 0.630, 0.040 + 0.080 * strength, False
-    c["fill"], c["fill2"] = oklch(fl, fc, hue), oklch(f2, fc * 0.92, hue)
-    c["on_fill"] = oklch(0.975, 0.008, hue) if light else oklch(0.17, 0.02 if t else 0.006, hue)
+        base, up = (0.680 if version == "dark" else 0.710), 0.8 * _table(_LIFT, fh)
+        fl, f2, fc, light = base + up, base - 0.08 + up, 0.040 + 0.080 * knob_strength + 0.025 * murk(fh), False
+    c["fill"], c["fill2"] = oklch(fl, fc, fh), oklch(f2, fc * 0.92, fh)
+    c["on_fill"] = oklch(0.975, 0.008, fh) if light else oklch(0.17, 0.02 if t else 0.006, fh)
     for k, need in (("fill", 4.6), ("fill2", 4.2)):                         # the button gives way to its writing, not the other way round
         L, C, _ = lch(c[k])
         while contrast(c["on_fill"], c[k]) < need and 0.30 < L < 0.90:
             L += -0.006 if light else 0.006
-            c[k] = oklch(L, C, hue)
+            c[k] = oklch(L, C, fh)
     return {k: hexof(v) for k, v in c.items()}
 
 

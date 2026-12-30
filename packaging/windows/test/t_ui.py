@@ -421,7 +421,7 @@ def copycat_start():
     app.pick_theme("copycat")
 
 
-until("Copycat is on, and with an album that has no cover it is charcoal and silver", lambda: app.theme == "copycat" and themes.tone() is None and themes.get("copycat")["bg1"] == app._cc["rest"]["bg1"], 6000)
+until("Copycat Prowl is on, and with an album that has no cover it is charcoal and silver", lambda: app.theme == "copycat" and themes.tone() is None and themes.get("copycat")["bg1"] == app._cc["rest"]["bg1"], 6000)
 
 
 @step(300)
@@ -479,10 +479,62 @@ def copycat_dusk():
     from mew import copycat
     th = themes.get("copycatdusk")
     L = lambda k: copycat.lch(copycat.unhex(th[k]))[0]
-    ok(app.theme == "copycatdusk" and th["bg1"] == copycat.palette(themes.tone(), "dusk")["bg1"] and written() == th["text"], "Copycat Dusk: the same cover's colors, a shade lighter", f"side menu {th['bg1']}")
+    ok(app.theme == "copycatdusk" and th["bg1"] == copycat.palette(themes.tone(), "dusk")["bg1"] and written() == th["text"], "Copycat Pounce: the same cover's colors, a shade lighter", f"side menu {th['bg1']}")
     ok(max(L(k) for k in ("bg0", "bg1", "bg2", "bg3", "line")) <= copycat.CEILING and L("text") > 0.9 and copycat.check(th) == [], "still dark, with light writing that reads well",
        f"lightest ground {max(L(k) for k in ('bg0', 'bg1', 'bg2', 'bg3', 'line')):.3f}")
-    shot("copycat_dusk")
+    shot("copycat_pounce")
+    # A cover with two clear colors, whatever the samples have: the small copy of the playing cover is replaced by a
+    # picture that is blue with a third of red, and the cover is read again, the way it is read when an album starts.
+    from gi.repository import GdkPixbuf
+    a = app.album_row(core().current()["t"]["album_id"])
+    name = app.art.album_name(a) + "_s"
+    pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 112, 112)
+    pb.fill(0x1f5fd0ff); pb.new_subpixbuf(0, 76, 112, 36).fill(0xd8283cff)
+    pb.savev(os.path.join(app.art.dir, name + ".jpg"), "jpeg", ["quality"], ["95"])
+    app.art.have.add(name); app.art.tones.pop(app.art.album_key(a), None)
+    app.sync_theme()
+
+
+until("the cover is read again, and it has two colors now", lambda: themes.tone() is not None and len(themes.tone()) == 5 and themes.tone()[3] is not None, 6000)
+
+
+@step(400)
+def copycat_two_colors():
+    from mew import copycat
+    t, th = themes.tone(), themes.get("copycatdusk")
+    hue = lambda x: copycat.lch(copycat.unhex(x))[2]
+    ok(abs(t[0] - 262) < 14 and abs((t[3] - 22 + 180) % 360 - 180) < 14, "blue is its main color (there is more of it), red its second", f"tone {t}")
+    ok(th == {**th, **copycat.palette(t, "dusk")} and abs(hue(th["fill"]) - t[0]) < 14 and copycat.lch(copycat.unhex(th["accent2"]))[1] < 0.02 and written() == th["text"],
+       "Copycat Pounce takes one color from it: blue all through, with silver beside it", f"button {th['fill']}, second accent {th['accent2']}")
+    app._cc["pounce"] = dict(th)
+    app.pick_theme("copycattabby")
+
+
+@step(900)
+def copycat_tabby():
+    from mew import copycat
+    th, t, one = themes.get("copycattabby"), themes.tone(), app._cc["pounce"]
+    hue = lambda x: copycat.lch(copycat.unhex(x))[2]
+    want = copycat.palette(t, "dusk", True)
+    ok(app.theme == "copycattabby" and all(th[k] == want[k] for k in want) and written() == th["text"] and css_color("fill") in (None, th["fill"]),
+       "Copycat Tabby: the colors the rules give for this cover with two colors, and the window is drawn in them", f"tone {t}, button {th['fill']}")
+    ok(all(th[k] == one[k] for k in ("bg0", "bg1", "bg2", "bg3", "line", "text", "dim", "accent", "accent_text")), "its ground, its writing and what is marked are Pounce's: the cover's main color")
+    ok(th["fill"] != one["fill"] and abs((hue(th["fill"]) - copycat.fill_hue(t[3]) + 180) % 360 - 180) < 12 and abs((hue(th["heart"]) - t[3] + 180) % 360 - 180) < 14 and th["accent2"] != one["accent2"],
+       "the play button, the sliders and the hearts are in its second color", f"button {th['fill']} in place of {one['fill']}, heart {th['heart']}")
+    ok(copycat.check(th) == [], "it reads well", "; ".join(copycat.check(th)))
+    shot("copycat_tabby")
+    app.pick_theme("copycatcalico")
+
+
+@step(900)
+def copycat_calico():
+    from mew import copycat
+    th = themes.get("copycatcalico")
+    want = copycat.palette(themes.tone(), "dark", True)
+    ok(app.theme == "copycatcalico" and all(th[k] == want[k] for k in want) and written() == th["text"] and copycat.check(th) == [], "Copycat Calico: the same on the deeper ground", f"side menu {th['bg1']}")
+    names = [themes.short(k) for k in themes.ORDER[:4]]
+    ok(names == ["Copycat Prowl", "Copycat Pounce", "Copycat Calico", "Copycat Tabby"] and all(themes.follows(k) for k in themes.ORDER[:4]), "the four are first in the list of themes, under their names", ", ".join(names))
+    shot("copycat_calico")
 
 
 @step(300)
