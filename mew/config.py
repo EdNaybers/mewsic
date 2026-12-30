@@ -4,7 +4,7 @@ from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "art")
-VERSION = "2.3.2"
+VERSION = "2.4"
 AUTHOR = "Ed Naybers"
 PACKAGE = "mewsic-player"             # the name of the .deb: another program has "mewsic"
 HOMEPAGE = "https://github.com/EdNaybers/mewsic"
@@ -75,6 +75,8 @@ DEFAULTS = {
     "leveling_target": "auto",       # "auto" or a number in LUFS
     "leveling_prevent_clip": True,
     "dynamics": "natural",           # natural | gentle | strong  (quiet-passage lift)
+    "tone_on": False,                # the ten-band equalizer (tone.py)
+    "tone_bands": [0.0] * 10,        # its bands in dB, lowest first
     "output_mode": "auto",           # auto | device | exclusive
     "output_device": "",
     "output_label": "",              # that device as the list named it when it was chosen
@@ -117,6 +119,9 @@ DEFAULTS = {
     "art_auto": False,
     "lyrics_auto": False,
     "art_save_to_folder": False,
+    "update_check": False,           # ask GitHub once a day whether there is a newer Mewsic (update.py)
+    "update_last": 0,                # when it last asked by itself
+    "update_told": "",               # the version it has told of
     "scan_on_start": True,
     "backup_auto": True,             # one backup of the index and settings a day
     "backup_dir": "",                # "" = config.BACKUPS

@@ -275,8 +275,21 @@ def selected():
 
 
 def note(w=None):
-    n = (w or app).notice
-    return n.text.get_label() if n.get_reveal_child() else ""
+    """The newest line behind the paw (2.4: both windows show the same list)."""
+    return app.lately.lines[0]["text"] if app.lately.lines else ""
+
+
+def lately_buttons(w):
+    """The buttons in the open list of a window: {label: button}."""
+    out, todo = {}, [w.paw.box]
+    while todo:
+        x = todo.pop()
+        for c in kids(x):
+            if isinstance(c, Gtk.Button) and c.get_label():
+                out[c.get_label()] = c
+            else:
+                todo.append(c)
+    return out
 
 
 def word(btn):
@@ -458,9 +471,15 @@ else:
         @step(400)
         def sleep_said():
             ok(note().startswith("Sleep timer: the music stops when this album ends") and "Keep going is on, and the music stops there all the same." in note(), "the notice says when the music stops, and that Keep going does not change it", note())
-            acts = [b for b in kids(app.notice.acts)] if app.notice.acts.get_visible() else []
-            if ok([b.get_label() for b in acts] == ["Turn it off"], "and offers 'Turn it off'", str([b.get_label() for b in acts])):
-                press(acts[0])
+            app.paw.open()
+
+        @step(700)
+        def sleep_off():
+            acts = lately_buttons(app)
+            shot("lately")
+            if ok("Turn it off" in acts, "and the list behind the paw offers 'Turn it off'", str(list(acts))):
+                acts["Turn it off"].emit("clicked")
+                app.paw.pop.popdown()
 
         until("'Turn it off' turns it off", lambda: core().sleep_state() is None and not app.bar.sleep.has_css_class("on") and word(app.bar.sleep) == "", 6000)
 
@@ -734,7 +753,7 @@ else:
 
         @step(400)
         def compact6():
-            ok("heart" in note(C()).lower(), "the compact player says so in its own notice", note(C()))
+            ok("heart" in note(C()).lower(), "the list says so", note(C()))
             press(C().addb)
 
         until("the button beside the heart opens the playlists", lambda: entry(C(), "Evening") is not None and entry(C(), "New playlist") is not None, 6000)
@@ -762,13 +781,17 @@ else:
         @step(400)
         def compact10():
             w = C()
-            ok(note(w).startswith("Sleep timer: the music stops when this track ends"), "its notice says when the music stops", note(w))
-            lay = w.notice.text.get_layout()
-            ok(note(w).endswith("the music stops there all the same.") and not lay.is_ellipsized(), "all of it, with nothing cut off in the small window", f"{lay.get_line_count()} lines, window {w.get_width()}x{w.get_height()}")
-            shot("compact_notice")
-            acts = [b for b in kids(w.notice.acts)] if w.notice.acts.get_visible() else []
-            if ok([b.get_label() for b in acts] == ["Turn it off"], "and offers 'Turn it off'"):
-                press(acts[0])
+            ok(note(w).startswith("Sleep timer: the music stops when this track ends"), "the newest line says when the music stops", note(w))
+            w.paw.open()
+
+        @step(800)
+        def compact10b():
+            w = C()
+            acts = lately_buttons(w)
+            shot("compact_lately")
+            if ok("Turn it off" in acts, "and the list behind the small window's paw offers 'Turn it off'", str(list(acts))):
+                acts["Turn it off"].emit("clicked")
+                w.paw.pop.popdown()
 
         until("which turns it off", lambda: core().sleep_state() is None and not C().sleep.has_css_class("on"), 6000)
 
@@ -834,10 +857,10 @@ else:
             c = core()
             c.player.pause(); c.player.seek(1.5)
 
-        # ---------------------------------------------------------- 2.2.2: Next album, where a notice opens, the pin's look
+        # ---------------------------------------------------------- 2.2.2: Next album, the pin's look
         @step(600)
         def leap1():
-            group("Next album (the leaping cat), where a notice opens, the look of the pin")
+            group("Next album (the leaping cat), the window's one size, the look of the pin")
             c, w = core(), C()
             icon = lambda b: b.get_child().get_icon_name() if isinstance(b.get_child(), Gtk.Image) else None
             ok(icon(w.leap) == "mew-leap-symbolic" and w.leap.get_mapped() and icon(app.bar.leap) == "mew-leap-symbolic" and w.leap.get_prev_sibling() is w.next,
@@ -847,12 +870,11 @@ else:
             ok((not w.b_top.get_visible()) or (icon(w.b_top) == ("mew-pin-on-symbolic" if on else "mew-pin-symbolic") and w.b_top.has_css_class("on") == on),
                "the pin is filled while it is on, an outline while it is off", f"shown={w.b_top.get_visible()} on={on} icon={icon(w.b_top)}")
             c.settings.set("endless", "off")
-            w.notice.set_reveal_child(False)
             first = c.db.albums()[0]["id"]
             c.set_queue(c.db.album_tracks(first))
             S["leap_first"] = first
 
-        until("(one album in the queue, playing)", lambda: core().player.state == "playing" and core().current()["t"].get("album_id") == S["leap_first"] and not C().notice.get_reveal_child(), 8000)
+        until("(one album in the queue, playing)", lambda: core().player.state == "playing" and core().current()["t"].get("album_id") == S["leap_first"], 8000)
 
         @step(900)
         def leap2():
@@ -872,11 +894,8 @@ else:
             a = c.current()["t"].get("album_id"); S["leap_second"] = a
             new = [i for i in c.items if i["t"].get("album_id") == a]
             ok([i["t"]["id"] for i in new] == [t["id"] for t in c.db.album_tracks(a)] and c.current()["t"]["id"] == new[0]["t"]["id"] and c.items[-1] is new[-1], "the album stands whole at the end of the queue and plays from its first track")
-            ok(w._notice_above == S["leap_low"] and (next(kids(w.notice.get_parent())) is w.notice) == S["leap_low"],
-               "the notice opens on the side the window grows to: above the buttons when it sits low on the screen, below them otherwise", f"low on the screen: {S['leap_low']}, above: {w._notice_above}")
             now = screen_xy(w.leap)
-            if S["leap_low"] and (place.kind() or w.pinned):
-                ok(abs(now[0] - S["leap_at"][0]) <= 2 and abs(now[1] - S["leap_at"][1]) <= 2 and w.get_height() > S["leap_h"], "low on the screen the window grew upwards and the cat is where it was, under the pointer", f"{S['leap_at']} -> {now}, height {S['leap_h']} -> {w.get_height()}")
+            ok(abs(now[0] - S["leap_at"][0]) <= 2 and abs(now[1] - S["leap_at"][1]) <= 2 and w.get_height() == S["leap_h"], "the window is as high as it was and the cat is where it was, under the pointer", f"{S['leap_at']} -> {now}, height {S['leap_h']} -> {w.get_height()}")
             shot("compact_next_album")
             if REAL:
                 click_here()                # the pointer has not moved: a second press where it stands
@@ -906,10 +925,9 @@ else:
             c, w = core(), C()
             app.pages["albums"].set_view("random")
             ok(app.pages["albums"].random_source() == (None, ""), "the Albums page back on 12 random: the pick is from the whole library again")
-            w.notice.set_reveal_child(False)
             c.player.pause(); c.player.seek(1.5)
 
-        until("the notice dismissed: the window is as high as before", lambda: abs(C().get_height() - S["leap_h"]) <= 1, 8000)
+        until("and all through this the window has kept its height", lambda: abs(C().get_height() - S["leap_h"]) <= 1, 8000)
 
         @step(500)
         def compact18():

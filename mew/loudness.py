@@ -286,21 +286,27 @@ def lift_curve(s_prof, p_prof, ref, base_gain, mode, open_end=None):
     return [(t, round(v, 2)) for t, v in pts]
 
 
-def plan(db, track, mode, target, prevent_clip, dynamics, as_album):
-    """Gain decision for one track. Returns dict(gain_db, lift, note)."""
+def plan(db, track, mode, target, prevent_clip, dynamics, as_album, room=0.0):
+    """Gain decision for one track. Returns dict(gain_db, lift, note).
+    room: how much louder the tone controls can make its loudest moment (tone.room): that much is left free above it."""
+    def bare(note, **more):
+        """No leveling: the track as it is, but for the room the tone controls need."""
+        peak = (track or {}).get("peak")
+        g = min(0.0, -room - (peak if peak is not None else 0.0)) if room else 0.0
+        return {"gain_db": round(g, 2), "lift": None, "note": note + (f", {g:+.1f} dB to make room for the tone controls" if g <= -0.05 else ""), **more}
     if mode == "off" or not track:
-        return {"gain_db": 0.0, "lift": None, "note": "Leveling off"}
+        return bare("Leveling off")
     lufs, peak, basis = track.get("lufs"), track.get("peak"), "track"
     if as_album and track.get("album_id"):
         a = db.album(track["album_id"])
         if a and a.get("lufs") is not None:
             lufs, peak, basis = a["lufs"], a["peak"], "album"
     if lufs is None or lufs <= -69.0:
-        return {"gain_db": 0.0, "lift": None, "note": "Not measured yet" if not track.get("scan_ver") else "Silent or unreadable, left alone", "pending": not track.get("scan_ver")}
+        return bare("Not measured yet" if not track.get("scan_ver") else "Silent or unreadable, left alone", pending=not track.get("scan_ver"))
     g = target - lufs
     limited = False
-    if prevent_clip and peak is not None and g + peak > CEILING:
-        g, limited = CEILING - peak, True
+    if (prevent_clip or room) and peak is not None and g + peak + room > CEILING:
+        g, limited = CEILING - peak - room, True
     g = max(-30.0, min(20.0, g))
     lift, open_end = None, False
     if dynamics in LIFT:
@@ -309,8 +315,8 @@ def plan(db, track, mode, target, prevent_clip, dynamics, as_album):
             s, p = unpack_prof(blobs["prof"])
             open_end = bool(s) and (blobs.get("scan_ver") or 0) < FULL_VER
             own = track.get("peak")         # the end of this file cannot be louder than the file's own loudest moment (unknown: no lift there)
-            lift = lift_curve(s, p, lufs, g, dynamics, open_end=(own if own is not None else CEILING - g) if open_end else None)
-    note = f"{g:+.1f} dB by {basis} loudness ({lufs:.1f} LUFS)" + (", held back by its peaks" if limited else "") + (", quiet passages lifted" if lift else "")
+            lift = lift_curve(s, [x + room for x in p] if room else p, lufs, g, dynamics, open_end=(own + room if own is not None else CEILING - g) if open_end else None)
+    note = f"{g:+.1f} dB by {basis} loudness ({lufs:.1f} LUFS)" + ((", held back by its peaks" + (" and the tone controls" if room else "")) if limited else "") + (", quiet passages lifted" if lift else "")
     return {"gain_db": round(g, 2), "lift": lift, "note": note, "limited": limited, "open_end": open_end}
 
 

@@ -1,6 +1,25 @@
 # What's new in Mewsic
 
-## 2.3.2 (December 30, 2026)
+## 2.4 (December 30, 2026)
+
+Themes that take their colors from the cover, no more notices that push the window about, tone controls, a check-up for the library, and more ways to leap.
+
+### No more notices
+
+- **The notice bar is gone**, in the big window and in the compact player. It opened between the page and the player bar, and everything moved for it.
+- **Lately**, the paw beside the Back button (Ctrl+L), lists the last six things Mewsic did or has to say, newest first, each with the time it was. What could be pressed on a notice is there: Undo, Turn it off, and the like, for as long as it still applies. A dot on the paw says there is something you have not looked at. The paw lights up for a second when a new line comes. What is still going on (covers being looked up, a folder being read) shows there how far it is.
+- **A press that cannot do anything** (Next at the end of the queue, a song whose file is not there) still says so: one line over the foot of the page, for eight seconds. It lies over the page and the side menu keeps its place. Nothing moves.
+- **The compact player never changes its size.** It has the paw in its top row and shows no line at all.
+
+### New
+
+- **Right-click the leaping cat** for another album by the same artist, of the same style, or from the same decade as the one that plays, picked at random. A plain click does what it did.
+- **Tone controls**: ten bands, up or down by 12 dB, with eight settings to start from (more bass, less treble, warm, voices, quiet listening and others). In the list of the leveling button, and in Settings. **Off, the equalizer is not in the sound's path at all**, so the sound is untouched. On, Mewsic makes room for what is raised, so nothing clips.
+- **Library check-up** (Settings, Music library): the albums without a cover, a year or a genre in one list, with what can be done about each beside it. An album leaves the list as soon as it has what it lacked.
+- **Check for a new version**: in Settings under About, and off unless you switch it on. Then it asks GitHub once a day which version is the newest and says so in Lately. It downloads nothing and installs nothing. A button beside it asks once, now.
+- **The cover in the player bar is larger** where the window is 900 wide or more.
+
+### Four themes that take their colors from the cover
 
 Four themes that take their colors from the cover.
 
@@ -8,9 +27,10 @@ Four themes that take their colors from the cover.
 - **Prowl and Pounce: one color.** The cover's main color tints the ground, more so the more of the cover has it. Whatever is marked is in it, and so are the play button and the sliders. The second accent is a quiet silver. Prowl is as deep as the hand-made dark themes, Pounce a shade lighter.
 - **Calico and Tabby: two colors, on every cover.** The ground is in one color and everything that is highlighted is in another: what is marked, the hearts, the play button, the sliders, the switches and the headings. Calico is the deep one, Tabby the lighter.
   - A cover with two clear colors gives those two: the main one in the ground, the second in the highlights. A green painting with magenta in it gives a green window with magenta highlights.
-  - A cover with one color gives that color in the ground and a metal that goes with it in the highlights: gold, or copper over sea green and yellow-green. A blue cover gives midnight blue and gold, a red one wine red and gold.
+  - A cover with one color gives that color in the ground and a metal that goes with it in the highlights: gold, or copper over sea green and yellow-green. A blue cover gives midnight blue and gold.
   - An orange, golden or yellow cover keeps its color in the highlights, where it is light enough to be itself, and the ground under it is a night blue.
   - A cover without color gives charcoal and gold.
+- **Black counts on red covers.** A cover in red and black, a fifth of it or more black and no other clear color in it, gives a black window with red in it, in all four. (By color alone it came out wine red, which is not what one sees on such a cover.) Red highlights are a clear red there, not a pink.
   - They never repeat Prowl and Pounce. Tried for 16,994 covers with one color, two and none: every time, either the highlights or the ground are plainly another color than in the one-color theme.
 - **Which color is the main one.** The one that most of the cover has, where a lively pixel counts for more than a faint one. Brown, tan, beige, skin and the cast of an old photograph count only as far as they are stronger than those usually are, so they do not outvote a clear color beside them. A second color has to be a good way round the color circle from the first (red beside orange is one color), on a fiftieth of the cover or more, and not next to nothing beside the first.
 - **No mud.** Orange, yellow and yellow-green are themselves only when they are light: dark, they are brown, olive and khaki. So the ground never takes those hues. In Prowl and Pounce it stays next to charcoal for orange and yellow, leans to pine green for yellow-green, and to wine red for red and orange-red (a dark red with orange in it is brown). The color goes where it is light enough to carry it: amber, gold and lime in what is marked, a golden or leaf green play button. A yellow cover gives gold, never green. A red that is not strong gives a copper button, not a rust one.
@@ -21,10 +41,19 @@ Four themes that take their colors from the cover.
 - What it costs: a cover is looked at once (a thousand pixels of its small copy, picked out and not blended, so that two colors side by side do not mix). At the next album only the colors are handed to the window; the rules that use them are not read again.
 - Each has its own picture at the foot of the side menu, in white and black that let the ground through: Mew beside a record sleeve with two fainter copies (Prowl), leaping off it (Pounce), in a patched coat (Calico), in a striped one (Tabby).
 
-Underneath:
+### Repairs
+
+- Pause pressed in the instant a track starts is no longer lost. Neither is a pause after a new track was started while the music was paused.
+- The big window no longer comes out a few pixels taller after a notice.
+
+### Underneath
 
 - For every theme, the colors and the rules written against them are two stylesheets now instead of one.
 - In the list of themes, the first theme under a heading no longer has extra room above it.
+
+## 2.3.2 (December 30, 2026)
+
+Not published. It was the four themes alone; on covers in red and black the ground came out wine red. 2.4 replaces it.
 
 ## 2.3.1 (December 30, 2026)
 

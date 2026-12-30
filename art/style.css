@@ -139,13 +139,25 @@ listview > row:hover .rowbtn, listview > row:selected .rowbtn, .trow .rowbtn.ope
 .card { background: @mew_bg1; border-radius: 18px; padding: 14px; }
 .empty { color: @mew_dim; font-size: 15px; }
 
-/* notice strip: stays until replaced or dismissed */
-.notice { background: alpha(@mew_accent2, 0.13); border: 1px solid alpha(@mew_accent2, 0.5); border-radius: 14px; margin: 0 10px 8px 10px; padding: 5px 8px 5px 14px; color: @mew_text; }
+/* the answer to a press that could not do anything: over the foot of the page, gone after eight seconds (lately.py) */
+.say { background: @mew_bg1; border-radius: 14px; margin: 0 14px 10px 6px; box-shadow: 0 6px 22px alpha(black, 0.45); }
+.notice { background: alpha(@mew_accent2, 0.13); border: 1px solid alpha(@mew_accent2, 0.5); border-radius: 14px; padding: 6px 8px 6px 14px; color: @mew_text; }
 .notice image, .notice spinner { color: @mew_accent2; }
 .notice.warn { border-color: alpha(@mew_accent2, 0.9); background: alpha(@mew_accent2, 0.22); }
 
-.notice button.notice-act { min-height: 20px; padding: 3px 13px; background: alpha(@mew_text, 0.11); }
-.notice button.notice-act:hover { background: alpha(@mew_text, 0.2); }
+/* Lately: the paw and its list */
+button.paw.lit { background-color: alpha(@mew_accent, 0.24); color: @mew_accent_text; }
+button.paw.new { background-image: radial-gradient(circle 5px at 77% 22%, @mew_accent_text 80%, transparent 100%); }
+window.compact button.paw.new { background-image: radial-gradient(circle 4px at 80% 22%, @mew_accent_text 80%, transparent 100%); color: @mew_text; }
+popover .lately { padding: 6px; outline: none; }
+.lately .section-head { margin: 2px 0 4px 10px; }
+.lately > box > label.small { margin-right: 10px; }
+.lately-row { padding: 7px 10px; border-radius: 10px; border: 1px solid transparent; }
+.lately-row > image { color: @mew_accent2; }
+.lately-row.warn { background: alpha(@mew_accent, 0.12); border-color: alpha(@mew_accent, 0.45); }
+.lately-row.warn > image { color: @mew_accent_text; }
+button.notice-act { min-height: 20px; padding: 3px 13px; background: alpha(@mew_text, 0.11); }
+button.notice-act:hover { background: alpha(@mew_text, 0.2); }
 
 button.choice { background: alpha(@mew_text, 0.055); border-radius: 14px; padding: 11px 16px; }
 button.choice:hover, button.choice:focus-visible { background: alpha(@mew_accent, 0.17); }
@@ -168,7 +180,7 @@ overlay.titlebar { background: none; border: none; box-shadow: none; padding: 0;
 .drop-hint { background: @mew_bg1; border: 2px solid @mew_accent; border-radius: 20px; padding: 26px 40px; font-weight: 800; font-size: 16px; color: @mew_text; }
 
 /* player bar */
-.playerbar { background: @mew_bg1; border-radius: 20px; margin: 0 10px 10px 10px; padding: 10px 16px; }
+.playerbar { background: @mew_bg1; border-radius: 20px; margin: 0 10px 10px 10px; padding: 9px 16px; }
 .playerbar .title { font-weight: 800; font-size: 15px; }
 button.play-main { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; }
 button.transport { background: none; border-radius: 99px; padding: 8px; color: @mew_text; }
@@ -224,7 +236,8 @@ button.heart.on { color: @mew_heart; }
 .tile .tile-heart:hover, .tile .tile-add:hover, .tile .tile-add.open { background: alpha(black, 0.8); color: white; }
 .tile .tile-heart.on { opacity: 1; color: @mew_heart; }
 .playerbar button.heart, .playerbar button.add-to { padding: 6px; }
-.playerbar button.now { padding-right: 4px; }
+.playerbar button.now { padding: 0 4px 0 0; border-radius: 12px; }
+.playerbar button.now.small { padding: 6px 4px 6px 8px; }
 button.chipbtn { background: alpha(@mew_accent, 0.13); color: @mew_accent_text; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 800; min-height: 0; border: none; box-shadow: none; }
 button.chipbtn:hover { background: alpha(@mew_accent, 0.28); }
 button.chipbtn.alt { background: alpha(@mew_accent2, 0.15); color: @mew_accent2; }
@@ -308,3 +321,8 @@ window.compact .timelabel { min-width: 36px; }
 window.compact .notice { margin: 0 8px 8px 8px; }
 window.compact .notice.above { margin: 8px 8px 0 8px; }        /* down on the screen the compact player grows upwards, and a notice opens above the buttons */
 window.compact .cover { border-radius: 14px; }
+
+/* the check-up list */
+.gap-row { padding: 6px 12px; }
+.gap-row .title { font-weight: 700; }
+.tone scale.vertical { padding: 4px 0; }

@@ -290,7 +290,7 @@ class NowPlaying(Gtk.Box):
         if sid == self.scene_id:
             return
         if sid == FAVS and not self.fc.entries():
-            self.app.core.notify("No favorites yet. Click the heart beside this list while something you like is showing, then choose ♥ Favorites.", "info")
+            self.app.core.notify("No favorites yet. Click the heart beside this list while something you like is showing, then choose ♥ Favorites.", "info", line=True)
             return self.scene.set_selected(self.scene_ids.index(self.scene_id))
         self.scene_id = sid
         self.cap.set_visible(False)
@@ -458,7 +458,7 @@ class NowPlaying(Gtk.Box):
         self.milk_msg.set_label("MilkDrop could not start on this graphics setup.\n" + why + "\n\nEvery other scene still works: pick one from the list above.")
         self.vstack.set_visible_child_name("msg")
         self._sync_tools()
-        self.app.core.notify("MilkDrop could not start: " + short, "warn")
+        self.app.core.notify("MilkDrop could not start: " + short, "warn", line=True)
         if self.scene_id == FAVS:            # the MilkDrop favorites cannot be shown: carry on with the built-in ones, if any
             self._favs_changed()
 
@@ -502,7 +502,7 @@ class NowPlaying(Gtk.Box):
             return
         self._full = on
         app = self.app
-        for w in (app.side, app.notice, app.bar, self.left, self.tools, self.lyr_src):
+        for w in (app.side, app.bar, self.left, self.tools, self.lyr_src):
             w.set_visible(not on)
         self.viz.fullscreen = on
         for w in (self.viz_frame, self.viz_room):
@@ -513,7 +513,7 @@ class NowPlaying(Gtk.Box):
         (app.stack.remove_css_class if on else app.stack.add_css_class)("content")
         (app.room.add_css_class if on else app.room.remove_css_class)("full")
         if on:
-            self.set_tab("viz"); self._viz_on(); app.win.fullscreen()
+            app.say.hide(); self.set_tab("viz"); self._viz_on(); app.win.fullscreen()
             t = self.track
             if t:
                 self._caption(f"{t.get('title', '')}  ·  {t.get('artist', '')}")
@@ -631,14 +631,16 @@ class NowPlaying(Gtk.Box):
             text, tip = "", ""
         if text:
             c = label(text, css=("chip", "plain" if "Resampled" in text else "")); c.set_tooltip_text(tip); self.chips.append(c)
-        level = s.get("leveling_mode") == "off" and p.volume >= 0.999      # Mewsic leaves the level alone
+        if p.eq is not None:
+            c = label("Tone controls on", css=("chip", "")); c.set_tooltip_text("The equalizer changes the balance of lows and highs. Its switch is in the list at the level button, and in Settings."); self.chips.append(c)
+        level = s.get("leveling_mode") == "off" and p.volume >= 0.999 and p.eq is None      # Mewsic leaves the level alone
         exact = level and not converted
-        c = label("Untouched samples" if exact else "Level untouched" if level else ("Leveled" if s.get("leveling_mode") != "off" else "Volume below 100%"), css=("chip", "alt" if exact else "plain"))
+        c = label("Untouched samples" if exact else "Level untouched" if level else ("Leveled" if s.get("leveling_mode") != "off" else "Volume below 100%" if p.volume < 0.999 else "Not leveled"), css=("chip", "alt" if exact else "plain"))
         c.set_tooltip_text("Leveling is off and volume is at 100%: Mewsic passes the decoded samples on bit for bit." if exact else
                            "Leveling is off and volume is at 100%: Mewsic does not change the level. The samples that reach the sound card are still not the file's own, "
                            "because the sample rate is converted on the way (the chip beside this one says to what)." if level else
                            "Mewsic is changing the level, so samples are no longer bit-identical. The math is done in floating point, so nothing audible is lost.")
-        self._chip_state = (level, converted, s.get("leveling_mode") != "off")
+        self._chip_state = (level, converted, s.get("leveling_mode") != "off", p.eq is not None)
         self.chips.append(c)
 
     def refresh_chips(self, probe=False):
@@ -651,7 +653,7 @@ class NowPlaying(Gtk.Box):
             threading.Thread(target=self._probe_output, args=(self.track["id"],), daemon=True).start()
         p, s = self.app.core.player, self.app.core.settings
         was = getattr(self, "_chip_state", None)
-        if probe or was is None or (was[0], was[2]) != (s.get("leveling_mode") == "off" and p.volume >= 0.999, s.get("leveling_mode") != "off"):
+        if probe or was is None or (was[0], was[2], was[3]) != (s.get("leveling_mode") == "off" and p.volume >= 0.999 and p.eq is None, s.get("leveling_mode") != "off", p.eq is not None):
             self._chips(self.track)
 
     def _probe_output(self, tid):

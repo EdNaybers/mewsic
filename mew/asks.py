@@ -45,11 +45,11 @@ def resizing(app, then, parent=None, px=0):
 
 
 def default_player(app):
-    """Offer to open music files for the file manager: once ever, in the line at the bottom, while something plays, and not on the
+    """Offer to open music files for the file manager: once ever, as a line in Lately with a dot on its paw, while something plays, and not on the
     first day. Whatever the answer, or if there is none, it is not asked again."""
     from . import defaultapp
     s = app.core.settings
-    if s.get("default_asked") or (s.get("starts") or 0) < 2 or app.core.player.state != "playing" or app.notice.get_reveal_child() or not defaultapp.installed():
+    if s.get("default_asked") or (s.get("starts") or 0) < 2 or app.core.player.state != "playing" or app.lately.dot() or not defaultapp.installed():
         return False
     s.set("default_asked", True)
     if defaultapp.is_mewsic():

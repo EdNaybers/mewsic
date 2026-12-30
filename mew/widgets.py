@@ -1,4 +1,4 @@
-"""Reusable interface pieces: buttons, covers, the track list, the notice strip, menus and Mew the cat."""
+"""Reusable interface pieces: buttons, covers, the track list, menus and Mew the cat."""
 import os, re, math, time, random, weakref
 import cairo
 import gi
@@ -802,43 +802,6 @@ class Menu:
         return box
 
 
-class NoticeBar(Gtk.Revealer):
-    """One line at the bottom that says what just happened or is under way. It stays until replaced or dismissed."""
-    def __init__(self):
-        super().__init__(transition_type=Gtk.RevealerTransitionType.SLIDE_UP, transition_duration=160)
-        self.box = Gtk.Box(spacing=10); self.box.add_css_class("notice")
-        self.spin = Gtk.Spinner(); self.img = icon("cat", 16)
-        self.text = label("", wrap=True, selectable=True); self.text.set_hexpand(True)
-        self.text.set_lines(2); self.text.set_ellipsize(Pango.EllipsizeMode.END)        # a long notice gets a second line; the tooltip has all of it
-        self.acts = Gtk.Box(spacing=6, visible=False)                                    # what a notice offers to do, such as Undo
-        x = button("close", tip="Dismiss this notice", css=("flat", "round"), cb=lambda: self.set_reveal_child(False), size=12)
-        for w in (self.spin, self.img, self.text, self.acts, x):
-            self.box.append(w)
-        self.set_child(self.box)
-
-    def show(self, text, kind="info", actions=()):
-        """actions: [(label, what to do)]. Pressing one closes the notice, unless what it does brings a new one."""
-        clear(self.acts)
-        for name, fn in actions:
-            def go(fn=fn, shown=text):
-                fn()
-                if self.text.get_label() == shown:
-                    self.set_reveal_child(False)
-            self.acts.append(button(text=name, css=("pill", "notice-act"), cb=go))
-            self.acts.get_last_child().set_valign(Gtk.Align.CENTER)
-        self.acts.set_visible(bool(actions))
-        self.text.set_label(text); self.text.set_tooltip_text(text)
-        busy = kind == "busy"
-        # No turning wheel for "under way": a wheel redraws 60 times a second for as long as the work lasts, which on a small
-        # graphics chip is felt by the whole desktop. A clock that stands still says the same.
-        self.spin.set_visible(False); self.spin.set_spinning(False); self.img.set_visible(True)
-        self.img.set_from_icon_name({"ok": "mew-check-symbolic", "warn": "mew-cat-symbolic", "busy": "mew-clock-symbolic"}.get(kind, "mew-sparkle-symbolic"))
-        (self.box.add_css_class if kind == "warn" else self.box.remove_css_class)("warn")
-        if hasattr(self, "announce"):                 # GTK 4.14: a screen reader reads the notice out without moving there
-            self.announce(text, Gtk.AccessibleAnnouncementPriority.MEDIUM)
-        self.set_reveal_child(True)
-
-
 class Swatch(Gtk.DrawingArea):
     """A theme's colors in small: its ground, a panel on it, a button, and its two accents. Drawn once."""
     def __init__(self, name):
@@ -950,7 +913,8 @@ def add_button(cb, css=(), size=16):
 ADD_TIP = "Add this track to a playlist"
 LEAP_TIP = ("Next album (Ctrl+Shift+Right): on to the next album in the queue.\n"
             "If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: "
-            "the genres chosen there, or the set it shows.")
+            "the genres chosen there, or the set it shows.\n"
+            "Right-click: another album by this artist, in the same style or of the same decade.")
 
 
 def allow_add(btn, t):

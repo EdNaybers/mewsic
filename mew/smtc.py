@@ -251,7 +251,7 @@ class Smtc:
                 if c.player.state != "playing":
                     c.toggle()
             elif button == PAUSE:
-                if c.player.state == "playing":
+                if c.player.state != "paused":
                     c.player.pause()
             elif button == STOP:
                 c.stop()

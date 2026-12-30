@@ -213,6 +213,8 @@ $null = Run-Py "t_sleep" $console "$here\t_sleep.py" "" 600 @{} $r
 $null = Run-Py "t_next" $console "$here\t_next.py" "" 300 @{} $r
 # 2.3: the themes that take their colors from the cover (what a cover is like, the colors for it, always dark, always readable)
 $null = Run-Py "t_copycat" $console "$here\t_copycat.py" "" 240 @{} $r
+# 2.4: the lines behind the paw, the tone controls, a pause in the instant a track starts, the check for a new version
+$null = Run-Py "t_v24" $console "$here\t_v24.py" "" 420 @{} $r
 $null = Run-Py "t_check" $console "$here\t_check.py" "" 900 @{} $r
 $null = Run-Py "t_light" $console "$here\t_light.py" "" 420 @{} $r
 $null = Run-Py "t_stress" $console "$here\t_stress.py" "" 900 @{} $r

@@ -18,7 +18,8 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 - Click an album's play button, double-click a song, or drop files and folders on the window. Files from outside your library play from where they are, without being added to it.
 - **Random albums** plays whole albums, picked at random. **Shuffle** in the bar mixes songs.
-- **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: the genres chosen under "By genre", which count whenever any are chosen, or the part of the library the page shows (a letter, a decade, the hearted ones, the hi-res ones, those not played yet). With neither, the pick is from the whole library. The notice says where the album came from. Albums that are in the queue already are passed over while there are others.
+- **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: the genres chosen under "By genre", which count whenever any are chosen, or the part of the library the page shows (a letter, a decade, the hearted ones, the hi-res ones, those not played yet). With neither, the pick is from the whole library. The paw (see Lately) says where the album came from. Albums that are in the queue already are passed over while there are others.
+- **Right-click the leaping cat** to choose what the next album has in common with this one: the same artist, the same style, or the same decade. It is picked at random from those, put in after this album, and played.
 - The heart keeps a song or an album. All of them are in the auto playlist **Favorites**.
 - **Leveling** (the button with the small bars, beside the volume):
 
@@ -31,13 +32,23 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 Each song is measured once, in the background. "Quiet passages" in the same menu can lift the soft parts of wide-ranging recordings.
 
+- **Tone**, in the same list under the leveling, and in Settings: ten bands from the lowest bass to the highest treble, each up or down by 12 dB, and eight settings to start from. Off, the equalizer is not in the sound's path at all. On, the music is turned down by as much as the raised bands need, so that nothing clips.
+
 - **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off. On Windows there is exclusive output only: it gives Mewsic an output to itself and plays each track at its own sample rate. Without it, Windows runs each output at the one rate set in its Sound settings, and Mewsic converts to that with its best resampler.
 
 ## The queue
 
 - The **Queue** page lists what plays next. Drag a track to another place, or select it and press Alt+Up or Alt+Down. Held at the top or the foot of the list, the list scrolls under it. Delete takes the selected track out of the queue. Your files are never touched by any of this.
-- **Undo** (the round arrow on the page, Ctrl+Z there, or Undo in the line at the bottom) takes back a move, a removal, an addition, Clear, and "Shuffle tracks" and "Shuffle albums", thirty steps deep. What is playing goes on playing.
+- **Undo** (the round arrow on the page, Ctrl+Z there, or Undo in Lately) takes back a move, a removal, an addition, Clear, and "Shuffle tracks" and "Shuffle albums", thirty steps deep. What is playing goes on playing.
 - With **Shuffle** on, the page shows the shuffled order, and a move changes only that: the queue's own order comes back when Shuffle goes off. The line under the heading says which of the two a move changes. **Keep this order** makes the order you see the queue's own and switches Shuffle off.
+
+## Lately
+
+The paw beside the Back button, or Ctrl+L: the last six things Mewsic did or has to say, the newest first, until Mewsic closes. What can be done about one is a button beside it: Undo after a change to the queue or a playlist, "Turn it off" for the sleep timer. The button goes when it no longer applies.
+
+- A dot on the paw: there is something you have not looked at yet, or a question.
+- What is still going on, such as covers being looked up, shows there how far it is.
+- A press that cannot do anything says why in one line over the foot of the page, for eight seconds. The compact player shows no such line, only the paw.
 
 ## Sleep timer
 
@@ -64,7 +75,7 @@ The button in the header that shows a small window, or Ctrl+M, swaps the big win
 Where it stands:
 
 - It starts down in the right corner of the screen, comes back wherever you leave it, and stays on top of other windows. The **pin** in its top row switches "on top" off and on, and so does Settings, under "Compact player". The pin is filled while it is on and an outline while it is off.
-- A notice makes it higher for a while. It then grows away from the edge of the screen it is nearest to: upwards when it sits at the bottom. The notice opens on that side, above the buttons there, so the buttons stay where they are under the pointer.
+- It always has the same size. What Mewsic has to say is behind the paw in its top row.
 - On a Linux desktop that runs on Wayland, the pin does a little more, because such a desktop places every window itself. Pinned, the compact player is a panel fastened to the screen: on top, at the place you drag it to, and there again next time. Right-click it for "Back to the bottom right corner", for the next screen if you have more than one, and for unpinning. Unpinned, it is an ordinary window that the desktop places. A window that fills the whole screen (a film, a game) covers the pinned player, as it covers the desktop's own bars. Starting Mewsic again while the pinned player shows (a click on its launcher or in the dock) brings the big window back. This needs a desktop with "layer shell": COSMIC, KDE Plasma, Sway, Hyprland and others have it, GNOME does not, and there the pin is not shown.
 
 ## Themes
@@ -76,17 +87,18 @@ Where it stands:
     - A cover with two clear colors gives those two: its main color in the ground, its second in the highlights.
     - A cover with one color gives that color in the ground and gold in the highlights (copper over sea green and yellow-green).
     - An orange, golden or yellow cover keeps its color in the highlights, over a night blue ground.
-    - So they never look like Prowl and Pounce, whatever the cover.
+    - A cover in red and black gives a black ground with red highlights, in all four themes.
+    - So they look different from Prowl and Pounce, except on those red and black covers.
   - The main color is the one most of the cover has. Brown, tan, beige and skin count for little beside a clear color.
   - All four are dark whatever the cover: a white cover gives the same depth as a black one.
-  - The ground never comes out brown, olive or khaki. For a cover in orange or yellow it stays next to charcoal in Prowl and Pounce (in Calico and Tabby it is the night blue), for yellow-green it leans to pine green, for red to wine red, and the cover's color shows where it is light enough to be itself: amber, gold or lime in what is marked and on the buttons.
+  - The ground never comes out brown, olive or khaki. For a cover in orange or yellow it stays next to charcoal in Prowl and Pounce (in Calico and Tabby it is the night blue), for yellow-green it leans to pine green, for red to wine red (black, where the cover is red and black), and the cover's color shows where it is light enough to be itself: amber, gold or lime in what is marked and on the buttons.
   - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver in Prowl and Pounce, charcoal and gold in Calico and Tabby.
   - With Shuffle on across albums, the colors change with every track.
 - A playlist can have a theme of its own (see Playlists). While it plays, that one shows.
 
 ## Playlists
 
-- The icon with three lines and a plus adds one song. The + on a cover adds an album, or everything by an artist or composer. The right-click menus do both. Every time, the line at the bottom has Undo.
+- The icon with three lines and a plus adds one song. The + on a cover adds an album, or everything by an artist or composer. The right-click menus do both. Every time, Lately has Undo.
 - **Auto playlists** fill themselves. The + beside the heading makes one with a rule of your own.
 - The small arrow beside PLAYLISTS imports `.m3u`, `.m3u8`, `.pls` and `.xspf`. Your own playlists can be saved as `.m3u8`.
 - The palette button on a playlist's page gives it a theme, which comes on when the playlist plays and goes when something else does.
@@ -108,6 +120,7 @@ Where it stands:
 | Ctrl+Shift+Right | Next album |
 | Ctrl+F | Search |
 | Ctrl+M | The compact player, and back |
+| Ctrl+L | Lately: what Mewsic did last |
 | Alt+Up, Alt+Down | Queue page: move the selected track up or down |
 | Delete | Queue page: take the selected track out of the queue |
 | Ctrl+Z | Queue page: undo the last change to the queue |
@@ -153,10 +166,12 @@ Nothing, until you ask for it or switch it on. Then the names of artists, albums
 - Wikimedia Commons and Wikidata: pictures of artists
 - LRCLIB: lyrics
 
+With "Check for a new version" switched on (Settings, About), Mewsic asks GitHub once a day which version is the newest. It sends nothing about you or your music, and it downloads and installs nothing. It is off unless you switch it on.
+
 ## If something is wrong
 
-- **A song is skipped**: the line at the bottom says why. On Linux, WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages. The Windows version has all of them inside.
-- **An album has no cover**: right-click it, "Find a cover online".
+- **A song is skipped**: a line over the foot of the page says why, and so does Lately. On Linux, WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages. The Windows version has all of them inside.
+- **An album has no cover**: right-click it, "Find a cover online". Settings, Music library, **Library check-up** lists every album without a cover, a year or a genre.
 - **Songs are missing**: Settings, Music library, checks the folders again. Files whose names are written in an old encoding are left out, and Mewsic says so.
 - **A drive with music was not connected**: its songs stay in the library, with their play counts and their places in playlists, and play again once the drive is back. The same when a large part of a folder is missing at once. If that music really is gone: Settings, Music library, "Forget missing tracks" shows what would go, folder by folder, and asks.
 - **It feels slow**: on Linux, Settings, "If something feels slow", switches on a log of what it does.

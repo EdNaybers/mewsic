@@ -8,7 +8,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
 from . import widgets, sleepui, place, pin, plat, uiscale
-from .widgets import label, button, set_icon, set_heart, Cover, NoticeBar, bind_album_cover_sized, unbind_cover, fmt_time
+from .lately import Paw
+from .widgets import label, button, set_icon, set_heart, Cover, bind_album_cover_sized, unbind_cover, fmt_time
 
 WIDE, COVER = 322, 112          # the column beside the cover, and the cover, in pixels
 
@@ -43,7 +44,7 @@ def shown(w, then, late=None, most=300):
 
 class Wide(Gtk.LayoutManager):
     """One child at exactly this width, and as high as it needs to be at that width. The window is as large as what is in
-    it, so without this a long title, or a long notice, would make it wider."""
+    it, so without this a long title would make it wider."""
     __gtype_name__ = "MewWideLayout"
 
     def __init__(self, width):
@@ -77,7 +78,7 @@ class CompactWindow(Gtk.Window):
         self.pinned = bool(pinned)
         self._pin = None                # pinned: [from the right edge, from the bottom edge, its height then], in GTK's units
         self._pin_new = None            # ... and while it is dragged: what is known of the drag (see _dragged)
-        self._pin_upper = False         # ... it sits in the top half of its screen: a notice then makes it grow downwards
+        self._pin_upper = False         # ... it sits in the top half of its screen: should it get higher, it grows downwards
         self._pin_room = None           # ... the room panels may use on its screen, as last seen while it was dragged
         self._panel = self._veil = None
         self._pin_skip = False          # ... the press that is under way went down on a button: no drag comes of it
@@ -117,7 +118,9 @@ class CompactWindow(Gtk.Window):
         self.b_min.set_visible(not self.pinned)         # a panel cannot be minimized: the desktop has that for windows only
         self.b_full = button("expand", tip="Back to the full window (Ctrl+M)", css=("flat", "round", "corner"), cb=lambda: app.set_compact(False), size=13)
         self.b_close = button("close", tip="Close Mewsic", css=("flat", "round", "corner"), cb=app.shut, size=13)
-        for w in (self.title, self.b_top, self.b_min, self.b_full, self.b_close):
+        self.paw = Paw(app.lately, size=13, css=("flat", "round", "corner"), wide=440)
+        # (the title in a box of its own: a text beside small buttons is lined up by its letters, which makes the row a dot higher in some moments)
+        for w in (widgets.flex(self.title, 20, 20, hexpand=True), self.paw, self.b_top, self.b_min, self.b_full, self.b_close):
             w.set_valign(Gtk.Align.CENTER); top.append(w)
         self.artist = label("Press Play for random albums", css="artist"); self.artist.set_max_width_chars(1)
         self.album = label("or pick an album in the full window", css=("dim", "small")); self.album.set_max_width_chars(1)
@@ -130,7 +133,7 @@ class CompactWindow(Gtk.Window):
         self.prev = button("prev", tip="Previous track (or back to the start of this one)", css="transport", cb=core.prev, size=16)
         self.play = button("play", tip="Play (Space)", css="play-main", cb=core.toggle, size=18)
         self.next = button("next", tip="Next track (Ctrl+Right)", css="transport", cb=core.next, size=16)
-        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=16)
+        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=16); app.leap_menu_at(self.leap)
         tr = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
         for w in (self.prev, self.play, self.next, self.leap):
             w.set_valign(Gtk.Align.CENTER); tr.append(w)
@@ -148,17 +151,7 @@ class CompactWindow(Gtk.Window):
         body.append(widgets.flex(col, WIDE, WIDE))
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.append(body)
-        self.notice = NoticeBar()                       # what just happened, as in the full window: it stays until replaced or dismissed
-        self.notice.text.set_lines(5)                   # ... in a window this narrow on up to five lines, so that the sleep timer's longest one is not cut off
-        if place.kind():                                # (where Mewsic places the window itself, a notice comes and goes in one step:
-            self.notice.set_transition_duration(0)      # sliding open, the window would be resized and then moved many times over)
-        if plat.WIN:
-            self.notice.connect("notify::child-revealed", lambda *_: self.notice.get_child_revealed() or GLib.timeout_add(60, self._lower))
-        root.append(self.notice)
-        self._body, self._notice_above = body, False
-        if self.pinned:
-            self.notice.text.set_selectable(False)      # the panel is dragged by its notice as by any other place that is not a button (its hover text still has all of it)
-        self.notice.connect("notify::reveal-child", self._notice_side)
+        # Nothing in here comes and goes: the compact player has one size, always. What Mewsic has to say is behind the paw.
         fixed = Gtk.Box(); fixed.append(root); fixed.set_layout_manager(Wide(COVER + 14 + WIDE + 26))
         if self.pinned:
             # Nothing moves a panel but the program it belongs to: dragged anywhere that is not a button, it follows.
@@ -197,33 +190,13 @@ class CompactWindow(Gtk.Window):
         if self.find_property("suspended") is not None:         # minimized or fully covered: the clock rests
             self.connect("notify::suspended", lambda *_: self._run())
 
-    def _notice_side(self, *_):
-        """A notice is about to come. It opens on the side the window grows to, so that the buttons stay where they are
-        under the pointer: above them where the window is held by its lower edge (down on the screen it grows upwards),
-        below them everywhere else. (Below them always, a second press on a button would land on the notice.)"""
-        if not self.notice.get_reveal_child():
-            return
-        above = False
-        if self.pinned:
-            above = not self._pin_upper
-        elif place.kind():
-            r = self._rect or place.rect(self)
-            scr = place.screen_of(r) if r else None
-            above = bool(scr) and r[1] + r[3] / 2 > scr[1][1] + scr[1][3] / 2
-        if above == self._notice_above:
-            return
-        self._notice_above = above
-        self.notice.get_parent().reorder_child_after(self.notice, None if above else self._body)
-        self.notice.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN if above else Gtk.RevealerTransitionType.SLIDE_UP)
-        (self.notice.box.add_css_class if above else self.notice.box.remove_css_class)("above")
-
     # ---- pinned to the screen (Wayland desktops: see pin.py)
     def _pin_size(self):
         return self.get_width(), self.get_height()
 
     def _pin_set(self, right, bottom, rest=True):
         """Go to this distance from the right and the bottom edge of the screen, as far as all of it stays on the screen.
-        rest: this is where it is put (and not the step a notice makes it take): which half of the screen it is in is noted."""
+        rest: this is where it is put (and not a step it takes because its height changed): which half of the screen it is in is noted."""
         w, h = self._pin_size()
         scr = pin.screen_of(self)
         right, bottom = pin.fit(right, bottom, (w, h), scr)
@@ -234,7 +207,7 @@ class CompactWindow(Gtk.Window):
             self._pin_upper = bottom + h / 2 > scr.get_geometry().height / 2
 
     def _pin_shown(self):
-        """Just shown as a panel. It may be higher or lower than when its place was noted (a notice): up in the top half of
+        """Just shown as a panel. It may be higher or lower than when its place was noted (another version, another size of text): up in the top half of
         the screen it is its upper edge that stays where it was."""
         r, b, h0 = self._pin
         w, h = self._pin_size()
@@ -250,7 +223,7 @@ class CompactWindow(Gtk.Window):
             self.app.core.settings.set("compact_pin_screen", scr.get_connector(), save=False)
 
     def _pin_resized(self):
-        """A notice came or went and the panel is higher or lower. It is fastened by its lower edge, so down on the screen it
+        """The panel is higher or lower than it was (nothing in it does that today; the desktop's text size can). It is fastened by its lower edge, so down on the screen it
         grows upwards by itself; up in the top half it is moved in the same step, so that its upper edge stays put."""
         if self._pin is None or self._pin_new is not None or not self.get_mapped():
             return
@@ -268,8 +241,8 @@ class CompactWindow(Gtk.Window):
         self._pin[2] = h
 
     # GTK knows where the pointer is as counted from the window's upper left corner, and it is told when the pointer moves.
-    # Down on the screen the compact player is held by its lower edge: when it gets higher or lower (a notice, a track
-    # with fewer lines of text) its upper edge moves, and so the pointer, which has not moved, is somewhere else as
+    # Down on the screen the compact player is held by its lower edge: when it gets higher or lower
+    # its upper edge moves, and so the pointer, which has not moved, is somewhere else as
     # counted from that corner. Nothing tells GTK so until the mouse really moves (sway does tell it; COSMIC, X11
     # and Windows do not), and until then GTK sends a click to whatever now lies where the pointer used to be
     # counted: a second click on a button, without the mouse moving in between, would miss it. So Mewsic keeps count
@@ -483,7 +456,7 @@ class CompactWindow(Gtk.Window):
     # ---- its place on the screen (Windows and X11: see place.py)
     def placed(self, at, sz):
         """It has just been shown, with the size `sz` it asked for, at `at` (None: where the desktop chose). From here on it
-        keeps its corner of the screen when a notice makes it higher or lower, and stays above other windows if that is wanted."""
+        keeps its corner of the screen should it get higher or lower, and stays above other windows if that is wanted."""
         self.sync_top()
         if self.pinned:
             tries = [0]
@@ -504,7 +477,7 @@ class CompactWindow(Gtk.Window):
             s.connect("layout", lambda *_: GLib.idle_add(self._resized))
         if not self._place_timer:
             # Nothing tells a program that its window has been dragged somewhere else. So where it stands is looked up
-            # once a second while it shows (one question to the system, no drawing), for the next notice to go by.
+            # once a second while it shows (one question to the system, no drawing), so that its place is known when Mewsic closes.
             self._place_timer = GLib.timeout_add(1000, self._look)
 
     def _look(self):
@@ -526,7 +499,7 @@ class CompactWindow(Gtk.Window):
         old = self._rect
         if old is None or (old[2], old[3]) == tuple(sz):
             return False
-        # A notice came or went and the window is higher or lower for it. The corner of the screen it is nearest to stays
+        # The window is higher or lower than it was. The corner of the screen it is nearest to stays
         # where it was: down on the right it grows upwards, and does not slide under the taskbar. Worked out from where it
         # stood, not from where it is this instant: some desktops push a window that grows past the screen's edge back
         # themselves, and several steps of one change follow each other faster than the desktop answers.
@@ -536,37 +509,6 @@ class CompactWindow(Gtk.Window):
             self._stale += (old[1] - y) / max(1, self.get_scale_factor())
             self._stale_at = time.monotonic()
         place.put(self, x, y)
-        return False
-
-    # Windows: GTK makes a window of a fixed size higher when what is in it needs more room, but not lower again when it
-    # needs less. (It takes the height the window has for the height that is wanted, and the lowest height it told
-    # Windows of still stands.) Left alone, the compact player would keep an empty strip below its buttons after its
-    # first notice. Letting the window be resizable for a moment makes GTK tell Windows the lowest height anew, and
-    # fixed again it takes the height of what is in it. Should that ever not do it, the window is made anew.
-    def _wants(self):
-        """The height the window needs for what is in it now, in the window's own measure. (On a screen set to 125 % or
-        more what is in it is laid out at its design size and shown larger by uiscale: the same sum as there.)"""
-        c = self.get_child()
-        if c is None:
-            return 0
-        f = uiscale.F
-        return math.ceil(c.measure(Gtk.Orientation.VERTICAL, int(self.get_width() / f))[1] * f)
-
-    def _lower(self, step=0):
-        if not self.get_visible() or self.notice.get_reveal_child() or self.app.compact is not self:
-            return False
-        if self.get_height() <= self._wants() + 1:
-            self.app.compact_lowered = "by itself" if step == 0 else "after being resizable for a moment"       # (for the tests)
-            return False
-        if step == 0:
-            self.set_resizable(True)
-            GLib.timeout_add(80, self._lower, 1)
-        elif step == 1:
-            self.set_resizable(False)
-            GLib.timeout_add(160, self._lower, 2)
-        else:
-            self.app.compact_lowered = "by being made anew"
-            self.app.remake_compact()
         return False
 
     def sync_top(self):
@@ -619,15 +561,15 @@ class CompactWindow(Gtk.Window):
         if not it:
             # (two short lines: one long one would be cut off in a window this small)
             self.title.set_label("Nothing playing"); self.artist.set_label("Press Play for random albums"); self.album.set_label("or pick an album in the full window")
-            self.artist.set_visible(True); self.album.set_visible(True)
             unbind_cover(self.cover); self.cover.set_texture(self.app.art.placeholder("mewsic"))
             self.seek.set_range(0, 1); self.seek.set_value(0); self.pos.set_label("0:00"); self.dur.set_label("0:00"); self._pos_text = None
             self.title.set_tooltip_text(None)
             widgets.named(self, "Mewsic, compact player: nothing playing")
             return
         t = it["t"]
-        self.title.set_label(t.get("title") or ""); self.artist.set_label(t.get("artist") or ""); self.album.set_label(t.get("album") or "")
-        self.artist.set_visible(bool(t.get("artist"))); self.album.set_visible(bool(t.get("album")))
+        # (always three lines, an empty one last, so that the window is as high for a track that lacks one)
+        lines = ([x for x in (t.get("artist"), t.get("album")) if x] + ["", ""])[:2]
+        self.title.set_label(t.get("title") or ""); self.artist.set_label(lines[0]); self.album.set_label(lines[1])
         self.title.set_tooltip_text("\n".join(x for x in (t.get("title"), t.get("artist"), t.get("album")) if x))
         d = t.get("duration") or 1
         self.seek.set_range(0, d); self.dur.set_label(fmt_time(d))

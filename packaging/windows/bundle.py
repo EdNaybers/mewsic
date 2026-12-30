@@ -38,7 +38,7 @@ GI_NAMESPACES = [("Gtk", "4.0"), ("Gdk", "4.0"), ("GdkWin32", "4.0"), ("Gsk", "4
 GST_PLUGINS = ["coreelements", "playback", "typefindfunctions", "audioconvert", "audioresample", "volume", "audiotestsrc",        # the machinery
                "audioparsers", "flac", "mpg123", "ogg", "vorbis", "opus", "opusparse", "wavpack", "isomp4", "matroska", "wavparse", "aiff", "asf",   # kinds of files
                "id3demux", "apetag", "icydemux",                                                                              # tags in front of or behind the sound
-               "spectrum", "autodetect", "wasapi2", "wasapi", "directsound"]                                                   # what the visualizers hear, and the way out
+               "spectrum", "equalizer", "autodetect", "wasapi2", "wasapi", "directsound"]                                                   # what the visualizers hear, and the way out
 GST_OWN = ["libav"]                             # from the own folder: FFmpeg's decoders (AAC, ALAC, Monkey's Audio, WMA, DSD ...)
 
 PIXBUF_LOADERS = re.compile(r"svg|webp|png|jpeg|gif|bmp|ico|tiff", re.I)

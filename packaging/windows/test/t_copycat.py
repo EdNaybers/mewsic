@@ -105,7 +105,7 @@ for y in range(e):
         rgba += p4[y * stride + x * 3:y * stride + x * 3 + 3] + b"\xff"
 check("a picture with a fourth channel reads the same", C.tone(bytes(rgba), e, e, e * 4, 4) == C.tone(p4, e, e, stride, 3))
 check("an empty picture has no color", C.tone(b"", 0, 0, 0, 3) is None)
-check("the answer has five parts: hue, amount, strength, second hue, its strength", len(tone(lambda x, y: (30, 60, 220))) == 5)
+check("the answer has six parts: hue, amount, strength, second hue, its strength, how much is black", len(tone(lambda x, y: (30, 60, 220))) == 6)
 
 group("the colors of a theme: always dark, always readable")
 GROUNDS = ("bg0", "bg1", "bg2", "bg3", "line")
@@ -131,7 +131,7 @@ for v in C.LEVELS:
                         for a, b, need in C.NEED:
                             least[(a, b)] = min(least.get((a, b), 99), C.contrast(c[a], c[b]))
                         la, ld = C.lch(c["accent_text"]), C.lch(c["dim"])
-                        if la[0] < ld[0] + 0.012 or la[1] < ld[1] + 0.015:
+                        if (la[0] < ld[0] + 0.012 and la[1] < ld[1] + 0.07) or la[1] < ld[1] + 0.015:
                             far.append((v, two, h, am, st, h2, la, ld))
                         for k in ("bg1", "bg3"):        # mud: a ground that is noticeably red-orange, orange, yellow or yellow-green
                             gl, gc, gh = C.lch(c[k])
@@ -155,7 +155,7 @@ check("... and no ground or line is lighter than the ceiling, which is far from 
 check("the least contrast found anywhere: writing 7 or more, dim writing 4 or more, writing in the accent 4.6 or more",
       least[("text", "bg3")] >= 6.95 and least[("dim", "bg3")] >= 3.95 and least[("accent_text", "bg3")] >= 4.55 and least[("accent_text", "bg2")] >= 5.55 and least[("on_fill", "fill")] >= 4.55,
       {f"{a}/{b}": round(x, 2) for (a, b), x in least.items()})
-check("writing in the accent can be told from the dim writing: a little lighter and more colorful", not far, far[:2])
+check("writing in the accent can be told from the dim writing: more colorful and a little lighter, or (a deep red) much more colorful", not far, far[:2])
 check("no mud: no ground is brown, olive or khaki, whatever the cover (no ground has a hue between wine red and pine green, unless it is next to gray)", not mud, mud[:4])
 check("gold, yellow and lime are light enough to be themselves, in what is marked and on the buttons (darker they are tan, mustard and olive)", not pale, pale[:4])
 check("no button is in the stretch between gold and leaf green, where a button is mustard or pea green", not pea, pea[:4])
@@ -234,11 +234,32 @@ check("one color (Prowl, Pounce): ground, accent, writing and buttons all have t
       all(near(hue(dark, k), 264, 10) for k in ("bg1", "bg3", "line", "accent", "accent_text", "fill", "fill2", "dim")) and chroma(dark, "accent2") < 0.02 and L(dark, "accent2") > 0.75
       and C.palette((264, 1.0, 1.0, 30, 1.0)) == dark, [round(hue(dark, k)) for k in ("bg1", "accent", "fill", "dim")])
 PINNED = {((264, 1.0, 1.0), 'dark'): ('#0a142a', '#1a2a4e', '#739efc', '#3a65c7'), ((85, 0.6, 0.7), 'dusk'): ('#2e2c29', '#494641', '#f7c656', '#dbb255'),
-          ((20, 1.0, 1.0), 'dark'): ('#280a0e', '#4b191f', '#ee797b', '#b63943'), ((150, 0.4, 0.5), 'dusk'): ('#253027', '#3c4b3f', '#87ca95', '#82b58c'), (None, 'dark'): ('#141519', '#292c31', '#a7bacd', '#a5acb2')}
+          ((20, 1.0, 1.0), 'dark'): ('#280a0e', '#4b191f', '#fc3650', '#b63943'), ((150, 0.4, 0.5), 'dusk'): ('#253027', '#3c4b3f', '#87ca95', '#82b58c'), (None, 'dark'): ('#141519', '#292c31', '#a7bacd', '#a5acb2')}
 got = {k: tuple(C.palette(k[0], k[1])[c] for c in ("bg1", "bg3", "accent", "fill")) for k in PINNED}
-check("Prowl and Pounce give the colors they gave in 2.3.1 (five covers, written down from it)", got == PINNED, {str(k): v for k, v in got.items() if v != PINNED[k]})
+check("Prowl and Pounce give the colors they gave in 2.3.1 (five covers, written down from it; the red one with the redder red of 2.4)", got == PINNED, {str(k): v for k, v in got.items() if v != PINNED[k]})
 check("a blue cover: deep buttons with light writing; a golden one: bright buttons with dark writing", L(dark, "fill") < 0.6 and L(dark, "on_fill") > 0.9 and L(C.palette((85, 1.0, 1.0)), "fill") > 0.62 and L(C.palette((85, 1.0, 1.0)), "on_fill") < 0.3,
       (round(L(dark, "fill"), 2), round(L(C.palette((85, 1.0, 1.0)), "fill"), 2)))
+
+group("black counts on a red and black cover (2.4)")
+bars = lambda a, b, k: (lambda x, y: a if (y * 7 + x) % 16 < k else b)
+RED, BLACK, INK = (232, 58, 38), (4, 3, 3), (60, 8, 8)
+t = tone(bars(RED, BLACK, 10))
+check("a red and black cover: red, and the share of it that is black", near(t[0], 30) and 0.3 <= t[5] <= 0.45, t)
+check("a red cover without black has none, and a dark maroon is not black", tone(lambda x, y: RED)[5] == 0.0 and tone(bars(RED, INK, 10))[5] < 0.05, (tone(lambda x, y: RED), tone(bars(RED, INK, 10))))
+gray = lambda p: all(chroma(p, k) < 0.018 for k in ("bg0", "bg1", "bg2", "bg3"))
+FOUR_ = [(v, two) for v in ("dark", "dusk") for two in (False, True)]
+check("all four themes: a black ground, and what is highlighted in the cover's red", all(gray(C.palette(t, v, two)) and near(hue(C.palette(t, v, two), "accent"), 30, 6) and near(hue(C.palette(t, v, two), "fill"), 30, 6) for v, two in FOUR_),
+      [C.palette(t, v, two)["accent"] for v, two in FOUR_])
+check("less than a fifth of black, or a faint red: a wine ground, as before", all(not gray(C.palette((25, 1.0, st, None, 0.0, bk), "dark", True)) for st, bk in ((1.0, 0.19), (0.45, 0.6))))
+check("blue, violet and green keep their dark ground, however black the cover", all(C.palette((h, 0.8, 1.0, None, 0.0, 0.8), v, two) == C.palette((h, 0.8, 1.0, None, 0.0, 0.0), v, two) for h in (150, 250, 280, 320) for v, two in FOUR_))
+check("with a second color on the cover, Calico and Tabby show the two colors and not the black", C.palette((20, 1.0, 1.0, 150, 0.6, 0.5), "dark", True) == C.palette((20, 1.0, 1.0, 150, 0.6, 0.0), "dark", True))
+check("a red mark is a red, not a salmon: on black and on wine", chroma(C.palette(t), "accent") > 0.19 and chroma(C.palette((25, 1.0, 1.0)), "accent") > 0.19, (C.palette(t)["accent"], C.palette((25, 1.0, 1.0))["accent"]))
+bad = [(h, st, bk, v, two, C.check(C.palette((h, am, st, None, 0.0, bk), v, two))) for h in list(range(0, 36, 3)) + [346, 353] for am in (0.0, 1.0) for st in (0.5, 0.75, 1.0) for bk in (0.0, 0.2, 1.0) for v, two in FOUR_
+       if C.check(C.palette((h, am, st, None, 0.0, bk), v, two))]
+check("every red, with and without black: every pair that is read together keeps its contrast", not bad, bad[:3])
+leaf, rose = (50, 77, 62), (200, 40, 60)
+t = tone(bars(rose, leaf, 8))
+check("roses with dull green leaves: the green counts as a second color", t[3] is not None and near(t[3], 155, 20), t)
 
 group("no mud")
 gold, orange, lime = C.palette((90, 1.0, 1.0)), C.palette((60, 1.0, 1.0)), C.palette((115, 1.0, 1.0))

@@ -1,17 +1,17 @@
-"""Mewsic's window: header, sidebar, pages, notice strip, player bar, menus and dialogs."""
+"""Mewsic's window: header, sidebar, pages, player bar, menus and dialogs."""
 import os, sys, glob, time, json, random, signal, locale, ctypes, ctypes.util, subprocess
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, plat, themes, loudness, genres, backup, uiscale, place, pin
+from . import config, plat, themes, update, loudness, genres, backup, uiscale, place, pin
 from .core import Core, SMART
 from .art import ArtStore, SOON
 from .perf import Perf
 from .governor import Governor
-from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, NoticeBar, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
-from . import views, widgets, sleepui
+from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
+from . import views, widgets, sleepui, lately, toneui
 from .edges import Edges
 
 # Starting GTK switched this process to the desktop's language. Two things of it do not fit here. Where decimals are written with a comma, the
@@ -40,12 +40,12 @@ class PlayerBar(Gtk.Box):
         # left: what is playing
         left = Gtk.Button(tooltip_text="Open Now Playing: big cover, lyrics and the visualizer"); left.add_css_class("flat"); left.add_css_class("now")
         lb = Gtk.Box(spacing=12)
-        self.cover = Cover(50, "mini", area=None); lb.append(self.cover)
+        self.cover = Cover(self.COVER, "mini", area=None); lb.append(self.cover)        # as high as the bar has room for (see fit)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
         self.title = label("Nothing playing", css="title"); self.sub = label("Pick an album, or press Play for random albums", css=("dim", "small"))
         v.append(self.title); v.append(self.sub); lb.append(v)
         left.set_child(lb); left.connect("clicked", lambda *_: app.nav("now"))
-        lead = Gtk.Box(spacing=6); lead.append(widgets.flex(left, 142, 330)); self.append(lead); self.left = left         # gives way in a small window; so do the seek bar, the volume and the shortcuts
+        lead = Gtk.Box(spacing=6); lead.append(widgets.flex(left, 142, 330)); self.append(widgets.flex(lead, 0, None)); self.left = left         # gives way in a small window; so do the seek bar, the volume and the shortcuts
         widgets.named(left, "Nothing playing"); widgets.described(left, left.get_tooltip_text())
         self.heart = button("heart", css=("flat", "round", "heart"), cb=self._love)
         self.heart.set_valign(Gtk.Align.CENTER); self.heart.set_sensitive(False)
@@ -60,7 +60,7 @@ class PlayerBar(Gtk.Box):
         self.prev = button("prev", tip="Previous track (or back to the start of this one)", css="transport", cb=core.prev, size=18)
         self.play = button("play", tip="Play (Space)", css="play-main", cb=core.toggle, size=20)
         self.next = button("next", tip="Next track (Ctrl+Right)", css="transport", cb=core.next, size=18)
-        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=18)
+        self.leap = button("leap", tip=widgets.LEAP_TIP, css=("transport", "leap"), cb=app.next_album, size=18); app.leap_menu_at(self.leap, above=True)
         self.repeat = button("repeat", tip="Repeat: off, whole queue, this track", css=("toggle", "mode"), cb=self._cycle_repeat)
         for w in (self.shuffle, self.prev, self.play, self.next, self.leap, self.repeat):
             w.set_valign(Gtk.Align.CENTER); tr.append(w)
@@ -99,6 +99,19 @@ class PlayerBar(Gtk.Box):
         self._settle = 3; self._pos_text = None; self._pos_set = -9.0
         self.sync_modes(); self.set_gain(None)
         GLib.timeout_add(250, self._tick)
+
+    COVER, COVER_SMALL, WIDE = 70, 50, 900
+
+    def fit(self, width):
+        """The cover fills the height of the bar. In a small window it is a small one, so that the title keeps its room."""
+        size = self.COVER if width >= self.WIDE else self.COVER_SMALL
+        if size != self.cover.size:
+            self.cover.resize(size)
+            (self.left.remove_css_class if size == self.COVER else self.left.add_css_class)("small")
+            it = self.app.core.current()
+            a = self.app.album_row(it["t"].get("album_id")) if it else None
+            if a:
+                bind_album_cover(self.cover, self.app.art, a)
 
     def _love(self):
         it = self.app.core.current()
@@ -253,7 +266,7 @@ class App(Gtk.Application):
         self._stale = set()         # what the big window was not told while the compact player stood in for it (see set_compact)
         self._gone = False          # the window has closed: nothing more is taken from outside
         self.core = None            # stays so in a second Mewsic, which only hands its files to the first one
-        self._notice_kind = ""
+        self.lately = lately.Log()  # what the paw button lists
         self.history = []
         self._albums = {}
         self.css = None
@@ -299,7 +312,7 @@ class App(Gtk.Application):
     def open_given(self, files, play=True):
         paths = [p for p in (f.get_path() for f in files) if p]
         if len(paths) < len(files):
-            self.core.notify("That is an address on the network or the internet. Mewsic plays files on this computer's drives.", "warn")
+            self.core.notify("That is an address on the network or the internet. Mewsic plays files on this computer's drives.", "warn", line=True)
         if paths:
             self.core.open_files(paths, play=play, on_lists=self.import_playlist_files)
 
@@ -501,7 +514,7 @@ class App(Gtk.Application):
             return
         self._note_place("compact")             # (while it is still there to be asked: the new one comes up at the same place)
         old, self.compact = self.compact, None
-        old.destroy()
+        old.paw.leave(); old.destroy()
         from .compact import CompactWindow
         c = self.compact = CompactWindow(self, pinned=pin.can() and bool(self.core.settings.get("compact_top")))
         c.set_track(self.core.current()); c.set_state(self.core.player.state); c.sync_sleep()
@@ -644,18 +657,17 @@ class App(Gtk.Application):
                 if k in self.pages:
                     self.pages[k].grid.hidden()
             if self.art.bg_left():
-                self.art.stop_ahead(); self._stale.add("covers")
+                self.art.stop_ahead(); self._stale.add("covers"); self.core.over("covers")
             want = pin.can() and bool(self.core.settings.get("compact_top"))
             if self.compact is not None and self.compact.pinned != want:
                 c, self.compact = self.compact, None
-                c.destroy()
+                c.paw.leave(); c.destroy()
             if self.compact is None:
                 from .compact import CompactWindow
                 self.compact = CompactWindow(self, pinned=want)
             c = self.compact
             c.set_track(self.core.current()); c.set_state(self.core.player.state); c.sync_sleep()
             c.set_title(self.win.get_title() or "Mewsic")
-            c.notice.set_reveal_child(False)
             self._note_place("main")
             self._show_compact()
             self._main_aside()
@@ -720,6 +732,29 @@ class App(Gtk.Application):
         pool, what = page.random_source() if page is not None else (None, "")
         self.core.next_album(pool, what)
 
+    def leap_menu_at(self, btn, above=False):
+        """A right-click on the leaping cat (or the menu key while it has the keyboard): which album to go on to."""
+        def show():
+            widgets.Menu(btn, self.leap_entries(), above=above).hold(btn)
+        g = Gtk.GestureClick(button=3)
+        g.connect("pressed", lambda g, *_: (g.set_state(Gtk.EventSequenceState.CLAIMED), show()))
+        btn.add_controller(g)
+        k = Gtk.EventControllerKey()
+        k.connect("key-pressed", lambda _c, kv, _code, st: (kv == Gdk.KEY_Menu or (kv == Gdk.KEY_F10 and bool(st & Gdk.ModifierType.SHIFT_MASK))) and (show() or True))
+        btn.add_controller(k)
+
+    def leap_entries(self):
+        core = self.core
+        e = ["Next album, picked at random"]
+        kin = core.kin_of_playing()
+        for key, icon_ in (("artist", "artist"), ("style", "genre"), ("decade", "clock")):
+            k = kin.get(key)
+            if k:
+                e.append((k["say"], icon_, lambda k=k: core.leap_to(k)))
+        if not kin:
+            e.append(("Start an album first, then this offers more like it", None, lambda: None))
+        return e + [None, ("What the Albums page is set to (as a click does)", "leap", self.next_album)]
+
     def common_key(self, keyval, state, win):
         """Keys that mean the same in the big window and in the compact player. Returns True for one that was dealt with."""
         ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK); alt = bool(state & Gdk.ModifierType.ALT_MASK)
@@ -731,6 +766,8 @@ class App(Gtk.Application):
                    Gdk.KEY_AudioPrev: self.core.prev, Gdk.KEY_AudioStop: self.core.stop}.get(keyval)
             if act:
                 act(); return True
+        if ctrl and not alt and keyval in (Gdk.KEY_l, Gdk.KEY_L):
+            (self.compact.paw if self.compact_on() else self.paw).open(); return True
         if isinstance(win.get_focus(), Gtk.Editable) or isinstance(win.get_focus(), Gtk.Text):
             return False
         if keyval == Gdk.KEY_space:
@@ -800,7 +837,7 @@ class App(Gtk.Application):
         return True
 
     def apply_animations(self):
-        """Fades and slides on or off, for everything GTK animates by itself (hover fades, sliding notices)."""
+        """Fades and slides on or off, for everything GTK animates by itself (hover fades)."""
         Gtk.Settings.get_default().set_property("gtk-enable-animations", bool(self.core.settings.get("animations")))
 
     def _on_governor(self, gov, why):
@@ -831,11 +868,11 @@ class App(Gtk.Application):
         n = self.art.prebuild(rows)
         self._bg_shown = 0.0
         self._bg_total = n
-        self._bg_said = n >= 25         # a handful (a few new albums) is done in a second or two and not worth a notice
+        self._bg_said = n >= 25         # a handful (a few new albums) is done in a second or two and not worth a line
         if n:
             self.perf.note(f"covers: {n} small copies to make in the background")
         if self._bg_said:
-            self.core.notify(f"{self.COVERS_NOTE} {n} covers so the walls open at once. This runs in the background at the lowest priority, about a minute per 1,000 covers.", "quiet")
+            self.core.notify(f"{self.COVERS_NOTE} {n} covers so the walls open at once. This runs in the background at the lowest priority, about a minute per 1,000 covers.", "busy", key="covers")
 
     def _covers_progress(self, done, total):
         """From the helper's thread, once per cover."""
@@ -844,9 +881,9 @@ class App(Gtk.Application):
             GLib.idle_add(lambda: self._covers_done(total) and False)
         elif getattr(self, "_bg_said", False) and now - getattr(self, "_bg_shown", 0.0) > 3.0:
             self._bg_shown = now
-            def show():         # the count only ever replaces its own earlier line: a notice about something else stays until it is dismissed
-                if self.notice.get_reveal_child() and self.notice.text.get_label().startswith(self.COVERS_NOTE):
-                    self.core.notify(f"{self.COVERS_NOTE} covers for the walls: {done} of {total} done (background, lowest priority).", "quiet")
+            def show():
+                if self.lately.under_way("covers"):
+                    self.core.notify(f"{self.COVERS_NOTE} covers for the walls: {done:,} of {total:,} done (background, lowest priority).", "busy", key="covers")
                 return False
             GLib.idle_add(show)
 
@@ -857,11 +894,11 @@ class App(Gtk.Application):
             self.perf.note(f"covers: background run finished, {made} made" + (f", {missed} could not be read" if missed else ""))
             if getattr(self, "_bg_said", False) or missed >= 25:
                 if not missed:
-                    self.core.notify(f"Small copies of all covers are ready ({made} made just now). Walls and lists now only open those.", "quiet")
+                    self.core.notify(f"Small copies of all covers are ready ({made} made just now). Walls and lists now only open those.", "quiet", key="covers")
                 elif made:
-                    self.core.notify(f"Small copies made for {made} covers. {missed} could not be read (the picture is damaged, or its file is not there right now); those are tried again at the next start.", "info")
+                    self.core.notify(f"Small copies made for {made} covers. {missed} could not be read (the picture is damaged, or its file is not there right now); those are tried again at the next start.", "info", key="covers")
                 else:
-                    self.core.notify(f"None of {missed} covers could be read just now. If the music is on a drive that is not connected, they are made at the next start with the drive there.", "warn")
+                    self.core.notify(f"None of {missed} covers could be read just now. If the music is on a drive that is not connected, they are made at the next start with the drive there.", "warn", key="covers")
 
     @staticmethod
     def _screen_scale():
@@ -888,7 +925,7 @@ class App(Gtk.Application):
         """Go on with a change of size in the main area if that is allowed. The first time it is asked about, because it makes files."""
         mode = self.core.settings.get("resizing")
         if mode == "off":
-            self.core.notify("Changing the size of the main area is switched off: Settings, under Look, Larger and smaller.", "info")
+            self.core.notify("Changing the size of the main area is switched off: Settings, under Look, Larger and smaller.", "info", line=True)
         elif mode == "ask":
             from . import asks
             asks.resizing(self, then, parent, int(self._copies_size(zoom, cover) * self._screen_scale()))
@@ -1050,10 +1087,10 @@ class App(Gtk.Application):
         now = widgets.ZOOM[area]
         new = 100 if d == 0 else themes.step(area, now, d)
         if new == now:
-            return self.core.notify(f"{self.AREA_NAME[area]} is at {new}%" + (", its " + ("largest" if d > 0 else "smallest") + " size." if d else " size already."), "ok")
+            return self.core.notify(f"{self.AREA_NAME[area]} is at {new}%" + (", its " + ("largest" if d > 0 else "smallest") + " size." if d else " size already."), "ok", line=True)
         def go():
             self.core.settings.set("zoom_" + area, new)
-            self.core.notify(f"{self.AREA_NAME[area]} at {new}% size.", "ok")
+            self.core.notify(f"{self.AREA_NAME[area]} at {new}% size.", "ok", key="zoom")
         if area == "main":
             self.allow_resize(go, zoom=new)
         else:                       # the side menu has no covers, so there is nothing to make
@@ -1201,6 +1238,7 @@ class App(Gtk.Application):
         logo.append(self.cat); logo.append(wm)
         self.back_btn = button("back", tip="Back (Alt+Left)", css=("flat", "round"), cb=self.back); self.back_btn.set_sensitive(False)
         hb.pack_start(logo); hb.pack_start(self.back_btn)
+        self.paw = lately.Paw(self.lately); hb.pack_start(self.paw)
         self.search = Gtk.SearchEntry(placeholder_text="Search artists, albums, tracks  (Ctrl+F)")
         widgets.named(self.search, "Search the library")
         self.search.set_tooltip_text("Type to search the whole library. Escape clears it.")
@@ -1273,15 +1311,22 @@ class App(Gtk.Application):
         from .nowplaying import NowPlaying
         def lazy(module, cls):
             return lambda: getattr(__import__("mew." + module, fromlist=[cls]), cls)(self)
-        self.pages = Pages(self.stack, {"composers": lazy("composerui", "ComposersPage"), "composer": lazy("composerui", "ComposerPage"), "genres": lazy("genreui", "GenresPage")})
+        self.pages = Pages(self.stack, {"composers": lazy("composerui", "ComposersPage"), "composer": lazy("composerui", "ComposerPage"), "genres": lazy("genreui", "GenresPage"),
+                                         "checkup": lazy("checkup", "CheckupPage")})
         for k, p in {"albums": views.AlbumsPage(self), "artists": views.ArtistsPage(self), "album": views.AlbumPage(self), "artist": views.ArtistPage(self),
                      "list": views.ListPage(self), "queue": views.QueuePage(self), "now": NowPlaying(self)}.items():
             self.pages[k] = p
             self.stack.add_named(p, k)
-        mid.append(self.room)
+        self.say = lately.Say()
+        over = Gtk.Overlay(child=self.room, hexpand=True); over.add_overlay(self.say)      # it lies over the foot of the page: nothing moves for it
+        mid.append(over)
         root.append(mid)
-        self.notice = NoticeBar(); root.append(self.notice)
         self.bar = PlayerBar(self); root.append(self.bar)
+        def follow(*_):
+            s = self.win.get_surface()
+            if s is not None:
+                s.connect("layout", lambda _s, w, _h: GLib.idle_add(lambda: self.bar.fit(self.win.get_width() / uiscale.F) and False))
+        self.win.connect("realize", follow)
         content = self._drop_zone(root)
         self.win.set_child(content)
         self.edges = Edges(self.win, content, title)
@@ -1321,6 +1366,7 @@ class App(Gtk.Application):
     def _wire(self):
         c = self.core
         c.connect("notice", self._on_notice)
+        c.connect("notice-over", lambda _c, key: self.lately.over(key))
         c.connect("track", self._on_track)
         c.connect("state", self._on_state)
         c.connect("gain", lambda _c, plan: (self.bar.set_gain(plan), self.pages["now"].set_gain(plan)))
@@ -1335,17 +1381,23 @@ class App(Gtk.Application):
         c.connect("loved", self._on_loved)
         c.connect("genres", lambda *_: "genres" in self.pages and self.pages["genres"].on_genres())
         c.settings.on_change(self._on_setting)
+        c.open_releases = lambda: self.open_uri(config.RELEASES)
+        self.daily = update.Daily(c)
 
     # ------------------------------------------------------------ events
     def _on_notice(self, _c, text, kind):
-        """'quiet' is for things that happen by themselves in the background: they never push aside a notice still being shown."""
-        if kind == "quiet":
-            if self.notice.get_reveal_child() and self._notice_kind != "quiet":
-                return
-        self._notice_kind = kind
-        self.notice.show(text, "info" if kind == "quiet" else kind, self.core.notice_actions)
-        if self.compact_on():
-            self.compact.notice.show(text, "info" if kind == "quiet" else kind, self.core.notice_actions)
+        """A line for the list behind the paw (lately.py). 'quiet': it happened by itself in the background."""
+        c = self.core
+        asks = any(a[0] == "Yes" for a in c.notice_actions) or c.notice_key == "update"
+        new = self.lately.add(text, kind, c.notice_actions, c.notice_key, asks=asks, worth=c.notice_line)
+        small = self.compact_on()
+        paw = self.compact.paw if small else self.paw
+        if new and kind != "quiet":
+            paw.flash()
+        if c.notice_line and not small and not self.pages["now"].is_fullscreen():
+            self.say.show(text, kind)
+        if new and hasattr(paw, "announce"):          # GTK 4.14: a screen reader reads the line out without moving there
+            paw.announce(text, Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def _on_sleep(self, *_):
         """The sleep timer was set, changed or called off, or it has stopped the music."""
@@ -1444,7 +1496,7 @@ class App(Gtk.Application):
         self.scan_bar.set_fraction(done / total if total else 0)
 
     def _on_setting(self, key, value):
-        if key in ("volume", "leveling_mode", "native_rate") and "now" in self.pages:
+        if key in ("volume", "leveling_mode", "native_rate", "tone_on") and "now" in self.pages:
             self.pages["now"].refresh_chips(probe=key == "native_rate")      # what the chips say depends on these
         if key in ("volume", "shuffle", "repeat") and not plat.WIN and not getattr(self, "_remotes_due", 0):
             # the Linux desktop's media controls show these too (Windows' panel has none of the three); a volume slider being
@@ -1481,7 +1533,7 @@ class App(Gtk.Application):
             if value:
                 self._prebuild_covers()
             else:
-                self.art.stop_ahead()
+                self.art.stop_ahead(); self.core.over("covers")
         elif key in ("leveling_mode", "shuffle", "repeat"):
             if key == "leveling_mode" and value == "off":
                 self.scan_box.set_visible(False)        # measuring stops as well: only leveling uses it
@@ -1791,7 +1843,7 @@ class App(Gtk.Application):
     def save_as_playlist(self, ids, default):
         ids, left = self.core.library_ids(ids)
         if not ids:
-            return self.core.notify("There is nothing to put in a playlist." + left, "info")
+            return self.core.notify("There is nothing to put in a playlist." + left, "info", line=True)
         def make(name):
             pid = self.core.db.create_playlist(name)
             self.fold("lists", False)
@@ -1860,7 +1912,7 @@ class App(Gtk.Application):
             self.core.import_playlists(paths, self._imported)
 
     def _imported(self, good, bad):
-        """Say what came of an import: a line at the bottom, and a window with the tracks that were not found, if any."""
+        """Say what came of an import: a line in Lately, and a window with the tracks that were not found, if any."""
         made = [m for m in good if m["pid"]]
         lines = []
         for m in good:
@@ -1877,7 +1929,7 @@ class App(Gtk.Application):
         head = (f"Imported {len(made)} playlist{'s' if len(made) != 1 else ''}. " if made else "") + " ".join(lines[:3]) + (f" And {len(lines) - 3} more." if len(lines) > 3 else "")
         if missing:
             head += " What was not found is listed in the window that just opened."
-        self.core.notify(" ".join([head.strip()] + bad).strip(), "warn" if bad or missing else "ok")
+        self.core.notify(" ".join([head.strip()] + bad).strip(), "warn" if bad or missing else "ok", key="lists")
         if len(made) == 1 and not missing:
             self.nav("list", kind="playlist", id=made[0]["pid"])
         if missing:
@@ -1930,26 +1982,26 @@ class App(Gtk.Application):
             try:
                 return os.startfile(GLib.filename_from_uri(uri)[0] if uri.startswith("file:") else uri)
             except (OSError, GLib.Error) as e:
-                return self.core.notify(f"That could not be opened: {uri} ({e})", "warn")
+                return self.core.notify(f"That could not be opened: {uri} ({e})", "warn", line=True)
         def done(l, res):
             try:
                 l.launch_finish(res)
             except GLib.Error as e:
-                self.core.notify(f"That could not be opened: {uri}" + (f" ({e.message})" if e.message else ""), "warn")
+                self.core.notify(f"That could not be opened: {uri}" + (f" ({e.message})" if e.message else ""), "warn", line=True)
         Gtk.UriLauncher(uri=uri).launch(self.win, None, done)
 
     def open_folder(self, path, reveal=False):
         """A folder in the file manager; reveal: the folder a file is in."""
         err = plat.open_path(path, reveal)
         if err:
-            self.core.notify(f"That folder could not be opened: {path} ({err})", "warn")
+            self.core.notify(f"That folder could not be opened: {path} ({err})", "warn", line=True)
 
     def open_text(self, name):
         """One of the texts that come with Mewsic."""
         for p in (os.path.join(config.ROOT, name), os.path.join(config.ROOT, name + ".txt"), os.path.join("/usr/share/doc", config.PACKAGE, name)):
             if os.path.isfile(p):
                 return self.open_uri(GLib.filename_to_uri(p))
-        self.core.notify(f"{name} was not found. It is also on {config.HOMEPAGE}", "warn")
+        self.core.notify(f"{name} was not found. It is also on {config.HOMEPAGE}", "warn", line=True)
 
     def add_library_folder(self, path):
         dirs = list(self.core.settings.get("library_dirs") or [])
@@ -1996,7 +2048,9 @@ class App(Gtk.Application):
         note = label((self.core.player.current or {}).get("note") or "Nothing playing", css=("dim", "small"), wrap=True); box.append(note)
         t = self.core.target()
         box.append(label(f"Target loudness: {t:.1f} LUFS" + (" (automatic)" if s.get("leveling_target") == "auto" else "") + ". Change it in Settings.", css=("dim", "small"), wrap=True))
-        pop.set_child(box); open_popover(pop)
+        box.append(Gtk.Separator())
+        box.append(toneui.ToneBox(self))
+        pop.set_child(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, propagate_natural_height=True, max_content_height=max(300, self.win.get_height() - 150))); open_popover(pop)
 
     # ------------------------------------------------------------ filled in by other modules
     def open_settings(self):

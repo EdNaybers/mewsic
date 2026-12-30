@@ -19,6 +19,8 @@ The rules of the second step are fixed, so that whatever the cover, the result i
   - Two colors (Calico, Tabby): the ground is in one color and everything that is highlighted (what is marked, the play
     button, the sliders, the switches, the hearts) is in another, on every cover, as a calico cat is never of one color.
     The cover's own two where it has two; where it has one, that one and a metal that goes with it (see pair()).
+  - Black is a color where it matters: a red and black cover has a black ground and red highlights in all four themes. And
+    a red is shown as red as the ground lets it be read, not as a salmon.
   - A cover with no color to speak of (black and white, gray) gives charcoal and silver, or charcoal and gold in the
     two-color themes. So does no cover at all.
   - Everything is worked out in OKLCH, where equal numbers look equally light whatever the color, and is then checked
@@ -112,6 +114,7 @@ def contrast(a, b):
 
 # ---------------------------------------------------------------- what a cover is like
 BINS = 36          # of the color circle, ten degrees each
+SECOND_LIVELY = 0.040      # how lively a second color must be to count as one (0.045 until 2.3.2: the green of dark leaves fell just short)
 EDGE = 32          # the cover is looked at as this many pixels a side, picked out of its small copy unmixed
 
 
@@ -137,11 +140,13 @@ def _apart(h1, h2):
 
 
 def tone(px, width, height, rowstride, channels):
-    """(hue, amount, strength, second hue, its strength) of a picture's main color, or None for a picture without one.
+    """(hue, amount, strength, second hue, its strength, black) of a picture's main color, or None for a picture without one.
     hue: in degrees around the OKLCH circle (30 red, 90 yellow, 145 green, 265 blue, 330 pink).
     amount: how much of the picture is in that color, 0 (a spot) to 1 (awash with it).
     strength: how lively the color is where it shows, 0 (a cast) to 1 (as strong as colors get).
     second hue: the picture's other clear color, a good way round the circle from the first, or None; with its strength.
+
+    black: how much of the picture is black, 0 to 1.
 
     The main color is the one that the most of the picture has, with these weights: a lively pixel counts for more than
     a faint one; an earth color (brown, tan, beige, skin, sepia) counts only as far as it is stronger than those are;
@@ -150,6 +155,7 @@ def tone(px, width, height, rowstride, channels):
     area = [0.0] * BINS; live = [0.0] * BINS; cs = [0.0] * BINS; ax = [0.0] * BINS; ay = [0.0] * BINS; raw = [0.0] * BINS; count = [0] * BINS
     colored = []                                    # (hue, how much of a color the pixel is) for every pixel that has one
     n = 0
+    night = 0.0                                     # how much of the picture is black: all that is very dark, and dark gray
     for y in range(height):
         row = y * rowstride
         for x in range(width):
@@ -157,6 +163,9 @@ def tone(px, width, height, rowstride, channels):
             L, a, b = rgb_to_oklab(px[i] / 255, px[i + 1] / 255, px[i + 2] / 255)
             n += 1
             C = math.hypot(a, b)
+            if L < 0.32:                                    # black: very dark, and gray rather than a dark color (a maroon is no black)
+                dk = 1.0 if L <= 0.22 else (0.32 - L) / 0.10
+                night += dk if L <= 0.10 else dk * (1 - _ramp(C, 0.035, 0.075))
             if C < 0.022 or L < 0.08 or L > 0.97:           # gray, or so dark or so light that its color is anybody's guess
                 continue
             h = math.degrees(math.atan2(b, a)) % 360
@@ -215,12 +224,12 @@ def tone(px, width, height, rowstride, channels):
     hue2, strength2, top = None, 0.0, 0.0
     for k in peaks(live):
         m = measure(k)
-        if m is None or _apart(m[0], hue) < 55 or m[2] < 0.02 or m[1] < 0.045:
+        if m is None or _apart(m[0], hue) < 55 or m[2] < 0.02 or m[1] < SECOND_LIVELY:
             continue
         if fullest(k) > top and fullest(k) >= 0.065 * fullest(best):
             top = fullest(k)
             hue2, strength2 = m[0], max(0.0, min(1.0, (m[1] - 0.028) / 0.105)) * min(1.0, m[2] / 0.03) ** 0.5
-    return (round(hue, 1), round(amount, 3), round(strength, 3), None if hue2 is None else round(hue2, 1), round(strength2, 3))
+    return (round(hue, 1), round(amount, 3), round(strength, 3), None if hue2 is None else round(hue2, 1), round(strength2, 3), round(night / n, 3))
 
 
 # ---------------------------------------------------------------- the colors of a theme
@@ -291,6 +300,13 @@ def fill_hue(hue):
     return hue
 
 
+def _deep(hue):
+    """How much a highlight of this hue gains from being deeper and fuller: all for the reds (lighter, a red is a salmon
+    or a pink), nothing from orange on (lighter, those are gold) and nothing for the cool colors."""
+    hue %= 360
+    return 1.0 if hue <= 30 or hue >= 350 else _ramp(hue, 44, 30) if hue < 180 else _ramp(hue, 330, 350)
+
+
 def _clear(L, C, hue, grounds, need, step=0.006, stop=0.985):
     """The color (L, C, hue) made lighter, if it must be, until it has this much contrast with every ground."""
     while True:
@@ -310,6 +326,8 @@ GOLDEN = (34.0, YELLOW_ENDS)
 _METAL = ((0, 82), (20, 84), (34, 86), (112, 66), (135, 72), (152, 80), (168, 80), (182, 66), (212, 66), (236, 84), (275, 86), (310, 88), (345, 84), (360, 82))
 _NIGHT = ((0, 232), (34, 232), (60, 250), (85, 262), (112, 272), (360, 272))
 GOLD = (84.0, 0.35)        # ... and the metal that goes with charcoal
+BLACK_ENOUGH = 0.20        # this much of a red cover black (see tone), and black is one of its colors: the ground is black, not wine
+BLACK_CLEAR = 0.50         # ... if its red is at least this strong
 NIGHT_SHOWS = 0.9          # how much of the color it may have a night ground has
 
 
@@ -344,13 +362,15 @@ def pair(t):
                                     first: there the cover counts as having one color.
       the cover has one color       the ground has it and the highlights are a metal that goes with it: gold, or copper.
                                     An orange, golden or yellow cover has its color in the highlights, over a night blue.
+      ... and that color is a red,  black, with the cover's own red in the highlights: a red and black cover is a red and
+      over a good part of black     black window, without a gold that is not on it (black_ground)
       the cover has none (or no     charcoal and gold
       cover)
     The ground of these themes shows its color even where little of the cover has it, as long as the color is a clear
     one: a black cover with a red figure gives a red ground here (and red marks on charcoal in the one-color themes)."""
     if not t:
         return None, GOLD
-    hue, amount, strength, hue2, strength2 = (tuple(t) + (None, 0.0))[:5]
+    hue, amount, strength, hue2, strength2, night = (tuple(t) + (None, 0.0, 0.0)[len(t) - 3:])[:6]
     hue %= 360
     seen = max(amount, (0.5 + 0.5 * amount) * _ramp(strength, 0.10, 0.40))
     if hue2 is not None:
@@ -362,8 +382,21 @@ def pair(t):
         if not carries(hue) and carries(hue2) and not YELLOW_ENDS < hue2 < 140 and (tint_room(hue) < 0.05 or _apart(ground_hue(hue2), ground_hue(hue)) >= 50):
             return (_grounded(hue2), NIGHT_SHOWS), (hue, strength)
     if carries(hue):
+        if black_ground(hue, strength, night):
+            return (_grounded(hue), 0.0, "black"), (hue, strength)
         return (_grounded(hue), seen), (_table(_METAL, hue), 0.28 + 0.22 * strength)
     return (_table(_NIGHT, hue), NIGHT_SHOWS), (hue, strength)
+
+
+def is_red(hue):
+    """From crimson to scarlet: the colors whose dark ground is a wine red or a maroon, not the color itself."""
+    return hue % 360 <= GOLDEN[0] or hue % 360 >= 345
+
+
+def black_ground(hue, strength, night):
+    """Whether a cover of this color and this much black has black for its ground: a clear red with a good part of black.
+    Only the reds: dark blue, violet and green still look like the cover, a dark red is wine or maroon, which it may not have."""
+    return night >= BLACK_ENOUGH and strength >= BLACK_CLEAR and is_red(hue)
 
 
 def palette(t, version="dark", two=False):
@@ -378,6 +411,8 @@ def palette(t, version="dark", two=False):
     else:
         hue, amount, strength = (t[0] % 360, t[1], t[2]) if t else (0.0, 0.0, 0.0)
         ground, mark = ((hue, amount), (hue, strength)) if t else (None, None)
+        if t and black_ground(hue, strength, t[5] if len(t) > 5 else 0.0):
+            ground = (hue, 0.0, "black")
     return _colors(version, ground, mark, two)
 
 
@@ -385,7 +420,8 @@ def _colors(version, ground, mark, two=False):
     """The named colors for a ground of (hue, amount) and highlights of (hue, strength). None for the ground is
     charcoal, None for the highlights is steel and silver."""
     lv = LEVELS[version]
-    hue, amount = ground if ground else (NEUTRAL_HUE, 0.0)
+    black = bool(ground) and len(ground) > 2
+    hue, amount = ground[:2] if ground else (NEUTRAL_HUE, 0.0)
     hg, m = (ground_hue(hue), murk(hue)) if ground else (hue, murk(hue))
     most = tint_room(hue) * lv["tint"]
     least = 0.04 - 0.02 * m                                             # (where a hue turns to mud, the ground starts nearer to gray)
@@ -401,10 +437,14 @@ def _colors(version, ground, mark, two=False):
     # dim writing by its color and by being a little lighter.
     knob, strength = (mark[0] % 360, mark[1]) if mark else (0.0, 0.0)
     vivid, ah = (_vivid(knob, strength), accent_hue(knob)) if mark else (0.035, STEEL_HUE)
-    c["accent"] = _clear((lv["accent"] + _table(_LIFT, ah)) if mark else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
-    La = max(lch(c["accent"])[0], lch(c["dim"])[0] + 0.02)
+    deep = 0.0
+    if mark and (black or (ground and not two and is_red(hue))):
+        deep = _deep(knob) * strength
+    vivid += 0.085 * deep            # on black, and on its own dark red, a red is as red as the cover's: deeper and fuller, no salmon
+    c["accent"] = _clear((lv["accent"] + _table(_LIFT, ah) - 0.085 * deep) if mark else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
+    La = max(lch(c["accent"])[0], lch(c["dim"])[0] + 0.02 - 0.12 * deep)       # (a red is told from gray writing by its color alone)
     c["accent_text"] = _clear(lch(_clear(La, vivid, ah, (c["bg2"],), 5.6))[0], vivid, ah, (c["bg3"],), 4.6)
-    c["on_accent"] = oklch(0.20, min(0.04, vivid), ah)
+    c["on_accent"] = oklch(0.20 - 0.05 * deep, min(0.04, vivid), ah)       # (a deeper mark has darker writing on it)
     c["heart"] = c["accent_text"]
     # the second accent: a quiet silver; in the two-color themes, the ground's own color made light
     if two and ground:

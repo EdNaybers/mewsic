@@ -109,7 +109,7 @@ class GenreDialog:
     def _save(self):
         fam = self._fam()
         if not fam:
-            return self.app.core.notify("Choose a family first, for example Metal or Classical.", "warn")
+            return self.app.core.notify("Choose a family first, for example Metal or Classical.", "warn", line=True)
         sts = self._current()
         self.w.close()
         if self._for_artist():
@@ -222,7 +222,7 @@ class GenresPage(Gtk.Box):
         cands = genres.lookup_candidates(core.db)
         n = len(cands)
         if not n:
-            return core.notify("No artists left to look up. The ... button beside this one can look again for the ones not found before.", "ok")
+            return core.notify("No artists left to look up. The ... button beside this one can look again for the ones not found before.", "ok", line=True)
         late = sum(1 for c in cands if c["late"])
         w, box = self.app.dialog("Look up genres online", 480)
         self._last_look = w
@@ -268,7 +268,7 @@ class GenresPage(Gtk.Box):
     def _decide(self, accept):
         keys = [k for k, c in self.checks.items() if c.get_active() == accept]
         if not keys:
-            return self.app.core.notify("Nothing is ticked." if accept else "Everything is ticked, so there is nothing to discard.", "info")
+            return self.app.core.notify("Nothing is ticked." if accept else "Everything is ticked, so there is nothing to discard.", "info", line=True)
         self.app.core.decide_lookups(keys, accept)
 
     # ---- content

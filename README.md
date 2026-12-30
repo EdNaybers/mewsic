@@ -12,7 +12,7 @@
 - From the whole library, or only from what the wall shows: one genre, one decade, your hearts.
 - Five albums at a time, or any number from 1 to 30.
 - "When the queue ends: add a random album" keeps the music going all day, album after album.
-- **Next album**, the leaping cat beside Next, skips to the next album in the queue, and when there is none it brings one at random: from the whole library, or from the genres you have chosen, or the decade or the hearts the wall shows.
+- **Next album**, the leaping cat beside Next, skips to the next album in the queue, and when there is none it brings one at random: from the whole library, or from the genres you have chosen, or the decade or the hearts the wall shows. Right-click it for another album by the same artist, of the same style, or from the same decade.
 - An artist's page plays that artist's albums in random order, and the queue can reshuffle its albums. Neither breaks an album up.
 - **Random albums** is an auto playlist as well, and you can make your own: random Classical albums, or random albums of anything but Christmas music.
 
@@ -24,7 +24,7 @@ Every theme has its own picture at the foot of the menu. One click changes every
 
 ![The same page in one theme after another](docs/themes.webp)
 
-Four of them have no colors of their own. The **Copycat** themes take them from the cover of the album that plays, and change when the album does. **Prowl** and **Pounce** take one color. **Calico** and **Tabby** always have two, the ground in one and everything highlighted in another: the cover's own two where it has two, and where it has one, that one with gold beside it. The ground is always dark and never brown or olive, and the writing always reads: a golden cover gives gold on charcoal, or gold on night blue.
+Four of them have no colors of their own. The **Copycat** themes take them from the cover of the album that plays, and change when the album does. **Prowl** and **Pounce** take one color. **Calico** and **Tabby** always have two, the ground in one and everything highlighted in another: the cover's own two where it has two, and where it has one, that one with gold beside it. The ground is always dark and never brown or olive, and the writing always reads: a golden cover gives gold on charcoal, or gold on night blue, and a red and black one gives red on black.
 
 ![One window, four albums, one in each of the four: Prowl, Pounce, Calico, Tabby](docs/copycat.webp)
 
@@ -46,14 +46,15 @@ Four of them have no colors of their own. The **Copycat** themes take them from 
 - **Plays what you have**: FLAC, MP3, AAC and ALAC (M4A), Ogg, Opus, WAV, AIFF, WavPack, Monkey's Audio, WMA, DSF, Matroska. Without gaps between songs.
 - **Leaves your files alone**: they are only read. Hearts, genres, playlists and covers live in Mewsic's own index, which backs itself up once a day.
 - **Evens out the loudness** of songs or whole albums, so you can leave the volume where it is. Measured by the broadcast standard, EBU R128.
+- **Tone controls** when you want them: ten bands and eight settings to start from. Switched off, the sound is untouched.
 - **Walls of covers** for albums, artists and composers: a dozen at random, by letter, decade, genre, newest, most played, never played, or everything. Shuffle is there too, for songs.
 - **A queue you can rearrange**: drag a track to another place or press Alt+Up and Alt+Down, with Undo for every change.
 - **A sleep timer**: the music stops by itself after this track, after this album, or after a while.
 - **A compact player**: a small window with the cover and the buttons to play, down in the corner of the screen and on top of other windows if you like. The same queue, the same sound, and nothing else running.
 - **Classical is at home**: composers with one name each, and their pieces gathered into works.
-- **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB.
+- **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB. A check-up lists the albums that still lack a cover, a year or a genre.
 - **Keyboard, media keys and screen readers**: every button has a name. (Screen readers: on Linux so far.)
-- **Quiet**: no account, no statistics, no updates behind your back, nothing left running when you close it.
+- **Quiet**: no account, no statistics, no updates behind your back, no notices that push the page about, nothing left running when you close it.
 
 ## Install
 

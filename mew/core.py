@@ -3,7 +3,7 @@ import os, json, random, time, itertools, threading
 import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GObject, GLib, Gst
-from . import config, plat, loudness, backup, genres, opened
+from . import config, plat, loudness, backup, genres, opened, tone
 from .db import Database, SCHEMA_VER
 from .scanner import Scanner
 from .player import Player
@@ -34,7 +34,7 @@ def in_words(seconds, about=False):
 
 class Core(GObject.GObject):
     __gsignals__ = {
-        "notice": (GObject.SignalFlags.RUN_FIRST, None, (str, str)),
+        "notice": (GObject.SignalFlags.RUN_FIRST, None, (str, str)), "notice-over": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         "track": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
         "state": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         "queue": (GObject.SignalFlags.RUN_FIRST, None, ()),
@@ -112,7 +112,7 @@ class Core(GObject.GObject):
         if self.perf is not None:
             self.perf.note(text)
 
-    notice_actions = ()
+    notice_actions, notice_key, notice_line = (), "", False
 
     def _settings_check(self):
         """What to tell the user when the settings did not come from the settings file as it should be: "" when all is well.
@@ -148,11 +148,22 @@ class Core(GObject.GObject):
                 print("settings:", e)
         return note
 
-    def notify(self, text, kind="info", actions=()):
-        """The line at the bottom of the window. actions: [(label, what to do)], small buttons in it such as Undo."""
-        self.notice_actions = actions
+    def notify(self, text, kind="info", actions=(), key="", line=False):
+        """One line about what has been done, what is under way or what could not be done. The windows keep the last few of
+        them behind the paw button (lately.py).
+        kind: ok, info, warn (a problem), busy (under way), quiet (happened by itself in the background).
+        actions: [(label, what to do, whether it still can be done)], small buttons beside the line such as Undo; the third
+          is a function, and a button for which it says no is not shown any more.
+        key: what is under way. The next line with the same key takes the place of the one that said so.
+        line: the answer to a press that could not do anything: the big window also shows it for a few seconds."""
+        self.notice_actions, self.notice_key, self.notice_line = actions, key, line
         self.emit("notice", text, kind)
-        self.notice_actions = ()
+        self.notice_actions, self.notice_key, self.notice_line = (), "", False
+        return False
+
+    def over(self, key):
+        """What was under way under this key has ended and there is nothing to say about it."""
+        self.emit("notice-over", key)
         return False
 
     def target(self):
@@ -196,15 +207,21 @@ class Core(GObject.GObject):
         return self._undo[-1]["what"] if self._undo else ""
 
     def undo_offer(self):
-        """The Undo button for the notice about an edit of the queue."""
-        return [("Undo", self.undo)]
+        """The Undo button for the line about an edit of the queue that was just made. It is there for as long as that edit is
+        the last one: an older line's button would take back something else than the line says."""
+        rec = self._undo[-1] if self._undo else None
+        return [("Undo", self.undo, lambda: rec is not None and bool(self._undo) and self._undo[-1] is rec)]
+
+    def _sleep_offer(self):
+        z = self.sleep
+        return [("Turn it off", self.cancel_sleep, lambda: self.sleep is z and z is not None)]
 
     def undo(self):
         """Take back the last edit of the queue that was made by hand: a move, a removal, an addition, Clear, a one-time
         shuffle. What plays goes on playing. Whatever came into the queue after that edit stays in it, right behind the
         track it follows now."""
         if not self._undo:
-            return self.notify("There is nothing to undo in the queue.", "info")
+            return self.notify("There is nothing to undo in the queue.", "info", line=True)
         u = self._undo.pop()
         added = u["added"]
         pool = {i["qid"]: i for i in u["items"]}
@@ -386,7 +403,7 @@ class Core(GObject.GObject):
         ci = self.shown_index(self.cur)
         head, tail = base[:ci + 1], base[ci + 1:]
         if len(tail) < 2:
-            return self.notify("There is nothing to shuffle: fewer than two tracks are still to come in the queue.", "info")
+            return self.notify("There is nothing to shuffle: fewer than two tracks are still to come in the queue.", "info", line=True)
         keep = lambda: self._keep_for_undo("the shuffle of the albums still to come" if by_album else "the shuffle of the tracks still to come", mode=True)
         if by_album:
             groups, seen = [], {}
@@ -399,7 +416,7 @@ class Core(GObject.GObject):
             first = [seen[now]] if now in seen else []
             rest = [g for g in groups if not first or g is not first[0]]
             if len(rest) < 2:
-                return self.notify("There is nothing to shuffle: fewer than two other albums are still to come in the queue.", "info")
+                return self.notify("There is nothing to shuffle: fewer than two other albums are still to come in the queue.", "info", line=True)
             keep()
             random.shuffle(rest)
             tail = [it for g in first + rest for it in sorted(g, key=lambda x: (x["t"].get("discno") or 0, x["t"].get("trackno") or 0))]
@@ -461,7 +478,7 @@ class Core(GObject.GObject):
         it["t"] = t
         mode = self.settings.get("leveling_mode")
         as_album = mode == "album" or (mode == "auto" and self._album_context(it))
-        p = loudness.plan(self.db, t, mode, self.target(), self.settings.get("leveling_prevent_clip"), self.settings.get("dynamics"), as_album)
+        p = loudness.plan(self.db, t, mode, self.target(), self.settings.get("leveling_prevent_clip"), self.settings.get("dynamics"), as_album, tone.room(self.settings))
         p.update(uri=Gst.filename_to_uri(t["path"]), qid=it["qid"], track=t)
         if p.get("pending") or p.get("open_end"):       # not measured yet, or measured before 2.1.1: its last moments still to be looked at
             self.loud.prioritize([t if t.get("outside") else t["id"]])
@@ -525,7 +542,7 @@ class Core(GObject.GObject):
 
     def toggle(self):
         st = self.player.state
-        if st == "playing":
+        if st == "playing" or (st == "stopped" and self.player.starting):
             self.player.pause()
         elif st == "paused":
             self.player.resume()
@@ -544,7 +561,7 @@ class Core(GObject.GObject):
         if nxt:
             self.play_qid(nxt[0])
         else:
-            self.notify("That was the last track in the queue", "info")
+            self.notify("That was the last track in the queue", "info", line=True)
 
     def _album_of(self, t):
         """What a track belongs to when the queue is stepped through album by album: its album. (A file from outside the
@@ -590,7 +607,7 @@ class Core(GObject.GObject):
                     break
         if not tracks:
             return self.notify((f"Next album: there is no other album among {what}. What it picks from is what the Albums page is set to." if pool is not None
-                                else "Next album: there is no other album in the library to go on to."), "warn")
+                                else "Next album: there is no other album in the library to go on to."), "warn", line=True)
         if not self.items:
             self.set_queue(tracks)
         else:
@@ -608,6 +625,78 @@ class Core(GObject.GObject):
             self._changed()
             self.play_qid(qids[0])
         self.notify(f"Next album: {album['title']} by {album['artist']}, picked at random" + (f" from {what}" if what else "") + " and added to the queue", "info")
+
+    # ---- another album like the one that plays (a right-click on the leaping cat)
+    def kin_of_playing(self):
+        """What the album that plays has in common with others: {'artist' | 'style' | 'decade': {'say': the menu's words,
+        'what': where the pick comes from, in words, 'find': gives the albums}}. Only what there are other albums for."""
+        it = self.current()
+        a = self.db.album(it["t"].get("album_id")) if it is not None and not it["t"].get("outside") and it["t"].get("album_id") else None
+        if not a:
+            return {}
+        out = {}
+        def add(key, say, what, find):
+            if any(r["id"] != a["id"] and r.get("ntracks") for r in find()):
+                out[key] = {"say": say, "what": what, "find": find}
+        if a.get("artist"):
+            add("artist", f"Another by {a['artist']}", f"the albums by {a['artist']}", lambda: self.db.albums(artist=a["artist"]))
+        styles, fam = [s for s in (a.get("styles") or "").split("; ") if s], a.get("family") or ""
+        if styles or fam:
+            names = styles or [fam]
+            def alike():
+                rows = {}
+                for s in names:
+                    for r in (self.db.albums(style=s) if styles else self.db.albums(family=fam)):
+                        rows[r["id"]] = r
+                return list(rows.values())
+            words = ", ".join(names[:2]) + (" ..." if len(names) > 2 else "")
+            add("style", f"The same style: {words}", f"the albums in {' or '.join(names[:3])}" + (" and the like" if len(names) > 3 else ""), alike)
+        y = a.get("year") or 0
+        if y >= 1000:
+            d = y // 10 * 10
+            add("decade", f"The same decade: the {d}s", f"the albums of the {d}s", lambda: self.db.albums(decade=d))
+        return out
+
+    def leap_to(self, kin):
+        """Play another album of this kind now. It goes in behind the album that plays, and the queue goes on after it."""
+        cur = self.current()
+        now = cur["t"].get("album_id") if cur else None
+        have = {i["t"].get("album_id") for i in self.items}
+        rows = [r for r in kin["find"]() if r.get("ntracks") and r["id"] != now]
+        fresh = [r for r in rows if r["id"] not in have] or rows
+        random.shuffle(fresh)
+        for a in fresh[:6]:
+            tracks = self.db.album_tracks(a["id"])
+            if tracks:
+                break
+        else:
+            return self.notify(f"Next album: there is no other album among {kin['what']}.", "warn", line=True)
+        self._keep_for_undo(f"adding the album {a['title']}")
+        new = self._wrap(tracks)
+        for i in new:
+            i["auto"] = True
+        qids = [i["qid"] for i in new]
+        by = {i["qid"]: i for i in self.items}
+        def after(seq):
+            """The place behind the album that plays, in a list of entries: behind its last track that follows without a break."""
+            p = seq.index(self.cur) if self.cur in seq else len(seq) - 1
+            here = self._album_of(by[seq[p]]["t"]) if seq else None
+            while p + 1 < len(seq) and self._album_of(by[seq[p + 1]]["t"]) == here:
+                p += 1
+            return p + 1
+        own = [i["qid"] for i in self.items]
+        at = after(own)
+        if self.settings.get("shuffle") and self.cur in self.order:
+            random.shuffle(qids)
+            p = self.order.index(self.cur) + 1
+        else:
+            p = after(self.order)
+        self.items[at:at] = new
+        self.order[p:p] = qids
+        self._undo[-1]["added"] = set(qids)
+        self._changed()
+        self.play_qid(qids[0])
+        self.notify(f"Next album: {a['title']} by {a['artist']}, picked at random from {kin['what']}", "info", self.undo_offer())
 
     def _order_step(self, d):
         if self.cur not in self.order:
@@ -644,7 +733,7 @@ class Core(GObject.GObject):
         if mode not in ("track", "album", "time"):
             return False
         if mode != "time" and self.current() is None:
-            return self.notify("Sleep timer: nothing is playing, so there is no track to wait for. Start some music first, or choose a time instead.", "info")
+            return self.notify("Sleep timer: nothing is playing, so there is no track to wait for. Start some music first, or choose a time instead.", "info", line=True)
         self._sleep_drop()
         if mode == "time":
             secs = max(1.0, float(minutes) * 60.0)
@@ -657,7 +746,7 @@ class Core(GObject.GObject):
         self.emit("sleep")
         on = [x for x, k in (("Repeat", self.settings.get("repeat") != "off"), ("Keep going", self.settings.get("endless") != "off")) if k]
         self.notify("Sleep timer: " + self.sleep_said() + (f" {' and '.join(on)} {'are' if len(on) > 1 else 'is'} on, and the music stops there all the same." if on else ""),
-                    "ok", [("Turn it off", self.cancel_sleep)])
+                    "ok", self._sleep_offer())
         return True
 
     def cancel_sleep(self, quiet=False):
@@ -762,7 +851,7 @@ class Core(GObject.GObject):
             self.sleep = {"mode": "track"}
             self._sleep_applies()
             self.emit("sleep")
-            self.notify("Sleep timer: the time is up, and " + self.sleep_said(), "ok", [("Turn it off", self.cancel_sleep)])
+            self.notify("Sleep timer: the time is up, and " + self.sleep_said(), "ok", self._sleep_offer())
         else:
             z["fading"] = max(0.05, z["at"] - time.monotonic())
             self._sleep_fader = GLib.timeout_add(50, self._sleep_fade_step)
@@ -880,8 +969,8 @@ class Core(GObject.GObject):
             # It is not the file: the next one would fail the same way. The queue stays where it is, whichever kind of output it is.
             if self.player.exclusive:
                 return self.notify(f"Nothing can play right now: the sound card does not take the sound ({message.rstrip('. ')}). Exclusive output needs the card to itself and connected: "
-                                   "is another app playing sound, or is the device unplugged? Press Play again when it is free, or switch the output back in Settings.", "warn")
-            return self.notify(f"Nothing can play right now: {'Windows sound' if plat.WIN else 'the sound system (PipeWire or PulseAudio)'} does not take the sound ({message.rstrip('. ')}). Press Play again when it is back, or pick another output in Settings.", "warn")
+                                   "is another app playing sound, or is the device unplugged? Press Play again when it is free, or switch the output back in Settings.", "warn", line=True)
+            return self.notify(f"Nothing can play right now: {'Windows sound' if plat.WIN else 'the sound system (PipeWire or PulseAudio)'} does not take the sound ({message.rstrip('. ')}). Press Play again when it is back, or pick another output in Settings.", "warn", line=True)
         name = (plan or {}).get("track", {}).get("title", "this track")
         hint = " Exclusive output needs the sound card to itself: is another app playing sound? You can switch the output back in Settings." if self.player.exclusive else ""
         self.notify(f"Could not play {name}: {message}{hint}", "warn")
@@ -926,7 +1015,10 @@ class Core(GObject.GObject):
             GLib.idle_add(lambda: self.few_soon() and False)
         if key == "library_dirs" and isinstance(value, list):
             self.db.set_meta("library_dirs", value)         # see _settings_check
-        if key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics"):
+        if key in ("tone_on", "tone_bands"):
+            if key == "tone_on" or self.settings.get("tone_on"):
+                self.player.tone_changed()
+        if key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics", "tone_on", "tone_bands"):
             self.player.set_float_path(self.settings.get("leveling_mode") != "off")
             it = self.current()
             if it and self.player.state in ("playing", "paused"):
@@ -998,7 +1090,7 @@ class Core(GObject.GObject):
     def play_random_albums(self, n=None, append=False):
         albums, tracks = self.random_album_tracks(n)
         if not tracks:
-            return self.notify("No albums in the library yet. Add your music folder in Settings.", "warn")
+            return self.notify("No albums in the library yet. Add your music folder in Settings.", "warn", line=True)
         if append:                          # (kept as it is before Shuffle is touched, so that undoing brings that back too)
             self._keep_for_undo(f"adding {len(albums)} random album{'s' if len(albums) != 1 else ''} to the queue", mode=True)
         if self.settings.get("shuffle"):    # whole albums in order is the point here; what is queued already keeps the order it has now
@@ -1019,7 +1111,7 @@ class Core(GObject.GObject):
         random.shuffle(albums)
         tracks = [t for a in albums for t in self.db.album_tracks(a["id"])]
         if not tracks:
-            return self.notify("No albums to play here.", "warn")
+            return self.notify("No albums to play here.", "warn", line=True)
         if self.settings.get("shuffle"):  # whole albums in order is the point here
             self.settings.set("shuffle", False)
         self.set_queue(tracks)
@@ -1029,7 +1121,7 @@ class Core(GObject.GObject):
         """Random albums out of a given set (the album wall while a filter is on), each in track order."""
         albums = [a for a in albums if a.get("ntracks")]
         if not albums:
-            return self.notify("No albums to pick from here.", "warn")
+            return self.notify("No albums to pick from here.", "warn", line=True)
         pick = random.sample(albums, min(len(albums), self.settings.get("random_album_count")))
         tracks = [t for a in pick for t in self.db.album_tracks(a["id"])]
         if self.settings.get("shuffle"):
@@ -1040,7 +1132,7 @@ class Core(GObject.GObject):
     # ------------------------------------------------------------ hearts
     def set_loved(self, kind, id_, on, quiet=False):
         if isinstance(id_, str) or (kind == "track" and id_ < 0):
-            return self.notify("This file is not in your library, so it cannot be given a heart. Add its folder under Settings, Music library, if you want to keep it here.", "info")
+            return self.notify("This file is not in your library, so it cannot be given a heart. Add its folder under Settings, Music library, if you want to keep it here.", "info", line=True)
         at = self.db.set_loved(kind, id_, on)
         if kind == "track":
             for it in self.items:
@@ -1113,12 +1205,12 @@ class Core(GObject.GObject):
         if only_late:
             cands = [c for c in cands if c["late"]]
         if not cands:
-            return self.notify("No artists left to look up. Use 'Look again for the ones not found' on the Genres page to retry earlier misses.", "ok")
+            return self.notify("No artists left to look up. Use 'Look again for the ones not found' on the Genres page to retry earlier misses.", "ok", line=True)
         left = len(cands)
         cands = cands[:limit] if limit else cands
         self._run_lookup(cands)
         self.notify(f"Looking up genres for {len(cands)} artist{'s' if len(cands) != 1 else ''}" + (f" of the {left}" if left > len(cands) else "") + f" at MusicBrainz, about {genres.lookup_minutes(len(cands))} min at their limit of one request a second. "
-                    "If MusicBrainz is busy, Mewsic waits and tries those artists again. Keep using Mewsic meanwhile; nothing is saved until you review the results on the Genres page.", "busy")
+                    "If MusicBrainz is busy, Mewsic waits and tries those artists again. Keep using Mewsic meanwhile; nothing is saved until you review the results on the Genres page.", "busy", key="genres")
 
     def _run_lookup(self, cands, quiet=False):
         from . import genrelookup
@@ -1150,14 +1242,14 @@ class Core(GObject.GObject):
     def stop_genre_lookup(self):
         if self.lookup and self.lookup.running:
             self.lookup.stop.set()
-            self.notify("Stopping the genre lookup after the current artist...", "busy")
+            self.notify("Stopping the genre lookup after the current artist...", "busy", key="genres")
 
     def _lookup_progress(self, i, n, name, note=""):
         self.lookup_at = (i, n, name)
         if note != self.lookup_note:
             self.lookup_note = note
             if note.startswith("MusicBrainz") and not self._lookup_quiet:
-                self.notify(f"{note}. {i} of {n} artists are done. Nothing is needed from you.", "busy")
+                self.notify(f"{note}. {i} of {n} artists are done. Nothing is needed from you.", "busy", key="genres")
         self.emit("genres")
         return False
 
@@ -1177,7 +1269,7 @@ class Core(GObject.GObject):
         late = f" {s['again']} of them answered only on a later try." if s["again"] else ""
         busy = (f" MusicBrainz stayed too busy for {s['failed']} artist{'s' if s['failed'] != 1 else ''}, even after three more tries over several minutes. They stay on the list and come first next time." if s.get("busy") else
                 (f" {s['failed']} failed." if s["failed"] and not s["error"] else ""))
-        self.notify(f"{head}: {s['asked']} of {s['total']} artists asked, {s['found']} found, {s['unsure']} found but unsure, {s['none']} not listed there.{late}{busy}{why}{review}", "warn" if s["error"] or s.get("busy") else "ok")
+        self.notify(f"{head}: {s['asked']} of {s['total']} artists asked, {s['found']} found, {s['unsure']} found but unsure, {s['none']} not listed there.{late}{busy}{why}{review}", "warn" if s["error"] or s.get("busy") else "ok", key="genres")
         self.emit("genres")
         return False
 
@@ -1208,7 +1300,7 @@ class Core(GObject.GObject):
         self._backup_job = True
         d = self.backup_folder()
         if not quiet:
-            self.notify("Making a backup of Mewsic's index and settings...", "busy")
+            self.notify("Making a backup of Mewsic's index and settings...", "busy", key="backup")
         def work():
             try:
                 r, err = backup.make(d, label), None
@@ -1218,9 +1310,9 @@ class Core(GObject.GObject):
             def fin():
                 self._backup_job = False
                 if err:
-                    self.notify(f"The backup could not be made: {err}. Folder: {d}", "warn")
+                    self.notify(f"The backup could not be made: {err}. Folder: {d}", "warn", key="backup")
                 elif not quiet:
-                    self.notify(f"Backup made: {r['tracks']} tracks, {r['measured']} loudness measurements, {backup.fmt_size(r['size'])}, in {d}", "ok")
+                    self.notify(f"Backup made: {r['tracks']} tracks, {r['measured']} loudness measurements, {backup.fmt_size(r['size'])}, in {d}", "ok", key="backup")
                 else:
                     print(f"backup: {r['name']} ({backup.fmt_size(r['size'])}, {r['seconds']} s)")
                 self.emit("backup")
@@ -1289,12 +1381,12 @@ class Core(GObject.GObject):
         stays behind them) or dropped on the window (play=False: they go to the end of the queue). on_lists: takes the playlist files
         that were dropped; opened ones are simply played."""
         self._opening += 1
-        self.notify("Opening what you gave Mewsic..." if play else "Looking at what was dropped...", "busy")
+        self.notify("Opening what you gave Mewsic..." if play else "Looking at what was dropped...", "busy", key="open")
         def work():
             res = {"tracks": [], "lists": [], "other": 0, "bad": [], "lost": 0, "error": None}
             try:
                 files, lists, res["other"], _folders = opened.collect(paths)
-                tell = lambda n, of: GLib.idle_add(self.notify, f"Reading the files: {n} of {of}...", "busy")
+                tell = lambda n, of: GLib.idle_add(self.notify, f"Reading the files: {n} of {of}...", "busy", (), "open")
                 res["tracks"] = opened.in_order(self._tracks_for(files, tell))
                 if play or on_lists is None:
                     from . import plfiles
@@ -1323,13 +1415,14 @@ class Core(GObject.GObject):
         self._opening -= 1
         tracks, lists = res["tracks"], res["lists"]
         if res["error"]:
-            return self.notify(f"That could not be opened: {res['error']}", "warn")
+            return self.notify(f"That could not be opened: {res['error']}", "warn", key="open", line=True)
         rest = " ".join(res["bad"] + ([f"{res['lost']} track{'s' if res['lost'] != 1 else ''} of the playlist could not be found."] if res["lost"] else [])
                         + ([f"{res['other']} other file{'s were' if res['other'] != 1 else ' was'} not music and left alone."] if res["other"] else []))
         if not tracks:
             if lists:
+                self.over("open")
                 return on_lists(lists)
-            return self.notify(rest if res["bad"] else ("None of the tracks in that playlist could be found." if res["lost"] else "There was no music in that. Mewsic plays FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, WavPack, APE, WMA and DSF files."), "warn")
+            return self.notify(rest if res["bad"] else ("None of the tracks in that playlist could be found." if res["lost"] else "There was no music in that. Mewsic plays FLAC, MP3, Ogg, Opus, M4A, WAV, AIFF, WavPack, APE, WMA and DSF files."), "warn", key="open", line=True)
         name = tracks[0].get("title") or os.path.basename(tracks[0]["path"])
         n, out = len(tracks), sum(1 for t in tracks if t.get("outside"))
         idle = self.cur is None and self.player.state == "stopped"
@@ -1346,7 +1439,7 @@ class Core(GObject.GObject):
             said = f"Added {name}" + (f" and {n - 1} more tracks" if n > 1 else "") + (" and started playing." if idle and not had else " to the end of the queue.")
         if out:
             said += (" It is" if n == 1 else (" They are" if out == n else f" {out} of them are")) + " not in your library, so Mewsic plays " + ("it" if out == 1 else "them") + " from where " + ("it is" if out == 1 else "they are") + " and does not add " + ("it." if out == 1 else "them.")
-        self.notify(said + (" " + rest if rest else ""), "warn" if res["bad"] or res["lost"] else "ok", self.undo_offer())
+        self.notify(said + (" " + rest if rest else ""), "warn" if res["bad"] or res["lost"] else "ok", self.undo_offer(), key="open")
         if lists:
             on_lists(lists)
         return False
@@ -1371,7 +1464,7 @@ class Core(GObject.GObject):
         p = self.db.playlist(pid)
         ids, left = self.library_ids(ids)
         if not p or not ids:
-            return self.notify("Nothing was added." + left, "info")
+            return self.notify("Nothing was added." + left, "info", line=True)
         name, tracks = p["name"], lambda n: f"{n:,} track{'s' if n != 1 else ''}"
         one = (self.db.track(ids[0]) or {}).get("title") if len(ids) == 1 else None         # a single track is named: the next one may be playing by now
         old = self.db.playlist_track_ids(pid)
@@ -1380,14 +1473,16 @@ class Core(GObject.GObject):
         self.used_playlist(pid)
         if not new:
             return self.notify(f"{one or ('This track' if len(ids) == 1 else 'All ' + tracks(len(ids)))} {'is' if len(ids) == 1 else 'are'} in the playlist {name} already.", "info",
-                               ([("Take it out", lambda: self.drop_from_playlist(pid, ids[0]))] if len(ids) == 1 else []) + [("Add again", lambda: self.add_to_playlist(pid, ids, True))])
+                               ([("Take it out", lambda: self.drop_from_playlist(pid, ids[0]), lambda: ids[0] in self.db.playlist_track_ids(pid))] if len(ids) == 1 else []) +
+                               [("Add again", lambda: self.add_to_playlist(pid, ids, True), lambda: bool(self.db.playlist(pid)))], line=True)
         start = self.db.add_to_playlist(pid, new)
         self.emit("playlists")
         def undo():
             self.db.take_from_playlist(pid, start, new)
             self.emit("playlists"); self.notify(f"Taken out of the playlist {name} again: {tracks(len(new))}.", "ok")
         there = len(set(ids)) - len(new) if not again else 0
-        self.notify((f"{one}: added to the playlist {name}, now {tracks(len(old) + 1)}." if one else f"Added {tracks(len(new))} to the playlist {name}.") + (f" The other {there:,} {'was' if there == 1 else 'were'} in it already." if there else "") + left, "ok", [("Undo", undo)])
+        self.notify((f"{one}: added to the playlist {name}, now {tracks(len(old) + 1)}." if one else f"Added {tracks(len(new))} to the playlist {name}.") + (f" The other {there:,} {'was' if there == 1 else 'were'} in it already." if there else "") + left, "ok",
+                    [("Undo", undo, lambda: self.db.playlist_track_ids(pid)[len(old):] == list(new))])
 
     def drop_from_playlist(self, pid, tid):
         """Take one track out of a playlist, wherever it stands in it, with a way back."""
@@ -1401,15 +1496,16 @@ class Core(GObject.GObject):
         name = (self.db.track(tid) or {}).get("title") or "The track"
         def undo():
             if not self.db.playlist(pid):
-                return self.notify(f"The playlist {p['name']} is not there any more.", "info")
+                return self.notify(f"The playlist {p['name']} is not there any more.", "info", line=True)
             if self.db.playlist_track_ids(pid) != new:              # changed since: put it back at the end instead of undoing that too
                 return self.add_to_playlist(pid, [tid])
             put(old); self.notify(f"{name} is back in the playlist {p['name']}.", "ok")
-        self.notify(f"{name}: taken out of the playlist {p['name']}, now {len(new):,} track{'s' if len(new) != 1 else ''}.", "ok", [("Undo", undo)])
+        self.notify(f"{name}: taken out of the playlist {p['name']}, now {len(new):,} track{'s' if len(new) != 1 else ''}.", "ok",
+                    [("Undo", undo, lambda: bool(self.db.playlist(pid)) and tid not in self.db.playlist_track_ids(pid))])
 
     def import_playlists(self, paths, done):
         """Read playlist files and save each as a playlist. done(results, problems) runs in the window's thread."""
-        self.notify("Reading the playlist" + ("s" if len(paths) != 1 else "") + " and finding the tracks in your library...", "busy")
+        self.notify("Reading the playlist" + ("s" if len(paths) != 1 else "") + " and finding the tracks in your library...", "busy", key="lists")
         def work():
             from . import plfiles
             good, bad = [], []
@@ -1446,25 +1542,25 @@ class Core(GObject.GObject):
     def rescan(self, quiet=False, forget_missing=False):
         dirs = self.settings.get("library_dirs") or []
         if not dirs:
-            return self.notify("No music folder set yet. Open Settings and add one.", "warn")
+            return self.notify("No music folder set yet. Open Settings and add one.", "warn", line=True)
         if self.scanner.running:
             if forget_missing:      # said, because the user has just agreed to something that now does not happen
-                self.notify("The library is being checked right now. Press Forget missing tracks again when that has finished.", "info")
+                self.notify("The library is being checked right now. Press Forget missing tracks again when that has finished.", "info", line=True)
             return
         def done(s):
             def fin():
                 if s.get("error") == "stopped":
-                    return False
+                    return self.over("scan")
                 self._drive_trouble = bool(s.get("held") or s.get("missing_dirs") or s.get("unread"))
                 if s.get("error"):
-                    self.notify(f"Library scan stopped: {s['error']}", "warn")
+                    self.notify(f"Library scan stopped: {s['error']}", "warn", key="scan")
                 else:
                     miss = f" Not found right now: {', '.join(s['missing_dirs'])}." if s.get("missing_dirs") else ""
                     if s["added"] or s["changed"] or s["removed"] or not quiet or miss:
                         todo = self.db.loudness_left(loudness.SCAN_VER)
                         more = f" Measuring the loudness of {todo} tracks now, in the background (progress is at the bottom of the sidebar)." if todo > 20 and loudness.FFMPEG and self.settings.get("leveling_mode") != "off" else ""
                         n_ = lambda n, what: f"{n:,} {what}{'' if n == 1 else 's'}"
-                        self.notify(f"Library checked: {n_(s['total'], 'track')} in {n_(s['albums'], 'album')} ({s['added']:,} new, {s['changed']:,} changed, {s['removed']:,} gone).{miss}{more}", "warn" if miss else "ok")
+                        self.notify(f"Library checked: {n_(s['total'], 'track')} in {n_(s['albums'], 'album')} ({s['added']:,} new, {s['changed']:,} changed, {s['removed']:,} gone).{miss}{more}", "warn" if miss else "ok", key="scan")
                     if s.get("held"):
                         e = s.get("held_empty") or []
                         why = (f"The folder {e[0]} holds no music right now" if len(e) == 1 else f"{len(e)} music folders, {e[0]} among them, hold no music right now") if e else "That is a large part of a music folder"
@@ -1490,8 +1586,8 @@ class Core(GObject.GObject):
                 return False
             GLib.idle_add(fin)
         if not quiet:
-            self.notify("Checking your music folders...", "busy")
-        self.scanner.start(dirs, progress=(lambda t: GLib.idle_add(self.notify, t, "busy")) if not quiet else None, done=done, force=forget_missing)
+            self.notify("Checking your music folders...", "busy", key="scan")
+        self.scanner.start(dirs, progress=(lambda t: GLib.idle_add(self.notify, t, "busy", (), "scan")) if not quiet else None, done=done, force=forget_missing)
 
     def start_loudness(self):
         """Measure what has not been measured. Only leveling uses the results, so while that is off nothing is read for it."""

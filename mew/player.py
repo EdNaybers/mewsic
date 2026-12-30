@@ -12,7 +12,7 @@ import gi
 gi.require_version("Gst", "1.0")
 gi.require_version("GstController", "1.0")
 from gi.repository import Gst, GstController, GObject, GLib
-from . import config, plat
+from . import config, plat, tone
 
 Gst.init(None)
 SEC = Gst.SECOND
@@ -255,6 +255,8 @@ class Player(GObject.GObject):
         super().__init__()
         self.settings = settings
         self.state = "stopped"
+        self.starting = False         # a track has been started and does not sound yet
+        self._want = "stopped"        # what was asked for last: playing, paused or stopped (the engine follows a moment later)
         self.current = None           # plan of the audible track
         self._upnext = deque()        # the next few plans, kept ready so a gapless hand-over never waits on the interface
         self._pending = deque()       # plans whose stream has been requested but not yet reached the gain stage
@@ -352,9 +354,14 @@ class Player(GObject.GObject):
         self.spec.set_property("post-messages", self._spec_hz > 0)
         self._sf = None
         self.cout.set_property("dithering", 2)  # TPDF dither if a conversion ever has to reduce bit depth
-        for e in (self.cin, self.fmt, self.gain, self.spec, self.cout, self.sink):
+        # the tone controls stand in the path only while they are switched on: off, the sound does not pass through them
+        self.eq = Gst.ElementFactory.make("equalizer-10bands", "eq") if tone.on(self.settings) else None
+        self._set_bands()
+        path = [e for e in (self.cin, self.fmt, self.gain, self.eq, self.spec, self.cout, self.sink) if e is not None]
+        for e in path:
             b.add(e)
-        self.cin.link(self.fmt); self.fmt.link(self.gain); self.gain.link(self.spec); self.spec.link(self.cout); self.cout.link(self.sink)
+        for x, y in zip(path, path[1:]):
+            x.link(y)
         b.add_pad(Gst.GhostPad.new("sink", self.cin.get_static_pad("sink")))
         self.pipe.set_property("audio-sink", b)
         self._apply_float_path()
@@ -398,9 +405,22 @@ class Player(GObject.GObject):
         else:
             self._release_rate()
 
+    def _set_bands(self):
+        if self.eq is not None:
+            for i, x in enumerate(tone.bands(self.settings)):
+                self.eq.set_property(f"band{i}", x)
+
+    def tone_changed(self):
+        """The tone controls were switched on or off (the path of the sound is laid anew, at the same spot of the track) or
+        moved (heard at once)."""
+        if tone.on(self.settings) != (self.eq is not None):
+            self.rebuild_output()
+        else:
+            self._set_bands()
+
     def _apply_float_path(self):
         self._sf = None
-        caps = Gst.Caps.from_string("audio/x-raw,format=F32LE,layout=interleaved") if self.float_path else Gst.Caps.new_any()
+        caps = Gst.Caps.from_string("audio/x-raw,format=F32LE,layout=interleaved") if self.float_path or self.eq is not None else Gst.Caps.new_any()
         self.fmt.set_property("caps", caps)
 
     def set_float_path(self, on):
@@ -587,6 +607,7 @@ class Player(GObject.GObject):
                 if not quiet:                 # a quiet start is the same track picked up again after a seek (see _restart_at)
                     self.emit("track-started", plan)
         elif t == Gst.MessageType.EOS:
+            self.starting, self._want = False, "stopped"
             self._halt()
             self._set_state("stopped")
             self._release_rate()
@@ -600,13 +621,17 @@ class Player(GObject.GObject):
         elif t == Gst.MessageType.STATE_CHANGED and msg.src == self.pipe:
             old, new, pend = msg.parse_state_changed()
             if new == Gst.State.PLAYING:
-                self._set_state("playing")
-            elif new == Gst.State.PAUSED and pend == Gst.State.VOID_PENDING and self.state != "stopped":
+                if self._want == "playing":           # (not the late news of a start that has been paused since)
+                    self.starting = False
+                    self._set_state("playing")
+            elif new == Gst.State.PAUSED and pend == Gst.State.VOID_PENDING and self._want == "paused":
+                self.starting = False
                 self._set_state("paused")
 
     def _fail(self, message, plan, output=False):
         """output: it is not the file, the sound system did not take the sound."""
         lack, self._lack = self._lack, None
+        self.starting, self._want = False, "stopped"
         self.output_lost = output
         if lack and lack[0] is plan:
             message = f"it needs a decoder that is not installed ({lack[1]})."
@@ -760,10 +785,13 @@ class Player(GObject.GObject):
             self.pipe.set_state(Gst.State.PAUSED)
             self.pipe.get_state(3 * SEC)
             self.pipe.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(start_at * SEC))
+        self.starting, self._want = True, "paused" if paused else "playing"
         if paused:
             self.pipe.set_state(Gst.State.PAUSED)
             self.state = "paused"; self.emit("state", "paused")
         else:
+            if self.state == "paused":      # what was paused is not what plays now: a press of Pause means this track
+                self._set_state("playing")
             self.pipe.set_state(Gst.State.PLAYING)
 
     def set_upcoming(self, plans):
@@ -792,11 +820,16 @@ class Player(GObject.GObject):
             return bool(self._handed)
 
     def pause(self):
-        if self.state == "playing":
+        """Also in the instant a track starts, before any of it is heard: it then stands at its beginning. (Until 2.3.2 a pause
+        in that instant was lost: the engine had not said yet that it plays, and so there was nothing to pause.)"""
+        if self.state == "playing" or (self.starting and self._want == "playing"):
+            self._want = "paused"
             self.pipe.set_state(Gst.State.PAUSED)
+            self._set_state("paused")
 
     def resume(self):
         if self.state == "paused":
+            self._want = "playing"
             self.pipe.set_state(Gst.State.PLAYING)
 
     def toggle(self):
@@ -807,6 +840,7 @@ class Player(GObject.GObject):
         with self._lock:
             self._pending.clear(); self._arrived.clear(); self._upnext.clear(); self._handed.clear()
         self.current = None
+        self.starting, self._want = False, "stopped"
         self._set_state("stopped")
         self._release_rate()
 

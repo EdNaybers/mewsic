@@ -3,7 +3,7 @@ import os, threading
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import config, plat, themes, loudness, backup, welcome, uiscale, place, pin, player as P
+from . import config, plat, themes, update, loudness, backup, welcome, uiscale, place, pin, toneui, player as P
 from .edges import Edges, SIDE
 from .widgets import named, named_choice, described, label, button, clear, fmt_long
 
@@ -130,6 +130,8 @@ class SettingsWindow(Gtk.Window):
         self.box.append(row)
         self.row("In the library now", f"{c['tracks']} tracks, {c['albums']} albums, {c['artists']} artists, {fmt_long(c['duration'])} of music. Mewsic only reads your music files. Covers it fetches, loudness data and playlists live in {config.DATA}.")
         self.switch("scan_on_start", "Check for new music when Mewsic starts", "A quick look for added or removed files each time Mewsic opens.")
+        self.row("Library check-up", "Every album without a cover, a year or a genre in one list, each with the way to put it right.",
+                 button("checkup", "Open the check-up", cb=lambda: (self.close(), app.nav("checkup"))))
         self.row("Missing tracks", "Tracks whose files are gone are dropped from the library at each check. The exception: when a music folder holds no music at all, or more than a fifth of it "
                  "and more than 200 tracks are missing at once, Mewsic keeps those tracks, with their loudness measurements and playlist places, because a drive that was not ready looks "
                  "exactly the same. If you really did remove that music, this shows what would go, folder by folder, and drops it when you say so.",
@@ -209,6 +211,10 @@ class SettingsWindow(Gtk.Window):
                         "It changes the whole sound system, not only Mewsic: other apps are resampled meanwhile, and when a track with a different rate follows, everything hiccups for a moment while the rate switches. Not needed in Exclusive mode. The chip on the Now Playing page shows the rate really in use.")
             self.row("EasyEffects and leveling", "If EasyEffects has Autogain switched on, it and Mewsic's leveling will both try to set the volume. Use one or the other for music.")
 
+        self.section("Tone")
+        self.row("Tone controls", "Lows and highs to taste, in ten bands. They are heard as you move them, and are off until you switch them on: off, the sound does not pass through them. The list at the player's level button has them too.")
+        t = toneui.ToneBox(app); t.get_first_child().get_first_child().set_label("Switched on"); t.set_margin_start(4); t.set_margin_end(4); self.box.append(t)
+
         self.section("Leveling")
         self.choice("leveling_mode", "Leveling", "Off: original volume, samples untouched. Track: every track equally loud. Album: albums matched, balance inside an album kept (right for classical works). Auto: album balance when an album plays in order, track by track otherwise.",
                     [("off", "Off"), ("track", "Track"), ("album", "Album"), ("auto", "Auto")])
@@ -248,7 +254,7 @@ class SettingsWindow(Gtk.Window):
             app.allow_resize(go, self, cover=v)
         sc.connect("value-changed", slide)
         self.row("Cover size on the walls", "Drag to make the covers smaller or larger. This is their size with the main area at 100%; the - and + in the top bar (or Ctrl with - and +) resize the main area as a whole, text and pictures together.", sc)
-        self.switch("animations", "Fade effects", "Covers, buttons and notices fade and slide instead of switching at once. Each fade is redrawn at every refresh of the screen, "
+        self.switch("animations", "Fade effects", "Covers and buttons fade instead of switching at once. Each fade is redrawn at every refresh of the screen, "
                     "and moving the pointer over a wall starts one for every cover it crosses, so this is heavy on a small graphics chip. Off: hovering works the same, without the fade.")
         self.switch("cat_dance", "Mew moves with the music", "The cat by the Mewsic name flicks its ears to the bass and blinks while something plays. Off: it sits still, and plain listening costs even less (the bass no longer has to be measured).")
         self.choice("viz_quality", "Visualizer detail", "Every visualization, MilkDrop included, is drawn at this height and stretched to the window, which keeps the graphics chip's work small. Lower is lighter.",
@@ -337,7 +343,7 @@ class SettingsWindow(Gtk.Window):
         self.row("Drag and drop", "Music files and folders dropped on the window go to the end of the queue. Playlist files (.m3u, .m3u8, .pls, .xspf) are imported as playlists; the small arrow beside PLAYLISTS does the same.")
 
         self.section("Keys")
-        self.row("Keyboard", "Space: play or pause. Ctrl with + and -: larger or smaller text and pictures in the main area, Ctrl+0: back to 100%. Ctrl+Right and Ctrl+Left: next and previous track. Ctrl+Shift+Right: next album. Ctrl+F: search. Alt+Left: back. F11: fullscreen visualizer (Escape leaves it, Left and Right change the scene; with MilkDrop, Up and Down step through presets, R picks a random one, F marks a favorite, M opens the menu). Double-click a track to play it; right-click almost anything for more. The keyboard's media keys work too.")
+        self.row("Keyboard", "Space: play or pause. Ctrl with + and -: larger or smaller text and pictures in the main area, Ctrl+0: back to 100%. Ctrl+Right and Ctrl+Left: next and previous track. Ctrl+Shift+Right: next album. Ctrl+F: search. Ctrl+L: Lately. Ctrl+M: the compact player and back. Alt+Left: back. F11: fullscreen visualizer (Escape leaves it, Left and Right change the scene; with MilkDrop, Up and Down step through presets, R picks a random one, F marks a favorite, M opens the menu). Double-click a track to play it; right-click almost anything for more. The keyboard's media keys work too.")
 
         if not plat.WIN:              # the log reads what Linux tells about a process
             self.section("If something feels slow")
@@ -350,14 +356,36 @@ class SettingsWindow(Gtk.Window):
         self.row(f"Mewsic {config.VERSION}", f"Made by {config.AUTHOR}. The program is in {config.ROOT}. Everything it stores is in {config.DATA}: playlists, hearts, genres, fetched covers, play counts and loudness data. Mewsic backs that up itself once a day (see Backups above). Closing the window stops the music; nothing keeps running in the background.")
         row = Gtk.Box(spacing=8); row.set_margin_top(2)
         row.append(web("cat", "Mewsic's page", "What Mewsic is, pictures, the guide and its source code", config.HOMEPAGE))
-        row.append(web("refresh", "Newer version?", "Mewsic never looks for updates by itself. This shows the versions there are.", config.RELEASES))
+        row.append(web("refresh", "All versions", "The versions there are, with what is new in each.", config.RELEASES))
         row.append(web("lyrics", "Report a problem", "Say what went wrong, or what is missing", config.ISSUES))
         self.box.append(row)
-        self.row("What leaves this computer", "Nothing, unless you ask for it or switched it on: then the names of artists, albums and tracks go to the services listed under Online lookups. No account, no statistics, no advertising, and nothing about you or how you listen.")
+        self.upd = self.row("Check for a new version", "Once a day Mewsic asks GitHub, where it is published, for the number of the newest version, and says so in Lately if there is a newer one. Nothing is downloaded or installed, and nothing about you or your music is sent. Off: it only asks when you press the button.",
+                            Gtk.Switch(active=bool(s.get("update_check"))))
+        self.upd.get_last_child().connect("notify::active", lambda w, _p: (s.set("update_check", w.get_active()), w.get_active() and app.daily.look()))
+        r = Gtk.Box(spacing=10); r.set_margin_top(2)
+        self.b_upd = button("refresh", "Check now", tip="Ask GitHub whether there is a newer version", cb=self._check_version)
+        self.upd_said = label("", css="desc", wrap=True); self.upd_said.set_hexpand(True)
+        self.b_new = button("sparkle", "See what is new", css="go", cb=lambda: app.open_uri(config.RELEASES)); self.b_new.set_visible(False)
+        for w in (self.b_upd, self.upd_said, self.b_new):
+            w.set_valign(Gtk.Align.CENTER); r.append(w)
+        self.box.append(r)
+        self.row("What leaves this computer", "Nothing, unless you ask for it or switched it on: then the names of artists, albums and tracks go to the services listed under Online lookups, and the check for a new version asks GitHub for a number. No account, no statistics, no advertising, and nothing about you or how you listen.")
         self.row("Free to use, not for sale", "Use Mewsic, change it and pass it on as you like, for any noncommercial purpose and with credit to its maker. Selling it, or any version of it, is not allowed. It comes without any warranty.", button("save", "Read the license", tip="Opens the license text", cb=lambda: app.open_text("LICENSE")))
         self.row("Other people's work inside", "MilkDrop is drawn by projectM (LGPL 2.1). The Wave.js shapes are ports of Wave.js (MIT). The MilkDrop presets are the community's, collected by the projectM and Butterchurn projects. TinyTag reads the tags of most files (MIT). The typefaces are Nunito and Quicksand (Open Font License).",
                  button("save", "Read the details", tip="Opens the list with sources and licenses", cb=lambda: app.open_text("THIRD-PARTY.txt")))
         self.row("First-start setup", "The three steps Mewsic shows when it is new: music folders, a look and a few choices.", button("sparkle", "Show it again", cb=lambda: (self.close(), welcome.show(app))))
+
+    def _check_version(self):
+        self.b_upd.set_sensitive(False); self.b_new.set_visible(False); self.upd_said.set_label("Asking...")
+        def got(v, err):
+            if self._shut:
+                return
+            self.b_upd.set_sensitive(True)
+            new = bool(v) and update.newer(v)
+            self.upd_said.set_label(f"GitHub could not be asked right now: {err}." if err else f"Mewsic {v} is out. This is {config.VERSION}." if new else f"This is the newest version ({config.VERSION})." if not update.newer(config.VERSION, v) else
+                                    f"This is {config.VERSION}, newer than what is published ({v}).")
+            self.b_new.set_visible(new)
+        update.ask(got)
 
     def _sync_look(self):
         self.cover_sc.set_sensitive(self.s.get("resizing") != "off")
@@ -380,7 +408,7 @@ class SettingsWindow(Gtk.Window):
                 with tempfile.NamedTemporaryFile(dir=path, prefix=".mewsic-write-test-"):      # a file of its own, never one that is there
                     pass
             except OSError as e:
-                return self.app.core.notify(f"Mewsic cannot write to {path} ({e.strerror or e}). The backup folder was not changed.", "warn")
+                return self.app.core.notify(f"Mewsic cannot write to {path} ({e.strerror or e}). The backup folder was not changed.", "warn", line=True)
         self.s.set("backup_dir", path)
         self._backups()
         self.app.core.notify(f"Backups now go to {self.app.core.backup_folder()}. Earlier backups stay where they are.", "ok")
@@ -446,7 +474,7 @@ class SettingsWindow(Gtk.Window):
         def go():
             with_settings = sw.get_active()            # asked here, while the window is still there
             w.close()
-            app.core.notify("Preparing the restore...", "busy")
+            app.core.notify("Preparing the restore...", "busy", key="restore")
             def work():
                 try:
                     backup.prepare_restore(b["path"], with_settings=with_settings); err = None
@@ -454,7 +482,7 @@ class SettingsWindow(Gtk.Window):
                     err = str(e) or type(e).__name__
                 def fin():
                     if err:
-                        app.core.notify(f"This backup cannot be restored: {err}. Nothing was changed.", "warn")
+                        app.core.notify(f"This backup cannot be restored: {err}. Nothing was changed.", "warn", key="restore", line=True)
                     else:
                         app.restart()
                     return False
@@ -467,7 +495,7 @@ class SettingsWindow(Gtk.Window):
         """Says first what would go, folder by folder: after this there is no way back but a backup."""
         app, core = self.app, self.app.core
         from .scanner import missing_now
-        core.notify("Looking for tracks whose files are not there...", "busy")
+        core.notify("Looking for tracks whose files are not there...", "busy", key="forget")
         def work():
             try:
                 m, why = missing_now(core.db, core.settings.get("library_dirs") or []), "stopped"
@@ -475,7 +503,7 @@ class SettingsWindow(Gtk.Window):
                 m, why = None, str(e) or type(e).__name__
             def fin():
                 if m is None:
-                    core.notify(f"The music folders could not be checked: {why}", "warn")
+                    core.notify(f"The music folders could not be checked: {why}", "warn", key="forget")
                     return False
                 gone, empty, spared = m["gone"], m["empty"], m["spared"]
                 n, kept = sum(gone.values()), sum(spared.values())
@@ -485,11 +513,11 @@ class SettingsWindow(Gtk.Window):
                     stay = (f"{kept:,} more {'are' if kept != 1 else 'is'} missing in {r}" + (f" and {len(spared) - 1} other folder{'s' if len(spared) > 2 else ''}" if len(spared) > 1 else "") +
                             ", which cannot be looked into right now (not there, or closed to Mewsic). Those stay in the library until the folder is back, or until you take it off the list above.")
                 if not n:
-                    core.notify("Nothing to forget: every track in the library has its file." if not kept else "Nothing to forget. " + stay, "ok" if not kept else "info")
+                    core.notify("Nothing to forget: every track in the library has its file." if not kept else "Nothing to forget. " + stay, "ok" if not kept else "info", key="forget")
                     return False
                 lines = [f"{k:,} in {r or 'folders that are no longer on the list of music folders'}" + (" (this folder holds no music right now: is its drive connected?)" if r in empty else "")
                          for r, k in sorted(gone.items(), key=lambda x: -x[1])]
-                core.notify(f"{n:,} track{'s' if n != 1 else ''} without {'their files' if n != 1 else 'its file'} right now.", "info")
+                core.notify(f"{n:,} track{'s' if n != 1 else ''} without {'their files' if n != 1 else 'its file'} right now.", "info", key="forget")
                 app.confirm(f"Forget {n:,} track{'s' if n != 1 else ''} whose file{'s are' if n != 1 else ' is'} not there right now?\n\n" + "\n".join(lines[:8]) + ("\n..." if len(lines) > 8 else "") +
                             "\n\nTheir play counts, loudness measurements and places in playlists go with them. The music files themselves are not touched." + ("\n\n" + stay if stay else ""),
                             lambda: core.rescan(forget_missing=True), yes="Forget them")

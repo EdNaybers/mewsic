@@ -113,7 +113,6 @@ if not START and not SMALL:
         c = C(); r = place.rect(c); S["c0"] = r
         u = unit(c); rm = room()
         ok(c.get_visible() and not app.win.get_visible(), "the compact player shows, the big window is off the screen")
-        ok(not c.notice.get_reveal_child(), "with no notice in it", c.notice.text.get_label())
         ok(near((r[0] + r[2], r[1] + r[3]), (rm[0] + rm[2] - round(20 * u), rm[1] + rm[3] - round(20 * u)), 3), "it comes up down in the right corner of the screen, clear of the taskbar",
            f"{r} in the room {rm}, one unit is {u} dots")
         ok(core().settings.get("window_pos") == [int(S["want"][0]), int(S["want"][1])] or near(core().settings.get("window_pos"), S["want"]), "where the big window stood has been noted", str(core().settings.get("window_pos")))
@@ -127,17 +126,16 @@ if not START and not SMALL:
     @step(1500)
     def a3():
         c = C(); r = place.rect(c); c0 = S["c0"]
-        ok(r[3] > c0[3] + 20, "a notice makes it higher", f"{c0} -> {r}")
-        ok(near((r[0] + r[2], r[1] + r[3]), (c0[0] + c0[2], c0[1] + c0[3])), "and it grows upwards: its lower edge stays where it was (it does not slide under the taskbar)", f"{c0} -> {r}")
-        shot("compact_notice")
-        c.notice.set_reveal_child(False)
+        ok(near(r, c0), "something to say does not change its size or its place", f"{c0} -> {r}")
+        ok(app.lately.lines and app.lately.lines[0]["text"] == NOTE, "it is in the list behind the paw")
+        c.paw.open()
+        shot("compact_lately")
 
     @step(1500)
     def a4():
         r = place.rect(C())
-        ok(near(r, S["c0"]), "the notice gone: it is back at its place exactly", f"{S['c0']} -> {r}")
-        if W.WIN:
-            print("NOTE the window got lower again:", getattr(app, "compact_lowered", None), flush=True)
+        ok(C().paw.is_open() and near(r, S["c0"]), "the list open: the window is where it was", f"{S['c0']} -> {r}")
+        C().paw.pop.popdown()
         rm = room()
         S["c1want"] = (rm[0] + 60, rm[1] + 80)
         place.put(C(), *S["c1want"])
@@ -151,8 +149,7 @@ if not START and not SMALL:
     @step(1500)
     def a6():
         r = place.rect(C())
-        ok(near(r[:2], S["c1"][:2]) and r[3] > S["c1"][3] + 20, "up there a notice makes it grow downwards: its upper edge stays", f"{S['c1']} -> {r}")
-        C().notice.set_reveal_child(False)
+        ok(near(r, S["c1"]), "up there as well: the same size, the same place", f"{S['c1']} -> {r}")
 
     @step(1200)
     def a7():
