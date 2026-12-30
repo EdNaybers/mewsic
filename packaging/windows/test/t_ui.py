@@ -561,6 +561,8 @@ def copycat_one_color():
     ok(all(th[k] == one[k] for k in ("bg0", "bg1", "bg2", "bg3", "line", "text", "dim")) and all(th[k] != one[k] and 60 <= hue(th[k]) <= 95 for k in ("accent", "accent_text", "heart", "fill")),
        "it is not Copycat Prowl again: the ground is the cover's blue as there, and everything that is highlighted is gold", f"marked {th['accent']} (Prowl has {one['accent']}), button {th['fill']} (Prowl has {one['fill']})")
     ok(copycat.check(th) == [], "it reads well", "; ".join(copycat.check(th)))
+    silver = copycat.unhex(copycat.palette(None, "dark")["accent"])
+    ok(all(abs(a - b) < 0.002 for a, b in zip(app.palette()[0][:3], silver)), "stand-in covers stay charcoal and silver under Calico (in its gold they would be tan tiles)", str(tuple(round(v, 3) for v in app.palette()[0][:3])))
     shot("copycat_calico_one_color")
     app.pick_theme("copycat")
 

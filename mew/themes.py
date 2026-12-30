@@ -317,7 +317,9 @@ for _k, _v, _two, _scene, _label in (("copycat", "dark", False, "copycat", "Copy
                                      ("copycattabby", "dusk", True, "copycat-tabby", "Copycat Tabby (the same two, a shade lighter)")):
     THEMES[_k] = {"label": _label, "dark": True, "scene": _scene, "outline": True, "follows": _v, "two": _two,
                   "extra": _FOLLOW_EXTRA_TWO if _two else _FOLLOW_EXTRA, **copycat.palette(None, _v, _two)}
-_REST = {k: dict(t) for k, t in THEMES.items() if t.get("follows")}       # as they are with nothing playing
+# What stand-in covers are drawn in under these themes: charcoal and silver of the theme's depth, whatever plays and
+# whichever of the four it is (in the gold that the two-color themes have with nothing playing they would be tan tiles).
+_REST = {k: {**t, **copycat.palette(None, t["follows"])} for k, t in THEMES.items() if t.get("follows")}
 _tone = None
 
 # Listed by the color a theme is built on, so that neighbors in the list look alike: the four that follow the cover, then
@@ -361,7 +363,8 @@ def tone():
 
 
 def rgba_at_rest(name, key, a=1.0):
-    """A color of a theme that follows the cover as it is with nothing playing; of any other theme, its color."""
+    """A color for stand-in covers: of a theme that follows the cover, its charcoal and silver (see _REST); of any other
+    theme, its color."""
     h = _REST.get(canonical(name), get(name))[key].lstrip("#")
     return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
 

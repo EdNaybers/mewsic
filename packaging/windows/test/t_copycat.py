@@ -377,6 +377,9 @@ check("told the same cover again, nothing changes and they say so", themes.set_t
 dark, dusk = C.palette(TWO, "dark"), C.palette(TWO, "dusk")
 check("the hand-made themes are left alone", themes.THEMES["aurora"]["bg1"] == "#0f152c" and themes.rgba("aurora", "bg1") == themes.rgba_at_rest("aurora", "bg1"))
 check("their colors with nothing playing can still be asked for (stand-in covers are drawn in them)", themes.rgba_at_rest("copycat", "bg1")[:3] == C.unhex(C.palette(None)["bg1"]) and themes.rgba("copycat", "bg1")[:3] == C.unhex(dark["bg1"]))
+check("stand-in covers are charcoal and silver under all four, whatever plays: under Calico and Tabby too (in their gold they would be tan tiles)",
+      all(themes.rgba_at_rest(k, c)[:3] == C.unhex(C.palette(None, themes.THEMES[k]["follows"])[c]) for k in FOUR for c in ("accent", "accent2", "bg0"))
+      and themes.rgba("copycatcalico", "accent")[:3] != themes.rgba_at_rest("copycatcalico", "accent")[:3], [themes.rgba_at_rest(k, "accent")[:3] for k in FOUR])
 css = themes.css_colors("copycat")
 check("the stylesheet gets every color by name and nothing that is not a color", all(f"@define-color mew_{k} " in css for k in ("bg0", "bg3", "line", "text", "dim", "accent", "accent2", "accent3", "accent_text", "heart", "fill", "fill2", "on_fill", "knob"))
       and "follows" not in css and "scene" not in css and "mew_two" not in css and dark["accent"] in css)
