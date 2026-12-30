@@ -388,6 +388,103 @@ for name in ["winterbirch", "synthwave", "serotonin", "deepwood", "parchment"]:
     todo.append(("do", 350, a)); todo.append(("do", 900, p))
 
 
+# ---- the themes that take their colors from the cover that plays (2.3)
+def css_color(name, w=None):
+    """A named color as the stylesheet has it now; None where this GTK cannot be asked that way."""
+    try:
+        found, c = (w or app.win).get_style_context().lookup_color("mew_" + name)
+    except Exception:
+        return None
+    return "#%02x%02x%02x" % (round(c.red * 255), round(c.green * 255), round(c.blue * 255)) if found else None
+
+
+def written(w=None):
+    """The color of the window's writing as GTK works it out from the stylesheet."""
+    c = (w or app.win).get_color()
+    return "#%02x%02x%02x" % (round(c.red * 255), round(c.green * 255), round(c.blue * 255))
+
+
+def cover_albums():
+    """(ids of the albums that have a cover, in the files or beside them; ids of those that have none)"""
+    rows = core().db.q("SELECT id, art_src FROM albums ORDER BY id")
+    return [r["id"] for r in rows if r["art_src"]], [r["id"] for r in rows if not r["art_src"]]
+
+
+@step(500)
+def copycat_start():
+    group("the themes that follow the cover")
+    from mew import copycat
+    app._cc = {"have": cover_albums()[0], "none": cover_albums()[1], "rest": copycat.palette(None), "n": getattr(app, "recolored", 0)}
+    ok(len(app._cc["have"]) >= 2 and len(app._cc["none"]) >= 1, "(the collection has albums with a cover and without)", f"{len(app._cc['have'])} with, {len(app._cc['none'])} without")
+    core().settings.set("shuffle", False)
+    core().play_tracks(core().db.album_tracks(app._cc["none"][0]))
+    app.pick_theme("copycat")
+
+
+until("Copycat is on, and with an album that has no cover it is charcoal and silver", lambda: app.theme == "copycat" and themes.tone() is None and themes.get("copycat")["bg1"] == app._cc["rest"]["bg1"], 6000)
+
+
+@step(300)
+def copycat_first():
+    c = css_color("bg1")
+    ok(written() == app._cc["rest"]["text"], "the window is written in those colors", f"{written()} for {app._cc['rest']['text']}")
+    if c is None:
+        print("NOTE this GTK does not let a stylesheet color be asked for by name: the colors are checked through the writing only", flush=True)
+    else:
+        ok(c == app._cc["rest"]["bg1"], "and the stylesheet has them", f"{c} for {app._cc['rest']['bg1']}")
+    app._cc["css"] = app.css; app._cc["epoch"] = app.art.epoch
+    core().play_tracks(core().db.album_tracks(app._cc["have"][0]))
+
+
+until("an album with a cover is put on: the theme takes a color from it", lambda: themes.tone() is not None and core().current() is not None, 15000)
+
+
+@step(500)
+def copycat_colored():
+    from mew import copycat
+    t, th = themes.tone(), themes.get("copycat")
+    app._cc["first"] = dict(th)
+    ok(th["bg1"] == copycat.palette(t)["bg1"] and th["bg1"] != app._cc["rest"]["bg1"], "the theme has the colors the rules give for that cover", f"tone {t}, side menu {th['bg1']}")
+    ok(copycat.check(th) == [], "they read well", "; ".join(copycat.check(th)))
+    ok(written() == th["text"] and css_color("bg1") in (None, th["bg1"]), "the window is drawn in them", f"{written()} for {th['text']}, {css_color('bg1')} for {th['bg1']}")
+    ok(app.css is app._cc["css"] and app.art.epoch == app._cc["epoch"] and getattr(app, "recolored", 0) > app._cc["n"], "only the colors were handed over: the rules were not read again, no stand-in cover drawn again",
+       f"handed over {getattr(app, 'recolored', 0) - app._cc['n']} time(s)")
+    shot("copycat")
+    app._cc["left"] = list(app._cc["have"][1:]); app._cc["since"] = 0.0
+
+
+def other_colors():
+    """Put on the albums that have a cover, one after the other, until one brings other colors (two albums can share a picture)."""
+    cc = app._cc
+    if themes.tone() is not None and themes.get("copycat")["bg1"] != cc["first"]["bg1"]:
+        return True
+    if cc["left"] and time.time() - cc["since"] > 3.0:
+        cc["since"] = time.time(); core().play_tracks(core().db.album_tracks(cc["left"].pop(0)))
+    return False
+
+
+until("an album with another cover gives other colors", other_colors, 20000)
+
+
+@step(500)
+def copycat_second():
+    th = themes.get("copycat")
+    ok(written() == th["text"] and css_color("bg1") in (None, th["bg1"]), "and the window is drawn in them", f"{written()} for {th['text']}")
+    shot("copycat_next_album")
+    app.pick_theme("copycatdusk")
+
+
+@step(900)
+def copycat_dusk():
+    from mew import copycat
+    th = themes.get("copycatdusk")
+    L = lambda k: copycat.lch(copycat.unhex(th[k]))[0]
+    ok(app.theme == "copycatdusk" and th["bg1"] == copycat.palette(themes.tone(), "dusk")["bg1"] and written() == th["text"], "Copycat Dusk: the same cover's colors, a shade lighter", f"side menu {th['bg1']}")
+    ok(max(L(k) for k in ("bg0", "bg1", "bg2", "bg3", "line")) <= copycat.CEILING and L("text") > 0.9 and copycat.check(th) == [], "still dark, with light writing that reads well",
+       f"lightest ground {max(L(k) for k in ('bg0', 'bg1', 'bg2', 'bg3', 'line')):.3f}")
+    shot("copycat_dusk")
+
+
 @step(300)
 def viz():
     group("visualizers")

@@ -1,6 +1,8 @@
 """Color themes. Each is a handful of named colors; the stylesheet (art/style.css) is written against these names only.
-A theme may add a few rules of its own ("extra") for atmosphere: still pictures and soft glows only, nothing that moves."""
+A theme may add a few rules of its own ("extra") for atmosphere: still pictures and soft glows only, nothing that moves.
+Two themes are not written down here color by color: they take their colors from the cover of the album that plays (copycat.py)."""
 import re
+from . import copycat
 
 # Menu entries can lie over a detailed picture: a thin outline in the panel's own color keeps them readable. No blur, so it costs nothing.
 OUTLINE = """.sidebar label.dim { color: mix(@mew_dim, @mew_text, 0.5); }
@@ -292,8 +294,23 @@ button.chipbtn.alt:hover { background: alpha(@mew_accent, 0.24); }
 .sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.14); }
 """},
 }
-# Listed by the color a theme is built on, so that neighbors in the list look alike: blue, purple, red, brown and gold, gray, green; then the light ones.
-GROUPS = (("aurora", "observatory", "tidewater"), ("spell", "nebula", "geode", "wisteria", "synthwave"), ("forgehall", "redshift"), ("orchestra", "study", "darkparchment", "goldleaf"),
+# The themes that follow the cover. "follows" names the version (copycat.LEVELS): how deep the ground is. Neither is ever
+# light: that does not depend on the cover. The colors written in here are the ones for no cover at all, charcoal and
+# silver; set_tone() puts the playing album's in their place.
+_FOLLOW_EXTRA = """
+window.mew { background-image: radial-gradient(ellipse at 90% -10%, alpha(@mew_accent, 0.09), transparent 46%); }
+headerbar.top { background: transparent; }
+.sidebar, .playerbar { box-shadow: inset 0 0 0 1px alpha(@mew_accent, 0.13); }
+"""
+for _k, _v, _label in (("copycat", "dark", "Copycat (takes its colors from the cover that plays)"),
+                       ("copycatdusk", "dusk", "Copycat Dusk (the same, a shade lighter)")):
+    THEMES[_k] = {"label": _label, "dark": True, "scene": "copycat", "outline": True, "follows": _v, "extra": _FOLLOW_EXTRA, **copycat.palette(None, _v)}
+_REST = {k: dict(t) for k, t in THEMES.items() if t.get("follows")}       # as they are with nothing playing
+_tone = None
+
+# Listed by the color a theme is built on, so that neighbors in the list look alike: the two that follow the cover, then
+# blue, purple, red, brown and gold, gray, green; then the light ones.
+GROUPS = (("copycat", "copycatdusk"), ("aurora", "observatory", "tidewater"), ("spell", "nebula", "geode", "wisteria", "synthwave"), ("forgehall", "redshift"), ("orchestra", "study", "darkparchment", "goldleaf"),
           ("chrome", "graffiti", "winterbirch", "serotonin", "witchinghour"), ("machinery", "deepwood"), ("skyborn", "daybreak", "lavender", "parchment"))
 ORDER = [k for g in GROUPS for k in g]
 RENAMED = {"sakura": "wisteria"}     # the pink theme became a purple one in 1.1
@@ -308,6 +325,35 @@ def get(name):
     return THEMES[canonical(name)]
 
 
+def follows(name):
+    """Does this theme take its colors from the cover that plays?"""
+    return bool(get(name).get("follows"))
+
+
+def set_tone(tone):
+    """Give the themes that follow the cover what the playing album's cover is like (copycat.tone), or None for no
+    cover and for one without a color. True when their colors are different now."""
+    global _tone
+    tone = tuple(tone) if tone else None
+    if tone == _tone:
+        return False
+    _tone = tone
+    for t in THEMES.values():
+        if t.get("follows"):
+            t.update(copycat.palette(tone, t["follows"]))
+    return True
+
+
+def tone():
+    return _tone
+
+
+def rgba_at_rest(name, key, a=1.0):
+    """A color of a theme that follows the cover as it is with nothing playing; of any other theme, its color."""
+    h = _REST.get(canonical(name), get(name))[key].lstrip("#")
+    return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
+
+
 def css_colors(name):
     t = dict(get(name))
     t.setdefault("accent3", t["accent2"])      # a third color for the few themes that have one; elsewhere it is the second accent
@@ -315,7 +361,7 @@ def css_colors(name):
     t.setdefault("heart", t["accent2"])        # a heart that is given
     # fill, fill2, on_fill: the large buttons, from one corner to the other, and what is written on them. Quieter than the accent:
     # an area that size does not need to be as bright as a line of text to be seen.
-    out = "".join(f"@define-color mew_{k} {v};\n" for k, v in t.items() if k not in ("label", "dark", "extra", "scene", "shade", "outline"))
+    out = "".join(f"@define-color mew_{k} {v};\n" for k, v in t.items() if k not in ("label", "dark", "extra", "scene", "shade", "outline", "follows"))
     return out + "@define-color mew_knob " + ("mix(@mew_text, @mew_fill2, 0.38)" if t["dark"] else "@mew_fill") + ";\n"
 
 

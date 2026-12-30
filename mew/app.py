@@ -7,7 +7,7 @@ gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
 from . import config, plat, themes, loudness, genres, backup, uiscale, place, pin
 from .core import Core, SMART
-from .art import ArtStore
+from .art import ArtStore, SOON
 from .perf import Perf
 from .governor import Governor
 from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, NoticeBar, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
@@ -257,6 +257,7 @@ class App(Gtk.Application):
         self.history = []
         self._albums = {}
         self.css = None
+        self.css_colors = None
         self.zcss = None
         self.sizers = {}
         self._viz_since = None
@@ -357,6 +358,7 @@ class App(Gtk.Application):
         self._read_zoom()
         self.art = ArtStore(self.core.db, self.palette, perf=self.perf)
         self.art.on_colors = lambda: setattr(self, "_viz_pal", None)
+        self.art.on_tone = lambda: None if self._gone else self.sync_theme()
         self.art.on_bg = self._covers_progress
         icons = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
         icons.add_search_path(os.path.join(config.ART, "icons"))
@@ -380,6 +382,7 @@ class App(Gtk.Application):
         if mx:
             self.win.maximize()
         self._fit_thumbs()
+        self.sync_theme()           # a theme that follows the cover could not look at one before: the small copies are found now
         self._build()
         self._wire()
         self.win.connect("close-request", self._on_close)
@@ -914,7 +917,17 @@ class App(Gtk.Application):
         return pal
 
     def palette(self):
-        return (themes.rgba(self.theme, "accent"), themes.rgba(self.theme, "accent2"), themes.rgba(self.theme, "bg0"))
+        """The stand-in covers' colors. Under a theme that follows the cover they are that theme's charcoal and silver
+        whatever plays: stand-in covers are drawn once, not anew for every album."""
+        c = themes.rgba_at_rest
+        return (c(self.theme, "accent"), c(self.theme, "accent2"), c(self.theme, "bg0"))
+
+    def _cover_tone(self):
+        """What the playing album's cover is like, for the themes that follow it. None with nothing playing and without a
+        cover; art.SOON while a cover that was never shown is being read (sync_theme is called when it has been)."""
+        it = self.core.current()
+        a = self.album_row(it["t"].get("album_id")) if it else None
+        return self.art.album_tone(a) if a else None
 
     def _wanted_theme(self):
         """The theme of the playlist that is playing, if it brings one, otherwise the one from Settings. A theme picked by hand
@@ -927,6 +940,10 @@ class App(Gtk.Application):
         want = self._wanted_theme()
         if want != self.theme:
             self._show_theme(want)
+        elif themes.follows(self.theme):
+            t = self._cover_tone()      # the same theme, the next album: its colors and nothing else. While its cover is
+            if t is not SOON and themes.set_tone(t):        # still being read, the colors stay as they are
+                self._recolor()
 
     def pick_theme(self, k):
         """Picked by hand, from the palette button."""
@@ -959,21 +976,47 @@ class App(Gtk.Application):
 
     def apply_theme(self, name):
         self.theme = themes.canonical(name)
+        if themes.follows(self.theme) and getattr(self, "art", None):
+            t = self._cover_tone()
+            themes.set_tone(None if t is SOON else t)
         st, dark = Gtk.Settings.get_default(), themes.get(self.theme)["dark"]
         if st.find_property("gtk-interface-color-scheme") is not None:           # GTK from 4.20 on; the older way is on its way out there
             st.set_property("gtk-interface-color-scheme", Gtk.InterfaceColorScheme.DARK if dark else Gtk.InterfaceColorScheme.LIGHT)
         else:
             st.set_property("gtk-application-prefer-dark-theme", dark)
-        css = themes.css_colors(self.theme) + open(os.path.join(config.ART, "style.css"), encoding="utf-8").read() + themes.extra_css(self.theme, config.ART) + uiscale.css()
+        # the colors are one sheet and everything written against them another, so that a theme that follows the cover can
+        # hand over new colors at every album without the rules (and the side menu's picture) being read again
+        css = open(os.path.join(config.ART, "style.css"), encoding="utf-8").read() + themes.extra_css(self.theme, config.ART) + uiscale.css()
         disp = Gdk.Display.get_default()
         if self.css is not None:
             Gtk.StyleContext.remove_provider_for_display(disp, self.css)
+        self._load_colors()
         self.css = Gtk.CssProvider()
         self.css.load_from_string(css)
         Gtk.StyleContext.add_provider_for_display(disp, self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         widgets.shade_covers(themes.get(self.theme).get("shade", 0.0))
         if getattr(self, "art", None):
             self.art.invalidate()
+
+    def _load_colors(self):
+        disp = Gdk.Display.get_default()
+        if getattr(self, "css_colors", None) is not None:
+            Gtk.StyleContext.remove_provider_for_display(disp, self.css_colors)
+        self.css_colors = Gtk.CssProvider()
+        self.css_colors.load_from_string(themes.css_colors(self.theme))
+        Gtk.StyleContext.add_provider_for_display(disp, self.css_colors, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+
+    def _recolor(self):
+        """A theme that follows the cover has new colors. The stylesheet stays; the colors are handed over, and the few
+        things that are drawn by hand are drawn again: Mew, the visualizer, the theme's own patch in the list of themes."""
+        self._load_colors()
+        self._viz_pal = None
+        self.recolored = getattr(self, "recolored", 0) + 1
+        if getattr(self, "cat", None) is not None:
+            self.cat.queue_draw()
+        for k, b in getattr(self, "theme_rows", {}).items():
+            if k and themes.follows(k) and b.get_child() is not None:
+                b.get_child().get_first_child().queue_draw()
 
     # ------------------------------------------------------------ larger and smaller
     AREA_NAME = {"main": "Main area", "side": "Side menu"}
@@ -1115,14 +1158,16 @@ class App(Gtk.Application):
         if none:
             empty = Gtk.Box(); empty.add_css_class("no-theme"); empty.set_size_request(46, 28)
             add("", none, "", empty)
-        for dark, title in ((True, "DARK"), (False, "LIGHT")):
+        for kind, title in (("cover", "FROM THE COVER"), (True, "DARK"), (False, "LIGHT")):
             box.append(label(title, css="section-head"))
+            first = True
             for k in themes.ORDER:
-                if themes.THEMES[k]["dark"] is not dark:
+                if ("cover" if themes.follows(k) else themes.THEMES[k]["dark"]) != kind:
                     continue
                 b = add(k, themes.short(k), themes.tagline(k), widgets.Swatch(k))
-                if any(k == g[0] for g in themes.GROUPS) and k not in ("aurora", "daybreak"):
+                if any(k == g[0] for g in themes.GROUPS) and not first:
                     b.set_margin_top(9)               # a little air where the next base color starts
+                first = False
         mark()
         h = min(640, max(260, self.win.get_height() / uiscale.F - 150))
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, max_content_height=h, propagate_natural_height=True, propagate_natural_width=True)       # as wide as its longest line
@@ -1372,6 +1417,7 @@ class App(Gtk.Application):
     def _on_art(self, _c, kind, key):
         self._albums.clear(); self._viz_pal = None
         self.art.invalidate()
+        self.sync_theme()                   # a theme that follows the cover follows the new one
         if self.compact_on():
             self._stale.add("art")
             return self.compact.set_track(self.core.current())

@@ -13,7 +13,7 @@ import gi
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib
-from . import config, plat, tags, catart
+from . import config, plat, tags, catart, copycat
 
 SMALL = 112      # edge of the little copies used in lists
 THUMB = 352      # default edge of a wall copy in pixels; the app sets the real value from cover size x screen scale
@@ -42,6 +42,9 @@ def square(pb, size):
 def texture_from_surface(surf):
     surf.flush()
     return Gdk.MemoryTexture.new(surf.get_width(), surf.get_height(), Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surf.get_data())), surf.get_stride())
+
+
+SOON = object()         # album_tone's answer while a cover is still being read
 
 
 def vivid_pair(pb):
@@ -173,6 +176,8 @@ class ArtStore:
         self.bg_total = 0; self.bg_done = 0; self.bg_ok = 0
         self.on_bg = None               # (done, total) from the helper's thread
         self.on_colors = None           # a cover's colors became known (the visualizer's palette may change)
+        self.tones = {}                 # what each cover is like, for the themes that follow the cover (copycat.tone). The cover's own: a new theme leaves it alone
+        self.on_tone = None             # a cover that was asked about is there now
         self.done = deque()             # (key, texture or None) on their way to the window's thread
         self._draining = False
         self.colors = {}
@@ -707,6 +712,41 @@ class ArtStore:
                 self.on_colors()
         self.request_album(a, ready)
         return None
+
+    # ---- what a cover is like, for the themes that take their colors from it
+    def album_tone(self, a):
+        """copycat.tone of an album's cover; None for an album without a cover and for a cover without a color. SOON while
+        the small copy of a cover that was never shown is still being made: on_tone fires when the answer is there.
+        A thousand pixels are looked at, once per cover."""
+        key = self.album_key(a)
+        if key in self.tones:
+            return self.tones[key]
+        if not self.dir:                # asked before the window has told what size of copies it uses: ask again then
+            return SOON
+        name = self.album_name(a)
+        for n in (name + "_s", name):
+            if n in self.have:
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file(os.path.join(self.dir, n + ".jpg"))
+                    e = copycat.EDGE
+                    s = pb.scale_simple(e, e, GdkPixbuf.InterpType.BILINEAR)
+                    t = copycat.tone(s.get_pixels(), e, e, s.get_rowstride(), s.get_n_channels())
+                except Exception:
+                    t = None
+                self.tones[key] = t
+                return t
+        if self.album_source(a) is None:
+            self.tones[key] = None
+            return None
+        def ready(_k, tex):
+            if tex is None or name + "_s" not in self.have:
+                self.tones[key] = None              # a cover that cannot be read is no cover
+            if self.on_tone:
+                self.on_tone()
+        if self.request_album(a, ready, small=True) is not None:      # in memory, and yet no file of it: nothing to read
+            self.tones[key] = None
+            return None
+        return SOON
 
     # ---- placeholders
     def placeholder(self, text, size=176):

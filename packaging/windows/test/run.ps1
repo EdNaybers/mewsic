@@ -211,6 +211,8 @@ $null = Run-Py "t_edit" $console "$here\t_edit.py" "" 300 @{} $r
 $null = Run-Py "t_sleep" $console "$here\t_sleep.py" "" 600 @{} $r
 # 2.2.2: Next album (the first track ahead from another album; none ahead: one is added, from the albums it is given or the library)
 $null = Run-Py "t_next" $console "$here\t_next.py" "" 300 @{} $r
+# 2.3: the themes that take their colors from the cover (what a cover is like, the colors for it, always dark, always readable)
+$null = Run-Py "t_copycat" $console "$here\t_copycat.py" "" 240 @{} $r
 $null = Run-Py "t_check" $console "$here\t_check.py" "" 900 @{} $r
 $null = Run-Py "t_light" $console "$here\t_light.py" "" 420 @{} $r
 $null = Run-Py "t_stress" $console "$here\t_stress.py" "" 900 @{} $r

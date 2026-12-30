@@ -20,7 +20,7 @@
       <li>Playlists by hand and by rule, hearts, genres in families and styles</li>
       <li>Lyrics that follow the song</li>
       <li>MilkDrop with thousands of presets, and other visualizers</li>
-      <li>25 themes, each with its own picture, and a cat</li>
+      <li>27 themes, each with its own picture, and a cat. Two of them take their colors from the cover of the album that plays</li>
     </ul>
     <p>No account, no statistics, and nothing goes online unless you ask for it.</p>
   </description>
@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.3" date="2026-12-29">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.3</url>
+      <description>
+        <p>Two themes that take their colors from the cover of the album that plays, and change when the album does: Copycat and Copycat Dusk. One color per album, on a ground that is always dark, with writing whose contrast is worked out and kept. A cover without a color gives charcoal and silver.</p>
+      </description>
+    </release>
     <release version="2.2.2" date="2026-12-27">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.2.2</url>
       <description>

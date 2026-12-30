@@ -67,6 +67,16 @@ Where it stands:
 - A notice makes it higher for a while. It then grows away from the edge of the screen it is nearest to: upwards when it sits at the bottom. The notice opens on that side, above the buttons there, so the buttons stay where they are under the pointer.
 - On a Linux desktop that runs on Wayland, the pin does a little more, because such a desktop places every window itself. Pinned, the compact player is a panel fastened to the screen: on top, at the place you drag it to, and there again next time. Right-click it for "Back to the bottom right corner", for the next screen if you have more than one, and for unpinning. Unpinned, it is an ordinary window that the desktop places. A window that fills the whole screen (a film, a game) covers the pinned player, as it covers the desktop's own bars. Starting Mewsic again while the pinned player shows (a click on its launcher or in the dock) brings the big window back. This needs a desktop with "layer shell": COSMIC, KDE Plasma, Sway, Hyprland and others have it, GNOME does not, and there the pin is not shown.
 
+## Themes
+
+- The palette button in the top bar lists every theme with its colors. The list stays open, so you can try several. Settings has the same choice under "Look".
+- **Copycat** and **Copycat Dusk**, at the top of the list, have no colors of their own. They take them from the cover of the album that plays, and change in one step when the album does.
+  - One color per album. The ground is tinted with it, more so the more of the cover has it. The play button, the sliders and whatever is marked (the page you are on, the track that plays) are in it. The rest is a quiet silver.
+  - Both are dark whatever the cover: a white cover gives the same depth as a black one. Copycat is as deep as the other dark themes, Copycat Dusk a shade lighter.
+  - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver.
+  - With Shuffle on across albums, the colors change with every track.
+- A playlist can have a theme of its own (see Playlists). While it plays, that one shows.
+
 ## Playlists
 
 - The icon with three lines and a plus adds one song. The + on a cover adds an album, or everything by an artist or composer. The right-click menus do both. Every time, the line at the bottom has Undo.

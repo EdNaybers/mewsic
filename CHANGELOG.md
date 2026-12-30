@@ -1,5 +1,23 @@
 # What's new in Mewsic
 
+## 2.3 (December 29, 2026)
+
+Two themes that take their colors from the cover.
+
+- **Copycat** and **Copycat Dusk**, at the top of the palette button's list under "From the cover". They have no colors of their own: they take them from the cover of the album that plays, and change when the album does.
+- **One color per album.** The ground is tinted with it, more so the more of the cover has it. The play button, the sliders and whatever is marked are in it. The second accent is a quiet silver. A strong color on little of the cover (a moon on black) colors the buttons and leaves the ground nearly gray.
+- **Always dark.** How deep the ground is never depends on the cover: a white cover gives the same depth as a black one. Copycat is as deep as the hand-made dark themes, Copycat Dusk a shade lighter, and neither comes near a light theme.
+- **Always readable.** The colors are worked out by lightness as the eye sees it (OKLCH) and then checked as contrast the way WCAG counts it: writing keeps at least 7 to 1 against its ground, dim writing 4, writing in the album's color 4.6. Tried for every color of the circle, in every amount and strength.
+- A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver.
+- The colors change in one step, with no fade, at the moment the cover does. A playlist with a theme of its own still shows that one while it plays, and it can have Copycat as its own. The compact player follows, and so does the visualizer when it is set to the theme's colors. Stand-in covers keep charcoal and silver.
+- What it costs: a cover is looked at once (a thousand pixels of its small copy). At the next album only the colors are handed to the window; the rules that use them are not read again.
+- Their picture at the foot of the side menu: Mew and two fainter copies beside a record sleeve, in white and black that let the ground through.
+
+Underneath:
+
+- For every theme, the colors and the rules written against them are two stylesheets now instead of one.
+- In the list of themes, the first theme under a heading no longer has extra room above it.
+
 ## 2.2.2 (December 27, 2026)
 
 A button for the next album, and repairs to the compact player.

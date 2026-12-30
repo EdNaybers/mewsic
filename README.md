@@ -18,11 +18,15 @@
 
 ![The queue after pressing Random albums: five whole albums in a row](docs/random.webp)
 
-## Twenty-five looks
+## Twenty-seven looks
 
 Every theme has its own picture at the foot of the menu. One click changes everything, and a playlist can bring its own.
 
 ![The same page in one theme after another](docs/themes.webp)
+
+Two of them have no colors of their own. **Copycat** and **Copycat Dusk** take them from the cover of the album that plays, and change when the album does: one color per album, on a ground that is always dark, with writing that always reads.
+
+![One window, four albums: each cover gives the window its colors](docs/copycat.webp)
 
 ## A look around
 
