@@ -434,10 +434,6 @@ def _settle(window, tries):
     GLib.timeout_add(160, lambda: _settle(window, tries - 1) and False)
 
 
-def forget(window):
-    _hop.pop(id(window), None); _want.pop(id(window), None)
-
-
 # ------------------------------------------------------------ corners
 def corner(sz, near=None, gap=20):
     """The place for a window of size `sz` in the bottom right corner of a screen, clear of the taskbar: the screen

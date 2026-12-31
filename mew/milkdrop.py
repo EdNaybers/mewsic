@@ -4,7 +4,7 @@ projectM runs the same .milk presets as the Winamp original. It needs a graphics
 everything it does happens on that chip, drawn at a modest internal size and stretched to the window, like the other scenes.
 The library file in lib/ was compiled for Mewsic from projectM 4.1.8 (LGPL 2.1); see lib/README.txt.
 """
-import os, glob, ctypes, json, random, time
+import os, glob, ctypes, random, time
 from ctypes import c_void_p, c_char_p, c_int, c_uint, c_int32, c_uint32, c_size_t, c_float, c_double, c_bool, c_int16, POINTER, CFUNCTYPE, byref
 import gi
 gi.require_version("Gtk", "4.0")

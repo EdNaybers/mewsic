@@ -944,6 +944,29 @@ def search_shot():
 until("a file handed to Mewsic plays at once", lambda: core().current() is not None and core().current()["t"].get("title") == "曲のタイトル" and core().player.state == "playing", 12000)
 
 
+@step(300)
+def rest_play():
+    group("nothing runs when nothing moves")
+    core().play_tracks([t for t in core().db.q("SELECT * FROM tracks ORDER BY duration DESC") if t["duration"]])
+
+
+@step(1200)
+def rest_on():
+    ok(core().player.state == "playing" and app.bar._timer != 0, "while music plays, the bar's clock runs", f"{core().player.state}, {app.bar._timer}")
+    core().toggle()
+
+
+@step(2500)
+def rest_off():
+    ok(core().player.state == "paused" and app.bar._timer == 0, "paused, it stands still", f"{core().player.state}, {app.bar._timer}")
+    core().toggle()
+
+
+@step(900)
+def rest_on_again():
+    ok(app.bar._timer != 0, "and goes on with the music", f"{core().player.state}, {app.bar._timer}")
+
+
 @step(800)
 def last():
     group("closing")

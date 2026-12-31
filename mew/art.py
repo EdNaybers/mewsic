@@ -6,14 +6,14 @@ size a tile has on this screen, plus a tiny one for list rows. Making a copy mea
 that is done by a separate low-priority helper process (coverd.py), never by the player itself. The player only opens the
 small files, off the window's thread, and only for covers that are actually on screen.
 """
-import os, sys, threading, colorsys, hashlib, json, subprocess, time
+import os, threading, colorsys, hashlib, json, subprocess, time
 from collections import OrderedDict, deque
 import cairo
 import gi
 gi.require_version("Gdk", "4.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib
-from . import config, plat, tags, catart, copycat
+from . import config, plat, catart, copycat
 
 SMALL = 112      # edge of the little copies used in lists
 THUMB = 352      # default edge of a wall copy in pixels; the app sets the real value from cover size x screen scale
@@ -27,16 +27,6 @@ def pixbuf_from_bytes(data):
     loader.write(data)
     loader.close()
     return loader.get_pixbuf()
-
-
-def square(pb, size):
-    w, h = pb.get_width(), pb.get_height()
-    s = min(w, h)
-    if w != h:
-        pb = pb.new_subpixbuf((w - s) // 2, (h - s) // 2, s, s)
-    if s != size:
-        pb = pb.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
-    return pb
 
 
 def texture_from_surface(surf):
@@ -376,13 +366,6 @@ class ArtStore:
         if a:
             return self.album_key(a), self.album_name(a), self.album_source(a)
         return None, None, None
-
-    def request_artist(self, ar, callback):
-        key, name, src = self.artist_cover(ar)
-        if key is None:
-            GLib.idle_add(lambda: callback(None, None) and False)
-            return None
-        return self.request(key, name, src, self.px, callback)
 
     # ---- the helper
     def _job_for(self, key, r):

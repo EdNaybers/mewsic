@@ -5,7 +5,7 @@ screen, the compositor and what else is running. This keeps a plain record of wh
 time spent drawing, how long the window went without answering, processor time, covers loaded) next to what the graphics
 chip reported (how busy it was and how much of that was Mewsic), so a complaint can be traced to a cause instead of a guess.
 
-It is cheap by construction. All reading of /proc and /sys happens in one background thread: Mewsic's own figures and the
+It is cheap by construction, and it only runs while the log is switched on or a visualizer is drawing; otherwise its thread sleeps. All reading of /proc and /sys happens in one background thread: Mewsic's own figures and the
 chip's load figure, nothing of any other program. While Mewsic sits still that is one small file a second and the chip's
 figure four times a minute. The window's own thread only counts frames. Nothing here writes anything except the log.
 
@@ -201,13 +201,27 @@ class Perf:
         self.gpu_raw = None
         self.gpu_at = 0.0               # when the chip was last read
         self.gpu_nonzero_at = 0.0       # when it last reported anything but zero (a reading that stays at zero while a visualizer draws is dead)
-        self.fast = False               # sample the chip twice a second (a visualizer is running)
+        self._fast = False; self._due = threading.Event()       # (see fast)
         self.card = ""; self._card_final = False; self._card_at = -1.0
         self.me = DrmClient("self"); self.comp = None; self.comp_name = ""
         self._active = True
         self._comp_looked = 0.0
         self._busy_file = os.environ.get("MEWSIC_GPU_BUSY_FILE") or None       # tests point this at a plain file
         self._totals = {"lines": 0, "frames": 0, "stalls50": 0, "stall_max": 0.0, "cpu_sum": 0.0, "busy_sum": 0.0, "busy_n": 0, "t0": time.time()}
+
+    @property
+    def fast(self):
+        """Sample the chip twice a second: a visualizer is running."""
+        return self._fast
+
+    @fast.setter
+    def fast(self, on):
+        self._fast = bool(on)
+        self._look()
+
+    def _look(self):
+        """The thread sleeps for good while nobody needs its readings: no log is kept and no visualizer runs."""
+        (self._due.set if self.enabled or self._fast or self.stop.is_set() else self._due.clear)()
 
     # ------------------------------------------------------------------ log file
     def _open(self):
@@ -217,7 +231,7 @@ class Perf:
             self.f = open(self.path, "a", buffering=1, encoding="utf-8")
         except OSError as e:
             print("performance log:", e)
-            self.f = None; self.enabled = False
+            self.f = None; self.enabled = False; self._look()
 
     def _w(self, text):
         if not self.enabled or self.f is None:
@@ -240,13 +254,13 @@ class Perf:
     def set_enabled(self, on):
         on = bool(on)
         if on and not self.enabled:
-            self.enabled = True
+            self.enabled = True; self._look()
             if self.f is None:
                 self._open()
             self.note("performance log switched on")
         elif not on and self.enabled:
             self.note("performance log switched off")
-            self.enabled = False
+            self.enabled = False; self._look()
 
     # ------------------------------------------------------------------ start / stop
     def start(self, header):
@@ -261,6 +275,7 @@ class Perf:
                     "cov covers shown/made | viz scene@frames/lines(level)")
         if plat.WIN:
             return                    # the readings come from /proc and /sys: without them the visualizer goes by whether its frames arrive in time
+        self._look()
         self.thread = threading.Thread(target=self._run, name="perf", daemon=True)
         self.thread.start()
 
@@ -289,7 +304,7 @@ class Perf:
                 self.paint_max = ms
 
     def close(self):
-        self.stop.set()
+        self.stop.set(); self._look()
         t = self._totals
         dur = max(1.0, time.time() - t["t0"])
         self.note(f"closing after {dur / 60:.1f} min: {t['frames']} frames drawn, longest wait {t['stall_max']:.0f} ms, waits over 50 ms: {t['stalls50']}, "
@@ -351,6 +366,11 @@ class Perf:
             old = prev_cpu.get(key); prev_cpu[key] = (ticks, t)
             return (None if old is None or t <= old[1] else (ticks - old[0]) / HZ / (t - old[1]) * 100.0), name
         while not self.stop.wait(TICK):
+            if not self._due.is_set():
+                self._due.wait()
+                prev_cpu.clear(); self.me.prev = None; self.gpu_busy = None         # what was read before the rest says nothing about now
+                self.frames = 0; self.paint_ms = self.paint_max = self.stall_max = 0.0
+                continue
             n += 1
             if self._active or n % 5 == 0:      # while Mewsic is doing something, check five times a second that its window answers
                 self._ping()

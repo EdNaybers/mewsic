@@ -58,9 +58,3 @@ def save(t, text):
     with open(cache_file(t), "w", encoding="utf-8") as f:
         f.write(text if text else "#none")
 
-
-def forget(t):
-    try:
-        os.remove(cache_file(t))
-    except OSError:
-        pass

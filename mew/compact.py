@@ -3,11 +3,11 @@ skip, to give a heart and to add the track to a playlist.
 
 It is another look at the same Mewsic, not a second player: the same queue, the same sound engine, the same settings.
 While it shows, the big window is hidden, and nothing in that one is drawn or kept up to date (see App.set_compact)."""
-import math, time
+import time
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk, GLib
-from . import widgets, sleepui, place, pin, plat, uiscale
+from gi.repository import Gtk, GLib
+from . import widgets, sleepui, place, pin
 from .lately import Paw
 from .widgets import label, button, set_icon, set_heart, Cover, bind_album_cover_sized, unbind_cover, fmt_time
 

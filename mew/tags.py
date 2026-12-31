@@ -1,6 +1,6 @@
 """Tag reading. FLAC is parsed here (fast: embedded pictures are skipped, not loaded), the other common kinds by TinyTag (tinytag.py, MIT license),
 and what neither knows (Monkey's Audio, WavPack, DSF, Matroska, bare AAC) by ffprobe and ffmpeg, which are separate programs. Files are only read."""
-import os, re, json, shutil, struct, base64, subprocess
+import os, re, json, shutil, struct, subprocess
 
 AUDIO_EXT = {".flac", ".mp3", ".ogg", ".oga", ".opus", ".m4a", ".mp4", ".aac", ".wav", ".aiff", ".aif", ".wv", ".ape", ".wma", ".dsf", ".mka"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}

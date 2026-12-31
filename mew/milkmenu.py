@@ -3,7 +3,6 @@ by itself. One menu serves both MilkDrop's presets and the mixed list behind 'â™
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
-from . import milkdrop as MD
 from .widgets import mark_on, named, named_choice, label, button, icon, open_popover
 
 CHANGE = [("never", "Never"), ("track", "Every song"), ("album", "Every album")]

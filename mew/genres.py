@@ -22,8 +22,6 @@ WEIGHT = (1.0, 2.0, 3.0)                                    # family word, umbre
 SOURCES = {"tags": "From your files' tags", "artist": "Filled in from the same artist's other albums",
            "artist1": "Filled in from the one album by this artist that carries a genre tag", "online": "Looked up online (MusicBrainz)",
            "manual": "Set by you", "guess": "Mewsic's guess from composer credits and track titles", "": "No genre yet"}
-SHORT = {"tags": "from your files' tags", "artist": "filled in from the artist's other albums", "artist1": "filled in from the artist's one tagged album",
-         "online": "looked up online", "manual": "set by you", "guess": "guessed classical", "": "none yet"}
 
 # One block per family. First line: "= Family | words that mean just the family".
 # Then one style per line: "Name | other spellings". "~" marks an umbrella term, shown only when nothing more exact is known.
@@ -382,11 +380,6 @@ def families():
 def styles_of(family):
     """Vocabulary styles of one family, umbrella terms last."""
     return [s for s, (f, lvl) in STYLES.items() if f == family and lvl == 2] + [s for s, (f, lvl) in STYLES.items() if f == family and lvl == 1]
-
-
-def family_of(style):
-    hit = _ALIAS.get(squeeze(style))
-    return hit[0] if hit else None
 
 
 def _title(words):

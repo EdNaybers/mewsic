@@ -3,7 +3,7 @@
 Only artist, album and track names (plus track length for lyrics) are sent, and only when a lookup is asked for
 or the matching automatic option is switched on in Settings.
 """
-import os, re, json, time, threading, urllib.request, urllib.parse, urllib.error, difflib
+import os, re, json, time, threading, urllib.parse, urllib.error, difflib
 from .db import norm
 from .config import VERSION, HOMEPAGE
 from . import plat
@@ -51,10 +51,17 @@ def _context():
     return _tls[0]
 
 
+MOST = 60_000_000         # the largest answer that is taken: more than any cover
+
+
 def http(url, timeout=15, accept_json=False):
+    import urllib.request              # here and not above: with everything it brings along it is a fifth of what a start loads, and most starts ask nothing
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json" if accept_json else "*/*"})
     with urllib.request.urlopen(req, timeout=timeout, context=_context()) as r:
-        return r.read()
+        got = r.read(MOST + 1)
+    if len(got) > MOST:
+        raise ValueError("the answer is far too large")
+    return got
 
 
 def http_json(url, timeout=15):

@@ -1,16 +1,16 @@
 """Mewsic's window: header, sidebar, pages, player bar, menus and dialogs."""
-import os, sys, glob, time, json, random, signal, locale, ctypes, ctypes.util, subprocess
+import os, sys, glob, time, random, signal, locale
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, plat, themes, update, loudness, genres, backup, uiscale, place, pin
+from . import config, plat, themes, update, backup, uiscale, place, pin
 from .core import Core, SMART
 from .art import ArtStore, SOON
 from .perf import Perf
 from .governor import Governor
-from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, CatWidget, bind_album_cover, fmt_time, fmt_long, fmt_format, clear, kept_popover, open_popover, set_heart
+from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, CatWidget, bind_album_cover, fmt_time, fmt_long, clear, kept_popover, open_popover, set_heart
 from . import views, widgets, sleepui, lately, toneui
 from .edges import Edges
 
@@ -98,7 +98,14 @@ class PlayerBar(Gtk.Box):
         self._muted = None
         self._settle = 3; self._pos_text = None; self._pos_set = -9.0
         self.sync_modes(); self.set_gain(None)
-        GLib.timeout_add(250, self._tick)
+        self._timer = 0
+        self.connect("map", lambda *_: self.wake())
+        self.wake()
+
+    def wake(self):
+        """The clock of the bar runs while there is something for it to move: music that plays in a window that can be seen."""
+        if not self._timer:
+            self._timer = GLib.timeout_add(250, self._tick)
 
     COVER, COVER_SMALL, WIDE = 70, 50, 900
 
@@ -151,7 +158,7 @@ class PlayerBar(Gtk.Box):
 
     def _on_seek(self, _s, _scroll, value):
         self._drag_until = time.monotonic() + 0.6
-        self._settle = 3
+        self._settle = 3; self.wake()
         self.app.core.player.seek(value)
         self.pos.set_label(fmt_time(value))
         return False
@@ -159,6 +166,7 @@ class PlayerBar(Gtk.Box):
     def sync_sleep(self):
         self._sleep_word = sleepui.sync(self.sleep, self.app.core)
         self._sleep_at = time.monotonic()
+        self.wake()
 
     def rest(self):
         """Nothing plays: show the place Play will go on from (the start of the track, or where the music was stopped)."""
@@ -170,13 +178,17 @@ class PlayerBar(Gtk.Box):
 
     def _tick(self):
         p = self.app.core.player
-        if not widgets.seen(self):          # the compact player is showing: nothing here is looked at (see App._main_wakes for the way back)
-            return True
+        # Nobody can see the bar (the compact player is showing, or the window is minimized or covered), or nothing in it moves:
+        # the clock stops. App._main_wakes, the window coming back, a new state or track, or a jump in the track wind it up again.
+        if not widgets.watched(self) or (p.state != "playing" and self._settle <= 0 and not self._sleep_word):
+            self._timer = 0
+            return False
         if self._sleep_word and time.monotonic() - self._sleep_at >= 1.0:        # the timer's word counts down by the minute
             self.sync_sleep()
         # while paused the position cannot move: look once more after the state changed, then leave the engine alone
-        if p.state == "playing" or (p.state == "paused" and self._settle > 0):
-            self._settle = 3 if p.state == "playing" else self._settle - 1
+        moving = p.state == "playing" or (p.state == "paused" and self._settle > 0)
+        self._settle = 3 if p.state == "playing" else max(0, self._settle - 1)
+        if moving:
             d = p.duration()
             if d > 0 and abs(self.seek.get_adjustment().get_upper() - d) > 0.05:
                 self.seek.set_range(0, d); self.dur.set_label(fmt_time(d))
@@ -192,6 +204,7 @@ class PlayerBar(Gtk.Box):
         return True
 
     def set_track(self, it):
+        self._settle = 3; self.wake()
         if not it:
             self.title.set_label("Nothing playing"); self.sub.set_label("Pick an album, or press Play for random albums")
             self.cover.key = None; self.cover.set_texture(self.app.art.placeholder("mewsic")); self.seek.set_value(0); self.pos.set_label("0:00"); self.dur.set_label("0:00")
@@ -211,7 +224,7 @@ class PlayerBar(Gtk.Box):
             self.cover.key = None; self.cover.set_texture(self.app.art.placeholder(t.get("title") or "?"))
 
     def set_state(self, st):
-        self._settle = 3
+        self._settle = 3; self.wake()
         set_icon(self.play, "pause" if st == "playing" else "play", 20)
         self.play.set_tooltip_text("Pause (Space)" if st == "playing" else "Play (Space)")
 
@@ -256,6 +269,7 @@ class App(Gtk.Application):
         if self._no_bus:
             os.environ["DBUS_SESSION_BUS_ADDRESS"] = "disabled:"
         self.win = None
+        self._search_wait = 0       # a two-letter search that has not been made yet
         self.compact = None         # the compact player's window, once it has been asked for
         self._aside = None          # how the big window has stepped aside for it: "hide", "minimize", or None while it has not
         self._aside_at = 0.0
@@ -400,8 +414,8 @@ class App(Gtk.Application):
         self._build()
         self._wire()
         self.win.connect("close-request", self._on_close)
-        if self.win.find_property("suspended") is not None:       # minimized or fully covered: stop animating the header cat
-            self.win.connect("notify::suspended", lambda *_: self.cat.refresh())
+        if self.win.find_property("suspended") is not None:       # minimized or fully covered, or back from it: the cat and the clocks stop and go on
+            self.win.connect("notify::suspended", self._suspended)
         from . import welcome
         small = bool(self.core.settings.get("compact")) and not welcome.wanted(self.core)       # the compact player was showing when Mewsic closed
         self.win.connect("notify::is-active", self._main_active)
@@ -781,6 +795,14 @@ class App(Gtk.Application):
             self.core.prev(); return True
         return False
 
+    def _suspended(self, win, _p):
+        self.cat.refresh()
+        if not win.is_suspended():
+            self.bar.wake()
+            now = dict.get(self.pages, "now")
+            if now is not None:
+                now.wake()
+
     # ------------------------------------------------------------ what it costs (perf.py) and giving way (governor.py)
     def _start_perf(self):
         s = self.core.settings
@@ -802,7 +824,13 @@ class App(Gtk.Application):
         self.perf.start(header)
         self.perf.attach(self.win)
         GLib.timeout_add_seconds(4, lambda: self.perf.note("drawn by: " + self.perf.describe_gpu() + (f"; compositor {self.perf.comp_name}" if self.perf.comp_name else "")) or False)
-        GLib.timeout_add(500, self._feed_governor)
+        self._gov_timer = 0
+        self.viz_wakes()
+
+    def viz_wakes(self):
+        """A visualizer may be drawing from now on: the governor is fed for as long as one does."""
+        if hasattr(self, "_gov_timer") and not self._gov_timer:
+            self._gov_timer = GLib.timeout_add(500, self._feed_governor)
 
     def _perf_context(self):
         """Read from the log's own thread: plain values only, nothing that touches the window."""
@@ -819,7 +847,10 @@ class App(Gtk.Application):
         if not live:
             self._viz_since = None
             self.perf.fast = False
-            return True
+            if now is not None and now.viz_wanted() and self.core.player.state == "playing":
+                return True                 # it is still being made ready
+            self._gov_timer = 0
+            return False
         if self._viz_since is None:
             self._viz_since = t
         got, wanted, ticks = now.viz_rates()
@@ -1368,6 +1399,7 @@ class App(Gtk.Application):
     def _wire(self):
         c = self.core
         c.connect("notice", self._on_notice)
+        c.player.connect("seeked", self._seeked)
         c.connect("notice-over", lambda _c, key: self.lately.over(key))
         c.connect("track", self._on_track)
         c.connect("state", self._on_state)
@@ -1434,6 +1466,13 @@ class App(Gtk.Application):
             r = getattr(self, name, None)
             if r:
                 r.changed()
+
+    def _seeked(self, *_):
+        """A jump in the track, also a paused one: the clocks look where it is now."""
+        self.bar._settle = 3; self.bar.wake()
+        now = dict.get(self.pages, "now")
+        if now is not None:
+            now.wake()
 
     def _on_state(self, _c, st):
         self.bar.set_state(st)
@@ -1569,9 +1608,18 @@ class App(Gtk.Application):
         self._theme_refresh = True; self._on_library(); self._theme_refresh = False
         self._viz_pal = None; self.cat.queue_draw(); self.bar.set_track(self.core.current()); self.pages["now"].set_track(self.core.current(), force=True)
 
-    def _on_search(self, e):
+    def _on_search(self, e, waited=False):
+        """Two letters find half the library, and most who type them are on their way to a third: that search waits a moment."""
+        if self._search_wait:
+            GLib.source_remove(self._search_wait); self._search_wait = 0
         q = e.get_text().strip()
-        if len(q) >= 2:
+        if len(q) == 2 and not waited:
+            def late():
+                self._search_wait = 0
+                self._on_search(e, waited=True)
+                return False
+            self._search_wait = GLib.timeout_add(250, late)
+        elif len(q) >= 2:
             if self.history and self.history[-1][0] == "list" and self.history[-1][1].get("kind") == "search":
                 self.history.pop()
             self.nav("list", kind="search", q=q)

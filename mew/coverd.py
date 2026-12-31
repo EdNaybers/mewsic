@@ -127,6 +127,12 @@ def watch_parent(every=5.0):
 
 
 def main():
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            ctypes.CDLL(None).prctl(15, b"mewsic-covers", 0, 0, 0)          # its name in a list of running programs
+        except Exception:
+            pass
     lowest_priority()
     watch_parent()
     out = sys.stdout

@@ -1,9 +1,9 @@
 """Pages: album and artist grids, album and artist pages, track lists (playlists, auto playlists, search), the queue."""
-import os, json, random
+import random
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gdk, GLib, Gio, Pango
-from .widgets import (seen, mark_on, named, named_choice, sized, wrap_row, PairLayout, label, button, icon, Cover, Item, TrackList, bind_album_cover, bind_album_cover_sized, bind_artist_cover, unbind_cover, fmt_time, fmt_long, fmt_format, clear, Menu,
+from gi.repository import Gtk, Gdk, GLib, Gio
+from .widgets import (seen, mark_on, named, named_choice, wrap_row, PairLayout, label, button, icon, Cover, Item, TrackList, bind_album_cover, bind_album_cover_sized, bind_artist_cover, unbind_cover, fmt_long, fmt_format, clear, Menu,
                       chip_button, set_heart)
 from .core import SMART
 from . import genres

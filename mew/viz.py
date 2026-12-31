@@ -709,10 +709,6 @@ class VizWidget(Gtk.Widget):
             if self.surface is not None:
                 cr = cairo.Context(self.surface); cr.set_source_rgb(*self.app.viz_palette()[2][:3]); cr.paint()
 
-    def step_scene(self, d):
-        self.set_scene(SCENE_IDS[(SCENE_IDS.index(self.scene) + d) % len(SCENE_IDS)])
-        self.show_caption(next(s[1] for s in SCENES if s[0] == self.scene), 2.5)
-
     def _fit_caption(self, cr, text, w, h):
         """(size of the letters, the words) for a line that fits into the picture: somewhat smaller if need be, and cut short if that is not enough."""
         key = (text, w, h)

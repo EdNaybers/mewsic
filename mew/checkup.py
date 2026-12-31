@@ -1,10 +1,10 @@
 """Library check-up: the albums that lack a cover, a year or a genre, in one list, each with the way to put it right."""
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, Gio, GLib, GObject, Gdk
+from gi.repository import Gtk, Gio, GLib, GObject
 from . import plat
 from .views import head
-from .widgets import label, button, mark_on, wrap_row, Cover, bind_album_cover, unbind_cover, named
+from .widgets import label, button, mark_on, wrap_row, Cover, bind_album_cover, unbind_cover
 
 KINDS = (("all", "Everything"), ("cover", "No cover"), ("year", "No year"), ("genre", "No genre"))
 WORDS = {"cover": "no cover", "year": "no year", "genre": "no genre"}
@@ -108,7 +108,7 @@ class CheckupPage(Gtk.Box):
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
         r.title = label("", css="title"); r.sub = label("", css=("dim", "small")); v.append(r.title); v.append(r.sub); r.append(v)
         r.chip = label("", css=("chip", "plain")); r.chip.set_valign(Gtk.Align.CENTER); r.append(r.chip)
-        app, core = self.app, self.app.core
+        app = self.app
         r.b = {"cover": button("image", tip="Find a cover online", css=("flat", "round"), cb=lambda: app.fetch_album_art(r.gap.album)),
                "genre": button("genre", tip="Give it a genre", css=("flat", "round"), cb=lambda: app.genre_dialog("album", r.gap.album)),
                "year": button("folder", tip=f"Show its files in {plat.FILES}. Mewsic reads the year from the files' tags and never writes to them: add it there with a tag editor, and it shows here after the next library check.",

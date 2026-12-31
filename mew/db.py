@@ -558,9 +558,6 @@ class Database:
     def rename_playlist(self, pid, name):
         self.x("UPDATE playlists SET name=? WHERE id=?", (name, pid))
 
-    def set_playlist_rule(self, pid, rule):
-        self.x("UPDATE playlists SET rule=? WHERE id=?", (json.dumps(rule), pid))
-
     def delete_playlist(self, pid):
         with self.tx() as con:
             con.execute("DELETE FROM playlist_items WHERE playlist_id=?", (pid,))

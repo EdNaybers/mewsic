@@ -1,7 +1,6 @@
 """MPRIS: the standard way a Linux desktop talks to a media player. This is what makes the keyboard's media keys
 and the panel's sound applet able to see and control Mewsic."""
 import os
-import gi
 from gi.repository import Gio, GLib
 from . import config, defaultapp
 

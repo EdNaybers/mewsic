@@ -1,5 +1,26 @@
 # What's new in Mewsic
 
+## 2.4.2 (December 31, 2026)
+
+No new features. The program was read through from end to end, for what it costs and for what was left lying about.
+
+### Lighter
+
+- **Paused, it rests.** The clocks behind the time display, the lyrics and the performance log stop when nothing moves, and when the window is minimized or covered. Paused, Mewsic used to wake the processor 14 times a second; now it is once or twice.
+- A search with two letters waits a quarter of a second, so that typing a longer word does not stop to draw half the library.
+- The part that talks to the internet is loaded when it is first used, not at every start.
+
+### Mended
+
+- Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.
+- A damaged session file could keep Mewsic from starting. Now it starts with an empty queue.
+- An answer from the internet that is absurdly large is refused.
+
+### Tidier
+
+- On Linux, a list of running programs shows it as **mewsic**, not as python3. The helper that makes small copies of covers is **mewsic-covers**; it comes and goes.
+- Code that nothing used any more is gone.
+
 ## 2.4.1 (December 30, 2026)
 
 Themes that take their colors from the cover, no more notices that push the window about, tone controls, a check-up for the library, and more ways to leap.

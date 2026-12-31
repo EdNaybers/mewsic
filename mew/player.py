@@ -16,7 +16,6 @@ from . import config, plat, tone
 
 Gst.init(None)
 SEC = Gst.SECOND
-SPEC_BANDS = 96
 warnings.filterwarnings("ignore", message=".*ValueArray.*")     # the one call used to read a few spectrum values quickly
 SPEC_BINS = 513          # linear bins from the spectrum element: a 1024-point transform, the size a browser analyzer gives Wave.js
 WAVE_BYTES = 131072
@@ -264,13 +263,10 @@ class Player(GObject.GObject):
         self._lock = threading.Lock()
         self.float_path = False
         self.fade = 1.0               # the sleep timer turns the music down with this before it stops it (1.0: not at all)
-        self.spectrum = [-90.0] * SPEC_BANDS
-        self.spec_time = 0.0
         self._wave = deque(maxlen=64)
         self._wave_want = set()       # who wants the last moments of sound kept (the visualizers)
         self._tap_id = 0; self._tap_pad = None
         self.rate = ForcedRate(os.path.join(config.DATA, "forced-rate.json"))
-        self.out_info = {}
         self.spectrum_raw = None      # the latest full spectrum (while a visualizer is showing)
         self.spectrum_low = None      # the latest lowest few values only (while just the header cat listens)
         self._low_need = 12
@@ -695,7 +691,6 @@ class Player(GObject.GObject):
                 if ok:
                     self.spectrum_low = [arr.get_nth(i) for i in range(min(self._low_need, arr.n_values))]
                     self.spectrum_raw = None
-                    self.spec_time = time.monotonic()
                     return
             except Exception:
                 self._low_ok = False
@@ -725,7 +720,6 @@ class Player(GObject.GObject):
 
     def _publish(self, mags):
         self.spectrum_raw = mags
-        self.spec_time = time.monotonic()
         return False
 
     def _set_state(self, st):
@@ -780,7 +774,6 @@ class Player(GObject.GObject):
         else:
             self.rate.set(rate)                  # (with 0, as with an output of Mewsic's own: the last one is given back)
         self.pipe.set_property("uri", plan["uri"])
-        self._start_at = start_at
         if start_at > 0.5:
             self.pipe.set_state(Gst.State.PAUSED)
             self.pipe.get_state(3 * SEC)

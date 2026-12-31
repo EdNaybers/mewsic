@@ -2,7 +2,7 @@
 import random
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk
 from . import composers, genres
 from .widgets import named, named_choice, wrap_row, flex, label, button, Cover, TrackList, fmt_long, clear, chip_button, bind_artist_cover
 from .views import WallPage, RANDOM_N, SET_LIMIT

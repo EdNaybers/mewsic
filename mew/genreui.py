@@ -1,7 +1,7 @@
 """The Genres page (overview, lookup results to review, artists without a genre) and the small window for setting a genre by hand."""
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib, Pango
+from gi.repository import Gtk, Pango
 from . import genres
 from .widgets import mark_on, named, named_choice, wrap_row, CardsLayout, zpx, label, button, clear, chip_button
 from .views import head
@@ -30,7 +30,7 @@ class GenreDialog:
         box.append(label("Kept in Mewsic's index. Your music files are not changed, and you can take the setting back at any time.", css=("dim", "small"), wrap=True))
         self.scope = None
         if self.album is not None and self.artist:
-            self.scope = Gtk.DropDown.new_from_strings([f"This album only", f"All {self.n_artist} album{'s' if self.n_artist != 1 else ''} by {self.artist}"])
+            self.scope = Gtk.DropDown.new_from_strings(["This album only", f"All {self.n_artist} album{'s' if self.n_artist != 1 else ''} by {self.artist}"])
             named_choice(self.scope, "Applies to")
             self.scope.set_tooltip_text("An album's own setting beats the artist's, so one odd album can differ from the rest.")
             self.scope.connect("notify::selected", lambda *_: self._sync_remove())
@@ -128,7 +128,7 @@ class GenreDialog:
 class GenresPage(Gtk.Box):
     def __init__(self, app):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
-        self.app, core = app, app.core
+        self.app = app
         self.head = head("Genres")
         self.head.sub.set_wrap(True); self.head.sub.set_ellipsize(Pango.EllipsizeMode.NONE); self.head.sub.set_xalign(0)
         self.b_look = button("search", "Look up online", css=("go", "pill"), cb=self._look)
@@ -225,7 +225,6 @@ class GenresPage(Gtk.Box):
             return core.notify("No artists left to look up. The ... button beside this one can look again for the ones not found before.", "ok", line=True)
         late = sum(1 for c in cands if c["late"])
         w, box = self.app.dialog("Look up genres online", 480)
-        self._last_look = w
         box.append(label(f"Look up {n} artist{'s' if n != 1 else ''} at MusicBrainz?", css="h2"))
         box.append(label((f"{late} of them come{'s' if late == 1 else ''} first: MusicBrainz was too busy to answer for {'it' if late == 1 else 'them'} last time. " if late else "")
                          + "MusicBrainz allows one request a second, and turns requests away when it is overloaded. Mewsic keeps to that limit, slows down when it is turned away, "

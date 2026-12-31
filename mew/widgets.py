@@ -121,6 +121,12 @@ def seen(widget):
     return widget.get_mapped() and not getattr(widget.get_root(), "mew_aside", False)
 
 
+def watched(widget):
+    """Can this widget be seen this moment? As seen(), and its window is neither minimized nor wholly covered, where the desktop says so."""
+    root = widget.get_root()
+    return seen(widget) and not (hasattr(root, "is_suspended") and root.is_suspended())
+
+
 def mark_on(b, on):
     """Show a button that switches something, or one of several choices, as on or off: to the eye and to screen readers."""
     (b.add_css_class if on else b.remove_css_class)("on")
@@ -1299,10 +1305,6 @@ class TrackList(Gtk.ScrolledWindow):
 
     def tracks(self):
         return [self.store.get_item(i).d for i in range(self.store.get_n_items())]
-
-    def selected(self):
-        it = self.sel.get_selected_item()
-        return it
 
     def set_current(self, key):
         old, self.current_key = self.current_key, key

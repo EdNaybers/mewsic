@@ -59,6 +59,17 @@ def _log_to_file():
         pass
 
 
+def _name(text):
+    """What a list of running programs shows for this one: 'mewsic', not 'python3' (Linux; Windows shows Mewsic.exe). The kernel
+    keeps 15 letters. The command line stays as it is: the installer finds a running Mewsic by that."""
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            ctypes.CDLL(None).prctl(15, text.encode()[:15], 0, 0, 0)          # PR_SET_NAME
+        except Exception:
+            pass
+
+
 def _could_not_start():
     """Windows: a window program that fails before it has a window would simply not appear. Say so, and where the details are."""
     import traceback
@@ -111,7 +122,6 @@ def check():
         from gi.repository import Gtk, Gst
         v = (Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())
         say(v >= (4, 12), "GTK " + ".".join(map(str, v)) + ("" if v >= (4, 12) else ", but 4.12 or newer is needed"))
-        import cairo
         Gst.init(None)
         say(True, Gst.version_string())
         from mew import player
@@ -197,6 +207,7 @@ if __name__ == "__main__":
                 except Exception:
                     pass
             sys.exit(1)
+    _name("mewsic")
     from mew import pin
     pin.load()                  # Wayland: what lets the compact player be pinned to the screen has to be in before GTK is (see pin.py)
     _log_to_file()

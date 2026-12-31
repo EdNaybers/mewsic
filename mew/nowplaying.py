@@ -6,8 +6,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Gtk, Gdk, GLib, Graphene
 from . import lyrics as L, online, plat, player as P
-from .widgets import mark_on, set_heart, add_button, allow_add, named_choice, PairLayout, zpx, wrap_row, label, button, icon, Cover, bind_album_cover, bind_album_cover_sized, unbind_cover, fmt_format, clear
-from .viz import VizWidget, Shape, SCENES, SCENE_IDS
+from .widgets import watched, mark_on, set_heart, add_button, allow_add, named_choice, PairLayout, zpx, wrap_row, label, button, Cover, bind_album_cover_sized, unbind_cover, fmt_format, clear
+from .viz import VizWidget, Shape, SCENES
 from . import milkdrop as MD
 from .milkmenu import MilkMenu
 from .vizfav import FavControl
@@ -21,7 +21,7 @@ class NowPlaying(Gtk.Box):
         self.app = app
         self.s = app.core.settings
         self.track = None
-        self.synced = None
+        self.synced = None; self._still = 0
         self.line_widgets = []
         self.cur_line = -1
         self._lyr_token = 0
@@ -159,11 +159,16 @@ class NowPlaying(Gtk.Box):
         if tab:
             self.set_tab(tab)
         self._visible = True
-        if not self._timer:
-            self._timer = GLib.timeout_add(180, self._tick)
+        self.wake()
         self.set_track(self.app.core.current(), force=True)
         if self.tab == "viz":
             self._viz_on()
+
+    def wake(self):
+        """The clock that follows timed lyrics: it runs only while there are lines to follow (see _tick)."""
+        self._still = 0
+        if not self._timer and getattr(self, "_visible", False):
+            self._timer = GLib.timeout_add(180, self._tick)
 
     def hidden(self):
         self._visible = False
@@ -181,6 +186,7 @@ class NowPlaying(Gtk.Box):
     def set_tab(self, tab):
         self.tab = tab
         self.stack.set_visible_child_name(tab)
+        self.wake()
         if tab == "viz" and getattr(self, "_visible", False):
             self._viz_on()
         else:
@@ -207,6 +213,9 @@ class NowPlaying(Gtk.Box):
             self.app.nav("artist", name=(a or {}).get("artist") or self.track.get("artist"))
 
     # ---- which visualizer runs
+    def viz_wanted(self):
+        return self._viz_live()
+
     def _viz_live(self):
         return self.tab == "viz" and (getattr(self, "_visible", False) or self._full)
 
@@ -270,6 +279,7 @@ class NowPlaying(Gtk.Box):
         return self.mc.name(ident) if kind == "milk" else next((x[1] for x in self.scenes if x[0] == ident), ident)
 
     def _viz_on(self):
+        self.app.viz_wakes()
         if self.scene_id == FAVS:
             if not self.fc.entries():        # nothing hearted (any more): fall back to an ordinary scene
                 return self.scene.set_selected(self.scene_ids.index(self.viz.scene))
@@ -547,6 +557,9 @@ class NowPlaying(Gtk.Box):
 
     # ---- track info
     def set_state(self, st):
+        self.wake()
+        if st == "playing" and self._viz_live():
+            self.app.viz_wakes()
         if st == "playing":          # a visualizer that slowed down while nothing played picks up at once
             self.viz.wake()
             if self.milk is not None:
@@ -681,6 +694,7 @@ class NowPlaying(Gtk.Box):
         clear(self.lyr_box); self.line_widgets = []; self.cur_line = -1
         self.synced = L.parse_lrc(text)
         self.sync_times = [x[0] for x in self.synced] if self.synced else []
+        self.wake()
         if self.synced:
             for _t, line in self.synced:
                 l = label(line or "♪", css="lyric-line", wrap=True); l.set_xalign(0.0); l.set_cursor_from_name("pointer")
@@ -741,13 +755,20 @@ class NowPlaying(Gtk.Box):
             self._peek = 5                   # look again a few times, also while paused
 
     def _tick(self):
-        if not self.synced or self.tab != "lyrics" or not getattr(self, "_visible", False):
-            return True
+        if not self.synced or self.tab != "lyrics" or not getattr(self, "_visible", False) or not watched(self):
+            self._timer = 0                  # wake() starts it again
+            return False
         peek = getattr(self, "_peek", 0)
         if peek:
             self._peek = peek - 1
         elif self.app.core.player.state != "playing" and getattr(self, "_scroll_to", None) is None:
-            return True                      # paused or stopped and already in place: nothing can change
+            if self._still < 3:
+                self._still += 1             # (a jump while paused arrives a moment later)
+            else:                            # paused or stopped and already in place: nothing can change
+                self._timer = 0
+                return False
+        else:
+            self._still = 0
         pos = self.app.core.player.position() + 0.15
         i = bisect.bisect_right(self.sync_times, pos) - 1
         if i != self.cur_line:
@@ -770,6 +791,7 @@ class NowPlaying(Gtk.Box):
         if target is not None:
             adj = self.lyr_scroll.get_vadjustment()
             v = adj.get_value()
+            target = min(target, max(0, adj.get_upper() - adj.get_page_size()))      # the last lines: there is no more to scroll
             if abs(target - v) < 2:
                 self._scroll_to = None
             else:

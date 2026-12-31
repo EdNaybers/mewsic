@@ -63,6 +63,12 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
+    <release version="2.4.2" date="2026-12-31">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4.2</url>
+      <description>
+        <p>No new features. Paused or minimized, Mewsic hardly wakes the processor any more. It is listed as mewsic among the running programs. Mended: timed lyrics that went on scrolling at the end of a song, and a damaged session file that could keep Mewsic from starting.</p>
+      </description>
+    </release>
     <release version="2.4.1" date="2026-12-30">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4.1</url>
       <description>

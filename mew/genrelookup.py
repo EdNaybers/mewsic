@@ -6,7 +6,7 @@ Per artist, two requests, never more than one a second (MusicBrainz's rule):
 An artist counts as surely the right one when at least one album of yours appears in that list. Otherwise the result is
 marked unsure. Only artist names are sent. Nothing found here changes any album until it is accepted in the review list.
 """
-import threading, time, urllib.parse, urllib.error, re, os
+import threading, urllib.parse, urllib.error, re, os
 from collections import Counter
 from . import online, genres
 from .db import norm, sort_name

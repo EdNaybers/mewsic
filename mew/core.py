@@ -1636,7 +1636,8 @@ class Core(GObject.GObject):
 
     def _load_session(self):
         try:
-            data = json.load(open(config.data_path("session.json")))
+            with open(config.data_path("session.json"), encoding="utf-8") as f:
+                data = json.load(f)
             ids = data.get("ids") or []
             out = {t["id"]: t for t in data.get("outside") or [] if isinstance(t, dict) and t.get("path")}
             opened.after(out)
@@ -1659,12 +1660,13 @@ class Core(GObject.GObject):
                     self.items[n]["auto"] = True
             order = data.get("order") or []
             self.order = [self.items[i]["qid"] for i in order if 0 <= i < len(self.items)] if len(order) == len(self.items) else [i["qid"] for i in self.items]
-            pos = json.load(open(config.data_path("position.json")))
+            with open(config.data_path("position.json"), encoding="utf-8") as f:
+                pos = json.load(f)
             c = pos.get("cur", -1) if pos.get("n") == len(self.items) else -1
             if 0 <= c < len(self.items):
                 self.cur = self.items[c]["qid"]
                 self.resume_pos = float(pos.get("pos") or 0)
-        except (FileNotFoundError, ValueError, KeyError, TypeError):
+        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
     def shutdown(self):
