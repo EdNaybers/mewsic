@@ -122,6 +122,7 @@ def check():
         from gi.repository import Gtk, Gst
         v = (Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version())
         say(v >= (4, 12), "GTK " + ".".join(map(str, v)) + ("" if v >= (4, 12) else ", but 4.12 or newer is needed"))
+        import cairo                # noqa: F401  (nothing here uses it: this asks whether it is installed. Mewsic draws with it.)
         Gst.init(None)
         say(True, Gst.version_string())
         from mew import player

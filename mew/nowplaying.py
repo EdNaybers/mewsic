@@ -121,6 +121,7 @@ class NowPlaying(Gtk.Box):
         self.tab = "lyrics"
         self._sync_tools()
         self._timer = 0          # follows timed lyrics; runs only while this page is the one on screen
+        self.connect("map", lambda *_: self.wake())       # (it stops when the page is not on screen: see _tick)
 
     # ---- page plumbing
     COVER, COVER_LEAST = 340, 150

@@ -54,7 +54,7 @@ Four of them have no colors of their own. The **Copycat** themes take them from 
 - **Classical is at home**: composers with one name each, and their pieces gathered into works.
 - **Finds what is missing**, if you want: covers, lyrics and genres, from MusicBrainz, the Cover Art Archive, Wikimedia Commons and LRCLIB. A check-up lists the albums that still lack a cover, a year or a genre.
 - **Keyboard, media keys and screen readers**: every button has a name. (Screen readers: on Linux so far.)
-- **Light**: no browser inside. One process with about 100 MB of memory of its own for a library of 20,000 songs, and paused it all but sleeps.
+- **Light**: no browser inside. About 100 MB of memory with 23,000 songs (measured on a Linux PC), and paused it all but sleeps.
 - **Quiet**: no account, no statistics, no updates behind your back, no notices that push the page about, nothing left running when you close it.
 
 ## Install
