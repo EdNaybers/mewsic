@@ -1397,7 +1397,9 @@ class App(Gtk.Application):
             paw.flash()
         if c.notice_line and not small and not self.pages["now"].is_fullscreen():
             self.say.show(text, kind)
-        if new and hasattr(paw, "announce"):          # GTK 4.14: a screen reader reads the line out without moving there
+        # GTK 4.14: a screen reader reads the line out without moving there. Not on Windows: no screen reader hears GTK there, and
+        # once the paw's list had been open, GTK crashed in this call (measured on Windows Server 2022 and 2025).
+        if new and not plat.WIN and hasattr(paw, "announce"):
             paw.announce(text, Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def _on_sleep(self, *_):
