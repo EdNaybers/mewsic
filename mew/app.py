@@ -1208,6 +1208,7 @@ class App(Gtk.Application):
                 first = False
         mark()
         h = min(640, max(260, self.win.get_height() / uiscale.F - 150))
+        box.set_margin_end(12)          # the scrollbar takes its room from here (see widgets.tall)
         sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, max_content_height=h, propagate_natural_height=True, propagate_natural_width=True)       # as wide as its longest line
         outer.append(sw); pop.set_child(outer)
         open_popover(pop)
@@ -2051,9 +2052,13 @@ class App(Gtk.Application):
         note = label((self.core.player.current or {}).get("note") or "Nothing playing", css=("dim", "small"), wrap=True); box.append(note)
         t = self.core.target()
         box.append(label(f"Target loudness: {t:.1f} LUFS" + (" (automatic)" if s.get("leveling_target") == "auto" else "") + ". Change it in Settings.", css=("dim", "small"), wrap=True))
-        box.append(Gtk.Separator())
-        box.append(toneui.ToneBox(self))
-        pop.set_child(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=box, propagate_natural_height=True, max_content_height=max(300, self.win.get_height() - 150))); open_popover(pop)
+        w, h = self.win.get_width(), self.win.get_height()
+        side = h < 760 and w >= 800             # a low window: the tone controls stand beside the leveling, and nothing has to scroll
+        both = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL if side else Gtk.Orientation.VERTICAL, spacing=16 if side else 8)
+        tone_ = toneui.ToneBox(self); tone_.set_size_request(330, -1)
+        for x in (box, Gtk.Separator(orientation=Gtk.Orientation.VERTICAL if side else Gtk.Orientation.HORIZONTAL), tone_):
+            both.append(x)
+        pop.set_child(widgets.tall(both, 693 if side else 330, max(300, h - 150))); open_popover(pop)
 
     # ------------------------------------------------------------ filled in by other modules
     def open_settings(self):

@@ -12,7 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Pango
 from . import widgets
-from .widgets import label, button, icon, clear, kept_popover, open_popover
+from .widgets import label, button, icon, clear, kept_popover, open_popover, tall
 
 KEEP = 6
 SAY_FOR = 8                 # seconds
@@ -143,7 +143,7 @@ class Paw(Gtk.Button):
         self.pop = kept_popover(self.get_root() or self, "lately", self)
         self.pop.set_position(Gtk.PositionType.BOTTOM)
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, focusable=True); self.box.add_css_class("lately"); self.box.set_size_request(self.wide, -1)
-        self.pop.set_child(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=self.box, propagate_natural_height=True, max_content_height=440))
+        self.pop.set_child(tall(self.box, self.wide + 14, 440))
         self.log.seen()
         self._fill()
         open_popover(self.pop)

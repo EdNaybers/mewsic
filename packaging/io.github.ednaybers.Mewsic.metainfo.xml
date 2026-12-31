@@ -63,8 +63,8 @@
     <display_length compare="ge">670</display_length>
   </requires>
   <releases>
-    <release version="2.4" date="2026-12-30">
-      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4</url>
+    <release version="2.4.1" date="2026-12-30">
+      <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4.1</url>
       <description>
         <p>Four themes that take their colors from the cover of the album that plays. No more notices that move the window: what Mewsic did last is in a list behind the paw button, with Undo. Tone controls with ten bands, untouched sound when off. A right-click on the leaping cat brings another album by the same artist, of the same style, or from the same decade. A check-up lists the albums without a cover, a year or a genre. Mewsic can tell you about a new version, if you switch that on.</p>
       </description>

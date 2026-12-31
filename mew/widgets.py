@@ -628,6 +628,14 @@ def kept_popover(owner, name, parent):
     return pop
 
 
+def tall(child, width, most):
+    """What a popover shows, `width` wide, scrolling where it is higher than `most`. The scrollbar has room of its own beside it:
+    GTK takes that room from the contents without telling them, which cut off their right side."""
+    sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=child, propagate_natural_height=True, max_content_height=int(most))
+    sw.set_size_request(width + 14, -1)
+    return sw
+
+
 def open_popover(pop):
     """Opens it with nothing in it looking pointed at. Why: at the moment it appears its contents have no place yet and all lie on one
     spot, and just then GTK (4.14) looks for what is under the pointer: it finds the last of them and lights it up. So they cannot be

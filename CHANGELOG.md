@@ -1,6 +1,6 @@
 # What's new in Mewsic
 
-## 2.4 (December 30, 2026)
+## 2.4.1 (December 30, 2026)
 
 Themes that take their colors from the cover, no more notices that push the window about, tone controls, a check-up for the library, and more ways to leap.
 
@@ -37,12 +37,14 @@ Four themes that take their colors from the cover.
 - **Always dark.** How deep the ground is never depends on the cover: a white cover gives the same depth as a black one. None of the four comes near a light theme.
 - **Always readable.** The colors are worked out by lightness as the eye sees it (OKLCH) and then checked as contrast the way WCAG counts it; where two are too close, one is moved until they are not. Tried for 13,680 covers (every second hue of the circle in three amounts and three strengths, with and without a second color, in all four themes): the least contrast found was 8.1 for writing, 4.9 for dim writing, 4.9 for writing in the highlights' color, 4.7 for the sign on the play button, and 5.0 where a wash of a color lies under the writing. WCAG asks 4.5.
 - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver in Prowl and Pounce, charcoal and gold in Calico and Tabby.
+- A small second color counts when it is a strong one: a red ship on a blue sea gives blue and red.
 - The colors change in one step, with no fade, at the moment the cover does. A playlist with a theme of its own still shows that one while it plays, and it can have any of the four as its own. The compact player follows, and so does the visualizer when it is set to the theme's colors. Stand-in covers keep charcoal and silver under all four.
 - What it costs: a cover is looked at once (a thousand pixels of its small copy, picked out and not blended, so that two colors side by side do not mix). At the next album only the colors are handed to the window; the rules that use them are not read again.
 - Each has its own picture at the foot of the side menu, in white and black that let the ground through: Mew beside a record sleeve with two fainter copies (Prowl), leaping off it (Pounce), in a patched coat (Calico), in a striped one (Tabby).
 
 ### Repairs
 
+- Lists that scroll (the themes, for one) no longer lose a few pixels of their right side to the scrollbar.
 - Pause pressed in the instant a track starts is no longer lost. Neither is a pause after a new track was started while the music was paused.
 - **A crash is repaired**: under Wayland (seen on Sway, not on COSMIC), a press that landed where a hover text had just shown could end Mewsic a moment later, for instance when several tracks of the queue were dragged one after another. In every version since 2.2. Hover texts let the pointer through now.
 - The big window no longer comes out a few pixels taller after a notice.
@@ -52,9 +54,13 @@ Four themes that take their colors from the cover.
 - For every theme, the colors and the rules written against them are two stylesheets now instead of one.
 - In the list of themes, the first theme under a heading no longer has extra room above it.
 
+## 2.4 (December 30, 2026)
+
+Not published. In a low window the right side of the leveling and tone list was cut off; 2.4.1 replaces it.
+
 ## 2.3.2 (December 30, 2026)
 
-Not published. It was the four themes alone; on covers in red and black the ground came out wine red. 2.4 replaces it.
+Not published. It was the four themes alone; on covers in red and black the ground came out wine red. 2.4.1 replaces it.
 
 ## 2.3.1 (December 30, 2026)
 

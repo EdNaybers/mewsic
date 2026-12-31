@@ -260,6 +260,10 @@ check("every red, with and without black: every pair that is read together keeps
 leaf, rose = (50, 77, 62), (200, 40, 60)
 t = tone(bars(rose, leaf, 8))
 check("roses with dull green leaves: the green counts as a second color", t[3] is not None and near(t[3], 155, 20), t)
+t = tone(lambda x, y: (200, 45, 40) if (x < 5 and y < 7) else (30, 110, 170))
+check("a small red ship on a blue sea: the red counts, being strong", t[3] is not None and near(t[3], 28, 14), t)
+t = tone(lambda x, y: (190, 130, 105) if (x < 7 and y < 8) else (30, 80, 190))
+check("... a face as large does not: skin is no strong color", t[3] is None, t)
 
 group("no mud")
 gold, orange, lime = C.palette((90, 1.0, 1.0)), C.palette((60, 1.0, 1.0)), C.palette((115, 1.0, 1.0))

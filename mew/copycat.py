@@ -115,6 +115,9 @@ def contrast(a, b):
 # ---------------------------------------------------------------- what a cover is like
 BINS = 36          # of the color circle, ten degrees each
 SECOND_LIVELY = 0.040      # how lively a second color must be to count as one (0.045 until 2.3.2: the green of dark leaves fell just short)
+SECOND_BESIDE = 0.065      # how much a second color must weigh beside the first
+SECOND_BESIDE_STRONG = 0.055    # ... and a strong one: a red ship on a blue sea is seen though it is small. Skin beside blue is not strong.
+SECOND_STRONG = 0.10
 EDGE = 32          # the cover is looked at as this many pixels a side, picked out of its small copy unmixed
 
 
@@ -226,7 +229,7 @@ def tone(px, width, height, rowstride, channels):
         m = measure(k)
         if m is None or _apart(m[0], hue) < 55 or m[2] < 0.02 or m[1] < SECOND_LIVELY:
             continue
-        if fullest(k) > top and fullest(k) >= 0.065 * fullest(best):
+        if fullest(k) > top and fullest(k) >= (SECOND_BESIDE_STRONG if m[1] >= SECOND_STRONG else SECOND_BESIDE) * fullest(best):
             top = fullest(k)
             hue2, strength2 = m[0], max(0.0, min(1.0, (m[1] - 0.028) / 0.105)) * min(1.0, m[2] / 0.03) ** 0.5
     return (round(hue, 1), round(amount, 3), round(strength, 3), None if hue2 is None else round(hue2, 1), round(strength2, 3), round(night / n, 3))
