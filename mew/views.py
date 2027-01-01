@@ -320,7 +320,7 @@ class LetterPicker(Gtk.DropDown):
         i = self.get_selected()
         return self.letters[i] if 0 <= i < len(self.letters) else ""
 
-    def fill(self, pairs, current, noun):
+    def fill(self, pairs, current):
         """pairs: [(letter, count)]. Returns the letter now selected."""
         self._block = True
         self.letters = [l for l, _n in pairs]
@@ -624,7 +624,7 @@ class AlbumsPage(WallPage):
         self.decades.set_visible(v == "decade"); self.sort.set_visible(v in self.SORTED)
         self._block = True
         if v == "letter" and (lists or not self.letters.letters):
-            self.letter = self.letters.fill(db.letters(), self.letter, "albums")
+            self.letter = self.letters.fill(db.letters(), self.letter)
         if v == "decade" and (lists or not self._decs):
             decs = db.decades()
             self._decs = [d for d, _n in decs]
@@ -710,7 +710,7 @@ class ArtistsPage(WallPage):
         nothing = "No artists here."
         self._block = True
         if v == "letter" and (lists or not self.letters.letters):
-            self.letter = self.letters.fill(db.letters(artists=True), self.letter, "artists")
+            self.letter = self.letters.fill(db.letters(artists=True), self.letter)
         self._block = False
         if v == "random":
             if not self.picked:

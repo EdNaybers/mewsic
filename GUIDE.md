@@ -94,6 +94,10 @@ Where it stands:
   - The ground never comes out brown, olive or khaki. For a cover in orange or yellow it stays next to charcoal in Prowl and Pounce (in Calico and Tabby it is the night blue), for yellow-green it leans to pine green, for red to wine red (black, where the cover is red and black), and the cover's color shows where it is light enough to be itself: amber, gold or lime in what is marked and on the buttons.
   - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver in Prowl and Pounce, charcoal and gold in Calico and Tabby.
   - With Shuffle on across albums, the colors change with every track.
+- **Housecat** has no colors of its own either. It takes the accent color of your desktop, is dark or light as the desktop is, and changes along when you change either there.
+  - COSMIC, GNOME (from 47 on), KDE Plasma 6 and Windows tell programs their accent color. On a desktop that only says whether it is dark or light, Housecat is steel and silver. On one that says nothing, it is dark as well.
+  - Your color stays exactly as it is wherever it can be read on the theme's grays. Where it cannot, it is made lighter or darker, only as far as it takes: a deep red stays a red. A desktop set to high contrast gives stronger lines and writing.
+  - Mewsic asks the desktop only while this theme is in use or the list of themes is opened, and it is told of changes. It never keeps looking.
 - A playlist can have a theme of its own (see Playlists). While it plays, that one shows.
 
 ## Playlists

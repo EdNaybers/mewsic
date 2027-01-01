@@ -1,5 +1,5 @@
 """Paths and settings. Settings are only ever written by the app (atomic write, one backup kept)."""
-import os, json, threading, copy, shutil
+import os, re, json, threading, copy, shutil
 from . import plat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,6 +58,7 @@ def default_library():
 DEFAULTS = {
     "library_dirs": None,            # None = not chosen yet: the first-start setup proposes default_library()
     "theme": "aurora",
+    "desktop_look": None,            # what the desktop looked like when it was last asked: [dark, accent color or None, high contrast], see housecat.py
     "playlist_themes": {},           # playlists that bring their own theme while they play: {"pl:12": "study", "smart:loved": "wisteria"}
     "side_closed": [],               # parts of the side menu that are folded away: auto, lists
     "volume": 1.0,
@@ -173,6 +174,9 @@ def _fits(key, v):
         return v is None or (isinstance(v, list) and all(isinstance(x, str) for x in v))
     if key in ("window_pos", "compact_pos", "compact_pin"):
         return v is None or (isinstance(v, list) and len(v) == {"window_pos": 2, "compact_pos": 4, "compact_pin": 3}[key] and all(isinstance(x, int) and not isinstance(x, bool) and abs(x) < 1000000 for x in v))
+    if key == "desktop_look":
+        return v is None or (isinstance(v, list) and len(v) == 3 and isinstance(v[0], bool) and isinstance(v[2], bool)
+                             and (v[1] is None or (isinstance(v[1], str) and re.fullmatch("#[0-9a-f]{6}", v[1]) is not None)))
     if key == "window":
         return isinstance(v, list) and len(v) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:2]) and isinstance(v[2], bool)
     if isinstance(v, _ALSO.get(key, ())) and not isinstance(v, bool):

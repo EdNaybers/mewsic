@@ -55,14 +55,19 @@ class Tile(Gtk.Button):
         self.connect("clicked", lambda _b: cb(key))
 
 
+def scene(key, width):
+    """The theme's picture, drawn this wide."""
+    data = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(themes.picture(key, config.ART)))
+    return GdkPixbuf.Pixbuf.new_from_stream_at_scale(data, width, -1, True, None)
+
+
 def tile_picture(key, scale=2):
     """The theme's picture on the color of its side menu, small. Made away from the window's thread."""
     t = themes.get(key)
     w, h = Tile.W * scale, Tile.H * scale
     c = [int(t["bg1"][i:i + 2], 16) for i in (1, 3, 5)]
     out = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, w, h); out.fill((c[0] << 24) | (c[1] << 16) | (c[2] << 8) | 255)
-    p = os.path.join(config.ART, "themes", (t.get("scene") or "deepwood-treeline") + ".svg")
-    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(p, int(w * 1.12), -1, True)
+    pb = scene(key, int(w * 1.12))
     x, y = -int(w * 0.06), h - pb.get_height()
     pb.composite(out, 0, max(0, y), w, h - max(0, y), x, y, 1.0, 1.0, GdkPixbuf.InterpType.BILINEAR, 255)
     return out
@@ -106,6 +111,7 @@ class Welcome(Gtk.Window):
         k = Gtk.EventControllerKey(); k.connect("key-pressed", self._key); self.add_controller(k)
         self.connect("close-request", self._closed)
         threading.Thread(target=self._paint, daemon=True).start()
+        app.ask_desktop()
 
     @staticmethod
     def _room(win=None):
@@ -221,8 +227,8 @@ class Welcome(Gtk.Window):
         p.append(flow)
         return p
 
-    def _paint(self):
-        for k in themes.ORDER:
+    def _paint(self, keys=themes.ORDER):
+        for k in keys:
             if self.stop.is_set():
                 return
             try:
@@ -231,15 +237,20 @@ class Welcome(Gtk.Window):
                 print("theme picture:", k, e); continue
             GLib.idle_add(lambda k=k, pb=pb: self.tiles[k].pic.show(Gdk.Texture.new_for_pixbuf(pb)) or False)
 
+    def desktop_changed(self):
+        """The desktop's colors came in, or changed. Housecat's pictures have them in them."""
+        self._paint(("housecat",))
+        if themes.at_home(self.app.theme):
+            self._show_theme(self.app.theme)
+
     def _try(self, k):
         self.app.pick_theme(k); self._show_theme(k)
 
     def _show_theme(self, k):
         for key, t in self.tiles.items():
             mark_on(t, key == k)
-        f = os.path.join(config.ART, "themes", (themes.get(k).get("scene") or "deepwood-treeline") + ".svg")
         try:
-            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(f, int(WIDE * max(1, uiscale.sharp(self))), -1, True)
+            pb = scene(k, int(WIDE * max(1, uiscale.sharp(self))))
             self.banner.set_paintable(Gdk.Texture.new_for_pixbuf(pb))
         except Exception as e:
             print("theme picture:", k, e)
@@ -294,8 +305,7 @@ class Welcome(Gtk.Window):
 
 
 def show(app):
-    w = getattr(app, "welcome", None)
-    if w is None:
-        w = app.welcome = Welcome(app)
-    w.present()
-    return w
+    if app.welcome is None:
+        app.welcome = Welcome(app)
+    app.welcome.present()
+    return app.welcome

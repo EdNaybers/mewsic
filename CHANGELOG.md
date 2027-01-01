@@ -2,7 +2,11 @@
 
 ## 2.4.2 (December 31, 2026)
 
-No new features. The program was read through from end to end, for what it costs and for what was left lying about.
+One new theme. Apart from that, the program was read through from end to end, for what it costs and for what was left lying about.
+
+### New
+
+- **Housecat, a theme that follows your desktop.** It takes the desktop's accent color, is dark or light as the desktop is, and changes along when you change either. The color stays exactly as it is wherever it can be read, and is made lighter or darker only as far as it takes. For COSMIC, GNOME (from 47 on), KDE Plasma 6 and Windows. It is in the list of themes, under FROM THE DESKTOP.
 
 ### Lighter
 
@@ -15,6 +19,7 @@ No new features. The program was read through from end to end, for what it costs
 - Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.
 - A damaged session file could keep Mewsic from starting. Now it starts with an empty queue.
 - An answer from the internet that is absurdly large is refused.
+- In the light themes, the heart on a cover was dark on a dark spot. Now it can be seen.
 
 ### Tidier
 

@@ -257,7 +257,7 @@ _TINT = ((0, 0.25), (18, 0.27), (28, 0.20), (38, 0.09), (46, 0.035), (60, 0.03),
 _LIFT = ((0, 0.0), (30, 0.0), (50, 0.035), (70, 0.075), (95, 0.10), (118, 0.085), (135, 0.05), (150, 0.02), (200, 0.02), (225, 0.0), (360, 0.0))
 # The least contrast between colors that are read against each other. (WCAG asks 4.5 for writing and 3 for shapes.)
 NEED = (("text", "bg3", 7.0), ("dim", "bg2", 4.8), ("dim", "bg3", 4.0), ("accent_text", "bg2", 5.6), ("accent_text", "bg3", 4.6),
-        ("accent", "bg2", 4.5), ("accent2", "bg2", 6.0), ("heart", "bg2", 4.5), ("on_accent", "accent", 5.0),
+        ("accent", "bg2", 4.5), ("accent2", "bg2", 6.0), ("heart", "bg2", 4.5),
         ("on_fill", "fill", 4.6), ("on_fill", "fill2", 4.2), ("fill", "bg1", 2.2), ("line", "bg1", 1.3))
 
 
@@ -447,7 +447,6 @@ def _colors(version, ground, mark, two=False):
     c["accent"] = _clear((lv["accent"] + _table(_LIFT, ah) - 0.085 * deep) if mark else lv["steel"], vivid, ah, (c["bg2"],), 4.5)
     La = max(lch(c["accent"])[0], lch(c["dim"])[0] + 0.02 - 0.12 * deep)       # (a red is told from gray writing by its color alone)
     c["accent_text"] = _clear(lch(_clear(La, vivid, ah, (c["bg2"],), 5.6))[0], vivid, ah, (c["bg3"],), 4.6)
-    c["on_accent"] = oklch(0.20 - 0.05 * deep, min(0.04, vivid), ah)       # (a deeper mark has darker writing on it)
     c["heart"] = c["accent_text"]
     # the second accent: a quiet silver; in the two-color themes, the ground's own color made light
     if two and ground:

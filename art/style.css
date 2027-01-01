@@ -234,7 +234,7 @@ button.heart.on { color: @mew_heart; }
 .tile .tile-heart, .tile .tile-add { opacity: 0; transition: opacity 150ms ease; margin: 8px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 99px; background: alpha(black, 0.58); color: alpha(white, 0.85); box-shadow: none; }
 .tile:hover .tile-heart, .tile:hover .tile-add, .tile .tile-heart:focus-visible, .tile .tile-add:focus-visible, .tile .tile-play:focus-visible, .tile .tile-add.open { opacity: 1; }
 .tile .tile-heart:hover, .tile .tile-add:hover, .tile .tile-add.open { background: alpha(black, 0.8); color: white; }
-.tile .tile-heart.on { opacity: 1; color: @mew_heart; }
+.tile .tile-heart.on { opacity: 1; color: @mew_cover_heart; }
 .playerbar button.heart, .playerbar button.add-to { padding: 6px; }
 .playerbar button.now { padding: 0 4px 0 0; border-radius: 12px; }
 .playerbar button.now.small { padding: 6px 4px 6px 8px; }

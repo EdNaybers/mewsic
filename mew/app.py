@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, GLib, GObject, Pango
-from . import config, plat, themes, update, backup, uiscale, place, pin
+from . import config, plat, themes, housecat, update, backup, uiscale, place, pin
 from .core import Core, SMART
 from .art import ArtStore, SOON
 from .perf import Perf
@@ -286,6 +286,9 @@ class App(Gtk.Application):
         self.css = None
         self.css_colors = None
         self.zcss = None
+        self.desktop = None        # what asks the desktop for its colors, once somebody wants to know (housecat.Desktop)
+        self.welcome = None        # the first start's window, while it is open
+        self.house_swatch = None   # Housecat's patch in the list of themes
         self.sizers = {}
         self._viz_since = None
 
@@ -381,6 +384,7 @@ class App(Gtk.Application):
         self.gov = Governor(enabled=bool(self.core.settings.get("viz_yield")), on_change=self._on_governor)
         self.apply_animations()
         self._by_hand = None
+        themes.set_house(self.core.settings.get("desktop_look"))
         self.theme = self._wanted_theme()           # with the queue restored, a playlist that brings its own theme has it from the start
         self._read_zoom()
         self.art = ArtStore(self.core.db, self.palette, perf=self.perf)
@@ -1043,8 +1047,33 @@ class App(Gtk.Application):
             self.core.settings.set("playlist_themes", own)
             self.sync_theme()
 
+    def ask_desktop(self):
+        """Read the desktop's colors for the theme that follows them; _on_desktop gets the answer. While that theme is in
+        use, go on listening for changes. As long as it is neither used nor looked at, nobody asks."""
+        if self.desktop is None:
+            self.desktop = housecat.Desktop(self._on_desktop)
+        if themes.at_home(self.theme):
+            self.desktop.listen()
+        else:
+            self.desktop.ask()
+
+    def _on_desktop(self, look):
+        if self._gone or not themes.set_house(look):
+            return
+        self.core.settings.set("desktop_look", list(look))         # the next start begins with these colors, and asks again
+        if themes.at_home(self.theme):
+            self._show_theme(self.theme)
+        if self.house_swatch is not None:
+            self.house_swatch.queue_draw()
+        if self.welcome is not None:
+            self.welcome.desktop_changed()
+
     def apply_theme(self, name):
         self.theme = themes.canonical(name)
+        if themes.at_home(self.theme):
+            self.ask_desktop()
+        elif self.desktop is not None:
+            self.desktop.rest()
         if themes.follows(self.theme) and getattr(self, "art", None):
             t = self._cover_tone()
             themes.set_tone(None if t is SOON else t)
@@ -1227,13 +1256,17 @@ class App(Gtk.Application):
         if none:
             empty = Gtk.Box(); empty.add_css_class("no-theme"); empty.set_size_request(46, 28)
             add("", none, "", empty)
-        for kind, title in (("cover", "FROM THE COVER"), (True, "DARK"), (False, "LIGHT")):
+        for kind, title in (("cover", "FROM THE COVER"), ("desktop", "FROM THE DESKTOP"), (True, "DARK"), (False, "LIGHT")):
             box.append(label(title, css="section-head"))
             first = True
             for k in themes.ORDER:
-                if ("cover" if themes.follows(k) else themes.THEMES[k]["dark"]) != kind:
+                if ("cover" if themes.follows(k) else "desktop" if themes.at_home(k) else themes.THEMES[k]["dark"]) != kind:
                     continue
-                b = add(k, themes.short(k), themes.tagline(k), widgets.Swatch(k))
+                sw = widgets.Swatch(k)
+                if themes.at_home(k):
+                    self.house_swatch = sw
+                    self.ask_desktop()         # its patch shows the desktop's colors, also when another theme is in use
+                b = add(k, themes.short(k), themes.tagline(k), sw)
                 if any(k == g[0] for g in themes.GROUPS) and not first:
                     b.set_margin_top(9)               # a little air where the next base color starts
                 first = False
@@ -1663,6 +1696,8 @@ class App(Gtk.Application):
         if self.compact is not None:
             c, self.compact = self.compact, None
             c.destroy()
+        if self.desktop is not None:
+            self.desktop.rest()
         if plat.WIN:
             from . import onlyone
             onlyone.closing()           # a start that arrives from now on waits until this Mewsic has ended, and then takes its place

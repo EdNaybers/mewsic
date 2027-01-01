@@ -20,7 +20,7 @@
       <li>Playlists by hand and by rule, hearts, genres in families and styles</li>
       <li>Lyrics that follow the song</li>
       <li>MilkDrop with thousands of presets, and other visualizers</li>
-      <li>29 themes, each with its own picture, and a cat. Four of them take their colors from the cover of the album that plays</li>
+      <li>30 themes, each with its own picture, and a cat. Four of them take their colors from the cover of the album that plays, one from your desktop</li>
     </ul>
     <p>No account, no statistics, and nothing goes online unless you ask for it.</p>
   </description>
@@ -66,7 +66,7 @@
     <release version="2.4.2" date="2026-12-31">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4.2</url>
       <description>
-        <p>No new features. Paused or minimized, Mewsic hardly wakes the processor any more. It is listed as mewsic among the running programs. Mended: timed lyrics that went on scrolling at the end of a song, and a damaged session file that could keep Mewsic from starting.</p>
+        <p>Housecat, a theme that follows the desktop: its accent color, dark or light. Paused or minimized, Mewsic hardly wakes the processor any more. It is listed as mewsic among the running programs. Mended: timed lyrics that went on scrolling at the end of a song, and a damaged session file that could keep Mewsic from starting.</p>
       </description>
     </release>
     <release version="2.4.1" date="2026-12-30">

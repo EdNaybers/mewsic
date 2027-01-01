@@ -92,7 +92,7 @@ class ComposersPage(WallPage):
             w.set_sensitive(not text)      # a search looks through everyone
         self._block = True
         if v == "letter" and (lists or not self.letters.letters):
-            self.letter = self.letters.fill(ix.letters(everyone), self.letter, "composers")
+            self.letter = self.letters.fill(ix.letters(everyone), self.letter)
         if v == "era" and (lists or not self._eras):
             es = ix.eras(everyone)
             self._eras = [e for e, _n in es]

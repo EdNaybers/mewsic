@@ -410,6 +410,68 @@ def cover_albums():
     return [r["id"] for r in rows if r["art_src"]], [r["id"] for r in rows if not r["art_src"]]
 
 
+# ---- the theme that takes its colors from the desktop (2.4.2)
+def desktop_is(dark, accent):
+    """Windows: in the registry, as Windows' own settings do it. Elsewhere Mewsic is told as if the desktop had answered."""
+    if not W.WIN:
+        return app._on_desktop((dark, accent, False))
+    import winreg
+    from mew import housecat
+    r, g, b = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
+    for (path, name), v in zip(housecat.REGISTRY, (0 if dark else 1, 0xFF000000 | b << 16 | g << 8 | r)):
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as k:
+            try:
+                app._desk.setdefault((path, name), winreg.QueryValueEx(k, name)[0])
+            except OSError:
+                app._desk.setdefault((path, name), None)
+            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, v)
+
+
+def looks(dark, accent):
+    from mew import housecat
+    want = housecat.palette((dark, accent, False))
+    return written() == want["text"] and css_color("fill") in (None, want["fill"]) and css_color("bg0") in (None, want["bg0"])
+
+
+@step(500)
+def housecat_on():
+    group("the theme that follows the desktop")
+    app._desk = {}
+    app.pick_theme("housecat")
+
+
+@step(900)
+def housecat_asked():
+    ok(app.theme == "housecat" and app.desktop.wanted and (app.desktop.listening or not W.WIN), "Housecat is on, and listens to the desktop")
+    desktop_is(False, "#0078d7")
+
+
+until("the desktop turns light and blue, and the window with it", lambda: looks(False, "#0078d7"), 8000)
+
+
+@step(900)
+def housecat_light():
+    shot("housecat_light"); desktop_is(True, "#850000")
+
+
+until("the desktop turns dark and red, and the window with it", lambda: looks(True, "#850000"), 8000)
+
+
+@step(900)
+def housecat_dark():
+    shot("housecat_dark"); app.pick_theme("aurora")
+
+
+@step(500)
+def housecat_off():
+    ok(not app.desktop.wanted and app.desktop.listening is None, "another theme: it does not listen any more")
+    if W.WIN:
+        import winreg
+        for (path, name), v in app._desk.items():
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as k:
+                winreg.DeleteValue(k, name) if v is None else winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, v)
+
+
 @step(500)
 def copycat_start():
     group("the themes that follow the cover")
