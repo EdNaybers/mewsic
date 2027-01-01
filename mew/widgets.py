@@ -634,6 +634,14 @@ def kept_popover(owner, name, parent):
     return pop
 
 
+def wheel_passes(scale):
+    """The wheel goes past this slider to what lies around it. (GTK lets every slider that the pointer happens to cross take the wheel:
+    whoever scrolls down a page then moves the sliders in it.)"""
+    for c in list(scale.observe_controllers()):
+        if isinstance(c, Gtk.EventControllerScroll):
+            c.set_propagation_phase(Gtk.PropagationPhase.NONE)
+
+
 def tall(child, width, most):
     """What a popover shows, `width` wide, scrolling where it is higher than `most`. The scrollbar has room of its own beside it:
     GTK takes that room from the contents without telling them, which cut off their right side."""

@@ -2151,7 +2151,7 @@ class App(Gtk.Application):
         box.append(group("dynamics", [("natural", "Natural", "Leave the quiet-to-loud range of each recording as it is."),
                                       ("gentle", "Gentle lift", "Raise quiet passages a little (up to 8 dB) with slow, look-ahead gain riding. Handy for classical at low volume."),
                                       ("strong", "Strong lift", "Raise quiet passages more (up to 14 dB). Changes the feel of very dynamic recordings.")]))
-        self._gain_note = label(css=("dim", "small"), wrap=True); self._on_gain(None, self.core.player.current); box.append(self._gain_note)
+        self._gain_note = label(css=("dim", "small", "two-lines"), wrap=True); self._gain_note.set_yalign(0); self._on_gain(None, self.core.player.current); box.append(self._gain_note)
         t = self.core.target()
         box.append(label(f"Target loudness: {t:.1f} LUFS" + (" (automatic)" if s.get("leveling_target") == "auto" else "") + ". Change it in Settings.", css=("dim", "small"), wrap=True))
         w, h = self.win.get_width(), self.win.get_height()

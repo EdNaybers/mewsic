@@ -447,6 +447,70 @@ else:
         widget.emit("clicked")
 
     if not MENU_ONLY:
+        # ---------------------------------------------------------- the sliders of the tone controls
+        def tones():
+            w = [x for x in walk(kept(app, "sound").get_child()) if type(x).__name__ == "ToneBox"]
+            return w[0] if w else None
+
+        def handle(b):
+            """How far down in its column the slider's middle is, as a part of the column's height."""
+            a, z = b._handle()
+            return (a + z) / 2 / b.get_height()
+
+        def looking():
+            if S.get("looking"):
+                S["seen"].append((S["band"].sc.get_value(), kept(app, "sound").get_width(), kept(app, "sound").get_height(), S["band"].get_width()))
+            return True
+
+        @step(500)
+        def tone_open():
+            group("the sliders of the tone controls")
+            s = core().settings
+            S["tone_was"] = (s.get("tone_on"), s.get("tone_bands")); s.set("tone_bands", [0.0] * 10); s.set("tone_on", True)
+            press(app.bar.sound)
+
+        until("a click on the sound button opens the list they are in", lambda: kept(app, "sound") is not None and kept(app, "sound").get_mapped() and tones() is not None and tones().bands[3].get_height() > 100, 6000)
+
+        if REAL:
+            def draw(name, px, n=40):
+                """Take the slider with the mouse and draw it px pixels further down (up: below zero)."""
+                @step(700)
+                def go():
+                    b = S["band"] = tones().bands[3]; f, h = handle(b), b.get_height(); S["from"], S["seen"], S["looking"] = b.sc.get_value(), [], True
+                    way = [screen_xy(b, 0.5, f + px * i / n / h) for i in range(n + 1)]
+                    later(("to", *way[0]), ("sleep", 0.25), ("down", "left"), ("sleep", 0.1), *[x for p in way[1:] for x in (("to", *p), ("sleep", 0.014))], ("sleep", 0.3), ("up", "left"))
+
+                @step(n * 20 + 1700)
+                def went():
+                    S["looking"] = False
+                    b, v = S["band"], [x[0] for x in S["seen"]]
+                    want = S["from"] - px / b._px
+                    against = [round(z - a, 2) for a, z in zip(v, v[1:]) if (z - a) * -px < -0.001 and abs(z - a) > 0.26]       # (0.26: it comes to rest on a half)
+                    ok(not against, f"{name}: it never goes against the hand", str(against[:5]))
+                    ok(abs(b.value - want) <= 0.5 and b.value * 2 == round(b.value * 2), f"{name}: it goes as far as the hand", f"{S['from']} {b.value} {want:.2f}")
+                    ok(len({x[1:] for x in S["seen"]}) == 1, f"{name}: nothing around it changes its size", str({x[1:] for x in S["seen"]}))
+                    shot("tone_" + name.split()[1])
+
+            GLib.timeout_add(10, looking)
+            draw("drawn up", -40)
+            draw("drawn down", 70)
+
+            def nudge(name, px, want):
+                @step(600)
+                def go():
+                    b = S["band"] = tones().bands[3]; S["from"] = b.value
+                    click(b, fy=handle(b) + px / b.get_height(), front=False)
+
+                until(f"a click {name}", lambda: S["band"].value == S["from"] + want, 4000)
+
+            nudge("above it is half a decibel up", -30, 0.5)
+            nudge("below it is half a decibel down", 25, -0.5)
+
+        @step(600)
+        def tone_done():
+            kept(app, "sound").popdown()
+            core().settings.set("tone_bands", S["tone_was"][1]); core().settings.set("tone_on", S["tone_was"][0])
+
         # ---------------------------------------------------------- the sleep timer
         @step(500)
         def sleep_button():

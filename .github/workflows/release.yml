@@ -77,9 +77,13 @@ jobs:
           DRAFT: ${{ inputs.draft }}
         run: |
           v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' mew/config.py)"
-          was="$(gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
-          if [ "$was" = false ]; then echo "::error::Version $v is published already. Raise VERSION in mew/config.py for a new one."; exit 1; fi
-          if [ "$was" = true ]; then gh release delete "v$v" --repo "$GITHUB_REPOSITORY" --yes; echo "An earlier draft of $v was replaced."; fi
+          R="repos/$GITHUB_REPOSITORY/releases"
+          out="$(gh api "$R?per_page=100" --jq ".[] | select(.tag_name == \"v$v\" and (.draft | not)) | .id")"
+          if [ -n "$out" ] && [ "$DRAFT" != true ]; then echo "::error::Version $v is published already. Raise VERSION in mew/config.py for a new one."; exit 1; fi
+          [ -z "$out" ] || echo "::notice::Version $v is published already. The draft can take its place once that release and its tag have been deleted by hand."
+          for id in $(gh api "$R?per_page=100" --jq ".[] | select(.tag_name == \"v$v\" and .draft) | .id"); do       # (only drafts: what is published is never touched from here)
+            gh api -X DELETE "$R/$id"; echo "An earlier draft of $v was replaced."
+          done
           # the Windows files, and the sources of what was built for them (FFmpeg and its GStreamer plugin are LGPL: their source goes along)
           ls -l win
           [ -f "win/Mewsic-$v-setup.exe" ] && [ -f "win/Mewsic-$v-portable.zip" ] || { echo "::error::The Windows files of version $v are not among what was built."; exit 1; }

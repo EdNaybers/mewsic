@@ -330,3 +330,8 @@ window.compact .cover { border-radius: 14px; }
 .gap-row { padding: 6px 12px; }
 .gap-row .title { font-weight: 700; }
 .tone scale.vertical { padding: 4px 0; }
+/* the whole column takes the mouse: its slider shows that it is the one */
+.tone .band:hover slider, .tone .band.held slider { min-width: 16px; min-height: 16px; margin: -6px; }
+.tone .band.held label:first-child { color: @mew_text; }
+/* a line that says what goes on has the room of two, so that what stands around it stays where it is when it gets longer */
+label.two-lines { min-height: 3.1em; }

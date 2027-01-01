@@ -38,6 +38,8 @@ The queue:
 
 The sound:
 
+- **The sliders of the tone controls stay with the hand.** The list they are in grew and shrank with its lines of text while a slider was drawn, and the slider moved away under the pointer, at times even the wrong way. Now the list keeps its size. A click above or below a slider is half a decibel, and so is a notch of the wheel; a click used to send it to where the pointer was.
+- In Settings, the wheel scrolls the page and no longer moves the sliders it passes.
 - **The tone controls make room first.** A band raised while music plays could distort the loudest notes for half a second. Now the music goes down before the band goes up.
 - Where another program has set the sound system's sample rate meanwhile, Mewsic leaves it alone.
 

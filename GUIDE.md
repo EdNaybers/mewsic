@@ -32,7 +32,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 Each song is measured once, in the background. "Quiet passages" in the same menu can lift the soft parts of wide-ranging recordings.
 
-- **Tone**, in the same menu under the leveling, and in Settings: ten bands from the lowest bass to the highest treble, each up or down by 12 dB, and eight settings to start from. Off, the equalizer is not in the sound's path at all. On, the music is turned down by as much as the raised bands need, so that nothing clips.
+- **Tone**, in the same menu under the leveling, and in Settings: ten bands from the lowest bass to the highest treble, each up or down by 12 dB, and eight settings to start from. Draw a slider, or click above or below it: every click is half a decibel. Off, the equalizer is not in the sound's path at all. On, the music is turned down by as much as the raised bands need, so that nothing clips.
 
 - **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off. On Windows there is exclusive output only: it gives Mewsic an output to itself and plays each track at its own sample rate. Without it, Windows runs each output at the one rate set in its Sound settings, and Mewsic converts to that with its best resampler.
 

@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
 from . import config, plat, themes, update, loudness, backup, welcome, uiscale, place, pin, toneui, player as P
 from .edges import Edges, SIDE
-from .widgets import named, named_choice, described, label, button, clear, fmt_long
+from .widgets import named, named_choice, described, label, button, clear, fmt_long, wheel_passes
 
 TARGETS = [("auto", None), (-14.0, "loud"), (-16.0, ""), (-18.0, "common default"), (-20.0, ""), (-23.0, "broadcast standard, most headroom")]
 
@@ -240,7 +240,7 @@ class SettingsWindow(Gtk.Window):
                     f"Sharp: each size you use gets its own copies, {backup.fmt_size(app.art.estimate(0, core.db.val('SELECT COUNT(*) FROM albums WHERE art_src IS NOT NULL') or 0))} for the size in use now. No new files: the copies there are serve every size, and covers look a little softer the larger they are. "
                     "Off: the size stays as it is. The side menu's own - and + never need copies.",
                     [("ask", "Ask me the first time"), ("sharp", "Sharp at every size"), ("soft", "No new files"), ("off", "Off")], on_change=self._sync_look)
-        sc = self.cover_sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 120, 280, 4); sc.set_draw_value(False); sc.set_size_request(220, -1); sc.set_value(s.get("cover_size"))
+        sc = self.cover_sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 120, 280, 4); sc.set_draw_value(False); sc.set_size_request(220, -1); wheel_passes(sc); sc.set_value(s.get("cover_size"))
         def slide(w):
             v = int(w.get_value())
             if v == s.get("cover_size"):

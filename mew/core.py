@@ -483,8 +483,9 @@ class Core(GObject.GObject):
         it["t"] = t
         mode = self.settings.get("leveling_mode")
         as_album = mode == "album" or (mode == "auto" and self._album_context(it))
-        p = loudness.plan(self.db, t, mode, self.target(), self.settings.get("leveling_prevent_clip"), self.settings.get("dynamics"), as_album, tone.room(self.settings))
-        p.update(uri=Gst.filename_to_uri(t["path"]), qid=it["qid"], track=t)
+        room = tone.room(self.settings)
+        p = loudness.plan(self.db, t, mode, self.target(), self.settings.get("leveling_prevent_clip"), self.settings.get("dynamics"), as_album, room)
+        p.update(uri=Gst.filename_to_uri(t["path"]), qid=it["qid"], track=t, room=room)
         if p.get("pending") or p.get("open_end"):       # not measured yet, or measured before 2.1.1: its last moments still to be looked at
             self.loud.prioritize([t if t.get("outside") else t["id"]])
         return p
@@ -955,6 +956,8 @@ class Core(GObject.GObject):
         self._fill_endless()
         if plan.get("pending") or plan.get("open_end"):     # planned before it was measured, or before its last moments were looked at:
             self._measured(it["t"]["id"])                   # that may have arrived while it waited its turn
+        if plan.get("room") != tone.room(self.settings):    # the tone controls were moved when this track was on its way already
+            self._tone_moved()
 
     def _on_ended(self, _p):
         """The stream ran out. Normally that means the queue is finished; if tracks remain (a hand-over was missed), carry on."""
@@ -1023,7 +1026,12 @@ class Core(GObject.GObject):
         if key in ("tone_on", "tone_bands"):
             if key == "tone_on" or self.settings.get("tone_on"):
                 self._tone_moved()
-                self.refresh_upcoming()
+                if key == "tone_on":
+                    self.refresh_upcoming()
+                else:                       # the next tracks' plans: once the sliders rest, not at every step of a drag
+                    if self._resting:
+                        GLib.source_remove(self._resting)
+                    self._resting = GLib.timeout_add(300, self._rested)
         elif key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics"):
             self.player.set_float_path(self.settings.get("leveling_mode") != "off")
             it = self.current()
@@ -1072,7 +1080,13 @@ class Core(GObject.GObject):
                 return False
             self._toning = GLib.timeout_add(170, then)
 
+    def _rested(self):
+        self._resting = 0
+        self.refresh_upcoming()
+        return False
+
     _toning = 0             # the timer of a step of the tone controls that is under way
+    _resting = 0            # ... and the one that waits for their sliders to rest
 
     def set_output(self, mode, device, label=""):
         """Switch the sound output (one rebuild of the audio path; playback carries on at the same spot). label: the device's
