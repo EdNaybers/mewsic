@@ -412,19 +412,11 @@ def cover_albums():
 
 # ---- the theme that takes its colors from the desktop (2.4.2)
 def desktop_is(dark, accent):
-    """Windows: in the registry, as Windows' own settings do it. Elsewhere Mewsic is told as if the desktop had answered."""
-    if not W.WIN:
-        return app._on_desktop((dark, accent, False))
-    import winreg
-    from mew import housecat
-    r, g, b = (int(accent[i:i + 2], 16) for i in (1, 3, 5))
-    for (path, name), v in zip(housecat.REGISTRY, (0 if dark else 1, 0xFF000000 | b << 16 | g << 8 | r)):
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as k:
-            try:
-                app._desk.setdefault((path, name), winreg.QueryValueEx(k, name)[0])
-            except OSError:
-                app._desk.setdefault((path, name), None)
-            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, v)
+    """Windows: changed as its own Settings do it. Elsewhere Mewsic is told as if the desktop had answered."""
+    if W.WIN:
+        app._desk.set(dark, accent)
+    else:
+        app._on_desktop((dark, accent, False))
 
 
 def looks(dark, accent):
@@ -436,7 +428,9 @@ def looks(dark, accent):
 @step(500)
 def housecat_on():
     group("the theme that follows the desktop")
-    app._desk = {}
+    if W.WIN:
+        import deskcolors
+        app._desk = deskcolors.Desktop()
     app.pick_theme("housecat")
 
 
@@ -466,10 +460,7 @@ def housecat_dark():
 def housecat_off():
     ok(not app.desktop.wanted and app.desktop.listening is None, "another theme: it does not listen any more")
     if W.WIN:
-        import winreg
-        for (path, name), v in app._desk.items():
-            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as k:
-                winreg.DeleteValue(k, name) if v is None else winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, v)
+        app._desk.back()
 
 
 @step(500)
