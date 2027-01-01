@@ -122,11 +122,14 @@ else:
         ok(any(o["default"] for o in outs["shared"]), "and one of them is the default one")
         x = next(x for x in E["tracks"] if x.get("hz") == 440)
         # a listener on what the default output plays ("loopback"), to prove that sound really arrives there
-        heard = []
-        cap = None
+        heard, beside = [], []          # every tenth of a second: the loudest note and how loud; how loud 440 Hz is
+        cap, right = None, True
         try:
             # what the output plays is taken apart into its notes (the element the visualizers use): loudest note, and how loud
-            cap = Gst.parse_launch("wasapi2src loopback=true low-latency=false ! audioconvert ! spectrum name=ear bands=1024 threshold=-110 interval=100000000 post-messages=true ! fakesink sync=false")
+            # (and written down as it is, for when something else is heard than what was played: see below)
+            cap = Gst.parse_launch("wasapi2src loopback=true low-latency=false ! audioconvert ! tee name=t ! queue ! spectrum name=ear bands=1024 threshold=-110 interval=100000000 post-messages=true ! fakesink sync=false "
+                                   "t. ! queue ! filesink name=tape sync=false")
+            tape = os.path.join(W.RESULTS, "heard_back.raw"); cap.get_by_name("tape").set_property("location", tape)
             bus = cap.get_bus(); bus.add_signal_watch()
             def on_note(_b, m):
                 s = m.get_structure()
@@ -142,13 +145,14 @@ else:
                     rate = caps.get_structure(0).get_value("rate") if caps is not None else 48000
                     k = max(range(len(mags)), key=mags.__getitem__)
                     heard.append((mags[k], (k + 0.5) * rate / 2 / len(mags)))
+                    beside.append(mags[int(440 * 2 * len(mags) / rate)])
             bus.connect("message::element", on_note)
             cap.set_state(Gst.State.PLAYING)
         except Exception as e:
             print("NOTE no listener on the output:", e)
             cap = None
         wait(lambda: False, 1.0)
-        silent = list(heard); del heard[:]
+        silent = list(heard); del heard[:], beside[:]
         del events[:]
         pl.play(plan(x))
         started = wait(lambda: has("start") or has("error"), 12)
@@ -164,11 +168,21 @@ else:
             # what most of the moments heard, not the single loudest one: a start can come with a thump
             clear = sorted(f for m, f in loud if m > -50)
             note = clear[len(clear) // 2] if clear else None
-            ok(note is not None and abs(note - 440) < 40, "as the note that was played (440 Hz)", f"heard at {note} Hz in most of {len(clear)} moments; the loudest single one at {top[1]} Hz" if loud else "")
+            right = ok(note is not None and abs(note - 440) < 40, "as the note that was played (440 Hz)", f"heard at {note} Hz in most of {len(clear)} moments; the loudest single one at {top[1]} Hz" if loud else "")
+            if not right:
+                # Once in 28 runs a hum was heard here instead, 25 dB louder than the tone. Next time these lines and the recording say more.
+                said = lambda: "  ".join(f"{f:.0f} Hz {m:.1f} (440: {b:.1f})" for (m, f), b in zip(heard, beside))
+                print("MEASURED every tenth of a second, the loudest note in dB, and 440 Hz beside it:", said())
+                del heard[:], beside[:], events[:]
+                pl.play(plan(x)); wait(lambda: has("start") or has("error"), 12); wait(lambda: pl.position() >= 2.5 or has("error"), 8)
+                print("MEASURED the same tone once more:", said())
         else:
             print("NOTE nothing could be heard back from the output (no loopback on this machine)")
         if cap is not None:
+            print("(what it was heard with:", cap.get_by_name("ear").get_static_pad("sink").get_current_caps().to_string()[:160] + ")")
             cap.set_state(Gst.State.NULL)
+            if right and os.path.exists(tape):
+                os.remove(tape)
         hi = next(x for x in E["tracks"] if x.get("rate") == 96000)
         del events[:]
         pl.play(plan(hi))
