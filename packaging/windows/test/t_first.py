@@ -155,7 +155,8 @@ def page_choices():
         ok(not any("file manager" in x or "PipeWire" in x for x in t), "and uses no word that belongs to Linux", str([x[:60] for x in t if "file manager" in x]))
     ok(w.b_next.get_label() == "Start listening", "the last button says Start listening", w.b_next.get_label())
     shot("welcome_choices")
-    w.w_online.set_active(False)
+    ok(not w.w_art.get_active() and not w.w_lyrics.get_active() and any("track's length" in x for x in t), "covers and lyrics are asked about one by one, both are off to begin with, and what goes to the lyrics service is named in full")
+    w.w_lyrics.set_active(True)
     w.go(1)
 
 
@@ -167,6 +168,8 @@ def after():
     group("afterwards")
     s = core().settings
     ok(s.get("welcomed") is True and [os.path.normpath(d) for d in s.get("library_dirs")] == [os.path.normpath(os.path.join(W.SAMPLES, "Music"))], "the choice is kept", str(s.get("library_dirs")))
+    ok(s.get("lyrics_auto") is True and s.get("art_auto") is False, "so are the two about going online, each for itself", f"{s.get('art_auto')} {s.get('lyrics_auto')}")
+    s.set("lyrics_auto", False)
     ok(core().db.val("SELECT COUNT(*) FROM albums") >= len(E["albums"]) if isinstance(E.get("albums"), list) else core().db.val("SELECT COUNT(*) FROM albums") >= 6, "the albums are there")
     shot("after_welcome")
     bad = [n for n in notes if n[0] == "warn"]
