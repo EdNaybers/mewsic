@@ -1,7 +1,7 @@
 """Mewsic's window, driven from inside: start with the small test collection, look at the walls, put on random albums,
 change themes, open the visualizers and the settings, search, and close. Pictures of the real screen are taken along the
 way. On Windows it also tries what only Windows has: its media controls, a real mouse click and real key presses."""
-import os, sys, json, time, subprocess
+import os, sys, json, threading, time, subprocess
 import wintest as W
 from wintest import ok, group, attempt
 
@@ -74,8 +74,9 @@ def step(delay_ms):
     return deco
 
 
-def until(label, cond, timeout_ms=20000):
-    todo.append(("until", timeout_ms, (label, cond)))
+def until(label, cond, timeout_ms=20000, why=lambda: ""):
+    """why: what to say when it does not come about."""
+    todo.append(("until", timeout_ms, (label, cond, why)))
 
 
 def run_next():
@@ -92,7 +93,7 @@ def run_next():
             run_next(); return False
         GLib.timeout_add(ms, go)
     else:
-        label, cond = what
+        label, cond, why = what
         t0 = time.time()
         def poll():
             try:
@@ -100,7 +101,7 @@ def run_next():
             except Exception as e:
                 good = False; print("  waiting:", e, flush=True)
             if good or (time.time() - t0) * 1000 > ms:
-                ok(good, label, f"{time.time() - t0:.1f} s")
+                ok(good, label, f"{time.time() - t0:.1f} s" + ("" if good else f" {why()}"))
                 run_next(); return False
             return True
         GLib.timeout_add(120, poll)
@@ -419,10 +420,17 @@ def desktop_is(dark, accent):
         app._on_desktop((dark, accent, False))
 
 
-def looks(dark, accent):
+def dressed(dark, accent):
     from mew import housecat
+    if W.WIN and not app._desk.still(dark, accent):
+        return False
     want = housecat.palette((dark, accent, False))
     return written() == want["text"] and css_color("fill") in (None, want["fill"]) and css_color("bg0") in (None, want["bg0"])
+
+
+def sides():
+    """What the desktop says, and what Mewsic has heard."""
+    return f"| the desktop: {app._desk.says() if W.WIN else '-'} | Mewsic: {core().settings.get('desktop_look')}, text {written()}, listening {bool(app.desktop and app.desktop.listening)}"
 
 
 @step(500)
@@ -440,7 +448,7 @@ def housecat_asked():
     desktop_is(False, "#0078d7")
 
 
-until("the desktop turns light and blue, and the window with it", lambda: looks(False, "#0078d7"), 8000)
+until("the desktop turns light and blue, and the window with it", lambda: dressed(False, "#0078d7"), 8000, sides)
 
 
 @step(900)
@@ -448,7 +456,7 @@ def housecat_light():
     shot("housecat_light"); desktop_is(True, "#850000")
 
 
-until("the desktop turns dark and red, and the window with it", lambda: looks(True, "#850000"), 8000)
+until("the desktop turns dark and red, and the window with it", lambda: dressed(True, "#850000"), 8000, sides)
 
 
 @step(900)
@@ -629,6 +637,28 @@ def copycat_prowl_again():
        "Copycat Prowl on the same cover: blue all through", f"marked {th['accent']}, button {th['fill']}")
 
 
+class Mail:
+    """News for the window from another thread, ten times a second, as the player and the scanner send it: how long does it
+    take to get through while something draws all the time?"""
+
+    def __init__(self):
+        self.on, self.sent, self.took = True, 0, {"low": [], "normal": []}
+        threading.Thread(target=self._send, daemon=True).start()
+
+    def _send(self):
+        while self.on:
+            self.sent += 1
+            for kind, prio in (("low", GLib.PRIORITY_DEFAULT_IDLE), ("normal", GLib.PRIORITY_DEFAULT)):
+                GLib.idle_add(lambda kind=kind, t=time.monotonic(): self.took[kind].append(time.monotonic() - t) and False, priority=prio)
+            time.sleep(0.1)
+
+    def arrived(self, who):
+        self.on = False
+        low, normal = (max(self.took[k] or [99.0]) for k in ("low", "normal"))
+        ok(len(self.took["low"]) >= self.sent - 5 and low < normal + 1.0, f"news gets through while {who} moves",
+           f"{len(self.took['low'])} of {self.sent}, the slowest after {low * 1000:.0f} ms (at normal priority {normal * 1000:.0f} ms)")
+
+
 @step(300)
 def viz():
     group("visualizers")
@@ -642,13 +672,14 @@ def viz():
 @step(600)
 def viz_count():
     N().viz_rates()                  # from here on its frames are counted
+    app._mail = Mail()
 
 
 @step(2500)
 def viz_shot():
-    v = N().viz
     r = N().viz_rates()
     ok(N().viz_live(), f"the visualizer '{app._scene}' is drawing", str(r))
+    app._mail.arrived(f"the visualizer '{app._scene}'")
     if r[1] > 0:
         print(f"drawing speed: {r[0]:.0f} of the {r[1]:.0f} pictures a second that were due, in a window of {app.win.get_width()} x {app.win.get_height()} dots ({type(app.win.get_renderer()).__name__})", flush=True)
     shot("visualizer")

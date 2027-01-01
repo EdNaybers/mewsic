@@ -244,6 +244,94 @@ def _():
     db.con.close()
 
 
+class Shelf:
+    """An index with albums in it, for what becomes of them when their files change. Every folder is one album or a copy of one."""
+    made = 0
+
+    def __init__(self, **folders):
+        Shelf.made += 1
+        self.db = Database(os.path.join(R, f"shelf{Shelf.made}.db"))
+        for d, k in folders.items():
+            self.put(d, **k)
+
+    def put(self, d, n=10, album="White", year=1991, added=1.0, ext="flac", **k):
+        self.db.upsert_tracks([dict(path=f"/m/{d}/{i:02}.{ext}", dir=f"/m/{d}", title=f"song {i}", artist="X", album=album, year=year, trackno=i, discno=1, duration=200.0, added=added, mtime=1, size=1, **k) for i in range(1, n + 1)])
+        self.sort()
+
+    def sort(self):
+        self.db.replace_albums(S.group_albums(self.db.grouping_rows()))
+
+    def drop(self, d, more=""):
+        self.db.delete_tracks([r["id"] for r in self.db.q(f"SELECT id FROM tracks WHERE dir=? {more}", (f"/m/{d}",))])
+
+    def tag(self, d, **k):
+        for c, v in k.items():
+            self.db.x(f"UPDATE tracks SET {c}=? WHERE dir=?", (v, f"/m/{d}"))
+
+    def album(self, d):
+        return self.db.q1("SELECT * FROM albums WHERE id=(SELECT album_id FROM tracks WHERE dir=? LIMIT 1)", (f"/m/{d}",))
+
+    def give(self, d, plays=3):
+        """A heart, a cover that was fetched, a genre set by hand, and some plays."""
+        a = self.album(d)
+        self.db.set_loved("album", a["id"], True); self.db.set_album_art(a["id"], "fetched", f"/covers/{d}.jpg")
+        self.db.x("INSERT INTO album_genre(key, family, styles, src, updated) VALUES(?,?,'','manual',1)", (a["key"], d))
+        self.play(d, plays)
+
+    def play(self, d, times):
+        t = self.db.q1("SELECT id, album_id FROM tracks WHERE dir=? LIMIT 1", (f"/m/{d}",))
+        for _n in range(times):
+            self.db.mark_played(t["id"], t["album_id"])
+
+    def has(self, d):
+        a = self.album(d)
+        g = self.db.q1("SELECT family FROM album_genre WHERE key=?", (a["key"],))
+        return dict(id=a["id"], heart=bool(a["loved"]), cover=a["art_path"], plays=a["play_count"], genre=g and g["family"])
+
+
+@part("22, and after: what an album was given stays with its songs")
+def _():
+    both = dict(one=dict(added=1.0), two=dict(added=5.0, year=2021))
+    s = Shelf(**both); s.give("two"); s.play("one", 1); was = s.has("two")
+    s.drop("one"); s.sort()
+    check("the first of two copies is deleted: the other one keeps number, heart, cover, plays and genre", s.has("two") == was, f"{was} {s.has('two')}")
+    s = Shelf(**both); s.give("two"); s.play("one", 2); one, two = s.has("one"), s.has("two")
+    s.tag("one", album="White (early mix)"); s.sort()
+    check("the first one gets another title: both are what they were", (s.has("one"), s.has("two")) == (one, two), f"{one} {s.has('one')} {two} {s.has('two')}")
+    s = Shelf(one=dict(n=12), two=dict(year=2021)); s.give("two"); one, two = s.has("one"), s.has("two")
+    s.drop("one", "AND trackno>6"); s.sort()
+    check("of two that came at the same moment, the longer one becomes the shorter one", (s.has("one"), s.has("two")) == (one, two), f"{one} {s.has('one')} {two} {s.has('two')}")
+    s = Shelf(**both); s.give("two"); two = s.has("two")
+    s.drop("two"); s.put("two, new name", added=9.0, year=2021)
+    check("the folder of a copy is renamed", s.has("two, new name") == two, f"{two} {s.has('two, new name')}")
+    s = Shelf(one=dict(ext="mp3")); s.give("one"); one = s.has("one")
+    s.drop("one"); s.put("one", added=9.0)
+    check("every file of an album is replaced by a better one", s.has("one") == one, f"{one} {s.has('one')}")
+    s = Shelf(one=dict(album="Black"), two=dict(album="White")); s.give("two"); s.play("one", 1); one, two = s.has("one"), s.has("two")
+    s.tag("one", album="White"); s.tag("two", album="Black"); s.sort()
+    check("two albums trade their titles", (s.has("one"), s.has("two")) == (one, two), f"{one} {s.has('one')} {two} {s.has('two')}")
+    s = Shelf(**both); s.give("two"); s.play("one", 2)
+    s.tag("two", discno=2); s.sort(); got = s.has("one")
+    check("two that were no copies after all (their disc numbers are set right): one album, with the heart and all plays", s.has("two") == got and got["heart"] and got["plays"] == 5, got)
+    s = Shelf(**both); s.play("one", 3); s.play("two", 1); a, b = s.album("one"), s.album("two")
+    s.db.x("UPDATE tracks SET album_id=?", (a["id"],)); s.db.x("DELETE FROM albums WHERE id=?", (b["id"],)); s.db.x("UPDATE albums SET play_count=5 WHERE id=?", (a["id"],))
+    s.sort(); got = s.has("one")["plays"], s.has("two")["plays"]
+    check("an index in which two copies were one album: the plays go with their songs, and one of a song that is gone stays", got == (4, 1), got)
+
+
+@part("discs in folders of their own, without disc numbers in the tags")
+def _():
+    names = {"CD1": 1, "CD 2": 2, "cd02 - Live": 2, "Disc 2": 2, "Disk_3": 3, "Volume 2": 2, "Side 2": 2, "The Wall (Disc 2)": 2, "The Wall [CD1]": 1, "The Wall CD1 (Remaster)": 1,
+             "Deluxe Edition (2014) [2CD] Flac": 0, "CD 1990": 0, "Discovery": 0, "Disco 99": 0, "Discipline 10": 0, "Record 12": 0, "ABCD 12": 0, "Hits, Vol. 1": 0, "311": 0}
+    got = {n: S.disc_of(os.path.join(R, n)) for n in names}
+    check("which disc a folder holds, by its name", got == names, {n: (got[n], names[n]) for n in names if got[n] != names[n]})
+    lib, db, n = world("discs", [f"Box/{d}/{i:02}.wav" for d in ("CD1", "CD2") for i in (1, 2, 3)])
+    a = db.albums()
+    order = [os.path.relpath(t["path"], lib).replace("\\", "/") for t in db.album_tracks(a[0]["id"])]
+    check("one album, which plays disc by disc", len(a) == 1 and order == sorted(n) and [t["discno"] for t in db.album_tracks(a[0]["id"])] == [1, 1, 1, 2, 2, 2], order)
+    db.con.close()
+
+
 @part("30: the tags of a large library are read in portions")
 def _():
     seen = []

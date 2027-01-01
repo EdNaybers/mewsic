@@ -1,5 +1,6 @@
 """SQLite library. One connection shared across threads behind a lock; rows come back as plain dicts."""
 import sqlite3, threading, time, json, re, unicodedata, contextlib
+from collections import Counter, defaultdict
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tracks(
@@ -85,6 +86,46 @@ def holds(text):
     """The pattern for 'has this in it', for LIKE ? ESCAPE '\\'. The signs % and _ stand for themselves: in a LIKE they mean
     'anything', and a search for 100% found everything with 100 in it."""
     return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def title_key(key):
+    """The artist and the title in an album's key, without what tells two copies of it apart (see scanner.group_albums)."""
+    return "\x1f".join(key.split("\x1f")[:2])
+
+
+def same_albums(groups, old, came, left):
+    """Which album of before (old: {id: row}) is which of these groups? {place in the list of groups: id}.
+    came: for every group, how many of its songs come from which album. left: how many songs each album of before still has.
+    The songs decide. A name can pass to another album, as when the first of two copies is deleted, or two trade titles."""
+    by_key, wishes, got = {o["key"]: a for a, o in old.items()}, [], {}
+    for g, c in zip(groups, came):
+        # A group would be the album that had its name, if any of its songs are from there; or else the one that is the bigger
+        # part of it, and has the bigger part of its songs here.
+        own = by_key.get(g["key"])
+        wishes.append(sorted((a == own, many, a) for a, many in c.items() if a == own or 2 * many > max(left[a], len(g["track_ids"]))))
+    ask = list(range(len(groups)))
+    while ask:
+        n = ask.pop()
+        while wishes[n]:
+            own, many, a = wishes[n].pop()
+            if a not in got or (many, own) > got[a][:2]:        # where two want the same one, it is the one with more of its songs
+                if a in got:
+                    ask.append(got[a][2])
+                got[a] = (many, own, n)
+                break
+    same = {n: a for a, (_many, _own, n) in got.items()}
+    # The songs say nothing when every file was replaced by another one. Then the name does, or else the artist with the title,
+    # or else the folder: where one album went and one came, and not more, it is the same one.
+    for look in (lambda x: x["key"], lambda x: title_key(x["key"]), lambda x: x["dir"]):
+        went, arrived, there = defaultdict(list), defaultdict(list), set(same.values())
+        for a, o in old.items():
+            if a not in there:
+                went[look(o)].append(a)
+        for n, g in enumerate(groups):
+            if n not in same:
+                arrived[look(g)].append(n)
+        same.update((ns[0], went[k][0]) for k, ns in arrived.items() if len(ns) == len(went.get(k, ())) == 1)
+    return same
 
 
 def genre_where(genre, col=""):
@@ -260,61 +301,62 @@ class Database:
     def grouping_rows(self):
         return self.q("SELECT id, path, dir, album, albumartist, artist, year, genre, duration, added, has_art, discno, trackno FROM tracks")
 
+    def set_discs(self, pairs):
+        """pairs: [(the number of the disc, track id)]"""
+        self.many("UPDATE tracks SET discno=? WHERE id=?", pairs)
+
     def replace_albums(self, groups):
-        """groups: list of dict(key,title,artist,year,genre,dir,ntracks,duration,added,track_ids). Keeps ids, art and stats of albums whose key survives."""
+        """groups: all albums as they are now, list of dict(key,title,artist,year,genre,dir,ntracks,duration,added,track_ids).
+        One that was there before (see same_albums) keeps its id, and with it its heart, its plays, a cover that was fetched
+        for it and a genre it was given by hand."""
         with self.lock:
-            old = {r["key"]: r for r in self.q("SELECT * FROM albums")}
-            by_id = {r["id"]: r for r in old.values()}
-            # An album whose tags were edited (new title or artist, so a new key) but which sits in the same folder is still the
-            # same album: it keeps its id, and with it the fetched cover, play counts, heart and genre. Only when the folder
-            # holds exactly one album that vanished and exactly one that is new, so two albums can never be mixed up.
-            new_keys = {g["key"] for g in groups}
-            vanished, arrived = {}, {}
-            for k, o in old.items():
-                if k not in new_keys:
-                    vanished.setdefault(o["dir"], []).append(o)
-            for g in groups:
-                if g["key"] not in old:
-                    arrived.setdefault(g["dir"], []).append(g)
-            same = {gs[0]["key"]: vanished[d][0] for d, gs in arrived.items() if len(gs) == 1 and len(vanished.get(d, ())) == 1}
-            was = {r[0]: r[1] for r in self.con.execute("SELECT id, album_id FROM tracks")}
-            self.con.execute("BEGIN")
+            old = {r["id"]: r for r in self.q("SELECT * FROM albums")}
+            songs = {r["id"]: r for r in self.q("SELECT id, album_id, play_count, last_played FROM tracks")}
+            left, plays = Counter(), Counter()          # of every album of before: how many of its songs are there, and their plays
+            for s in songs.values():
+                left[s["album_id"]] += 1; plays[s["album_id"]] += s["play_count"] or 0
+            came = [Counter(a for a in (songs[t]["album_id"] for t in g["track_ids"]) if a in old) for g in groups]
+            same = same_albums(groups, old, came, left)
+            there = set(same.values())
+            by_hand = {r["key"]: r for r in self.q("SELECT * FROM album_genre")}
+            con = self.con
+            con.execute("BEGIN")
             try:
-                keep, moved = set(), set()
-                for g in groups:
-                    o = old.get(g["key"])
-                    vals = (g["title"], g["artist"], sort_name(g["artist"]), g["year"], g["dir"], g["ntracks"], g["duration"], g["added"])
-                    if not o and g["key"] in same:
-                        o = same[g["key"]]
-                        self.con.execute("UPDATE albums SET key=? WHERE id=?", (g["key"], o["id"]))
-                        self.con.execute("UPDATE OR IGNORE album_genre SET key=? WHERE key=?", (g["key"], o["key"]))
-                    if o:
-                        aid = o["id"]
-                        self.con.execute("UPDATE albums SET title=?, artist=?, sort=?, year=?, dir=?, ntracks=?, duration=?, added=? WHERE id=?", vals + (aid,))
+                con.executemany("DELETE FROM albums WHERE id=?", [(a,) for a in old if a not in there])
+                renamed = [(old[a]["key"],) for n, a in same.items() if old[a]["key"] != groups[n]["key"]]
+                con.executemany("UPDATE albums SET key=NULL WHERE key=?", renamed)          # (all of them first: two can trade their names)
+                con.executemany("DELETE FROM album_genre WHERE key=?", renamed)
+                for n, g in enumerate(groups):
+                    aid, ts = same.get(n), [songs[t] for t in g["track_ids"]]
+                    was = old.get(aid)
+                    vals = (g["key"], g["title"], g["artist"], sort_name(g["artist"]), g["year"], g["dir"], g["ntracks"], g["duration"], g["added"])
+                    if was:
+                        con.execute("UPDATE albums SET key=?, title=?, artist=?, sort=?, year=?, dir=?, ntracks=?, duration=?, added=? WHERE id=?", vals + (aid,))
                     else:
-                        aid = self.con.execute("INSERT INTO albums(title,artist,sort,year,dir,ntracks,duration,added,key,genre) VALUES(?,?,?,?,?,?,?,?,?,'')", vals + (g["key"],)).lastrowid
-                    keep.add(aid)
+                        aid = con.execute("INSERT INTO albums(key,title,artist,sort,year,dir,ntracks,duration,added,genre) VALUES(?,?,?,?,?,?,?,?,?,'')", vals).lastrowid
                     g["id"] = aid
-                    here = [t for t in g["track_ids"] if was.get(t) != aid]
-                    if here:
-                        self.con.executemany("UPDATE tracks SET album_id=? WHERE id=?", [(aid, t) for t in here])
-                        moved.update({aid}, (was.get(t) for t in here))
-                    came = {was.get(t) for t in g["track_ids"]} if o is None else ()
-                    if len(came) == 1 and came & by_id.keys():
-                        # until now a part of another album (another copy of it, say): the heart and the genre that one was given
-                        # were given to these songs as well, and they bring their own plays
-                        self.con.execute("UPDATE albums SET loved=?, play_count=(SELECT SUM(play_count) FROM tracks WHERE album_id=albums.id), last_played=(SELECT MAX(last_played) "
-                                         "FROM tracks WHERE album_id=albums.id) WHERE id=?", (by_id[min(came)]["loved"], aid))
-                        self.con.execute("INSERT OR IGNORE INTO album_genre(key, family, styles, src, updated) SELECT ?, family, styles, src, updated FROM album_genre WHERE key=?",
-                                         (g["key"], by_id[min(came)]["key"]))
-                # an album that songs came to or went from: its loudness is worked out anew from those it has now (loudness.sum_up)
-                self.con.executemany("UPDATE albums SET lufs=NULL, peak=NULL WHERE id=? AND lufs IS NOT NULL", [(a,) for a in moved if a])
-                for o in old.values():
-                    if o["id"] not in keep:
-                        self.con.execute("DELETE FROM albums WHERE id=?", (o["id"],))
-                self.con.execute("COMMIT")
+                    before = [was] if was else []           # whose heart and genre it has
+                    if not was or not came[n][aid] == left[aid] == len(ts):
+                        # Songs came or went. An album that they were a part of until now counts as well, when it is gone and most
+                        # of it is here, or when this is another copy of it: what it was given was given to these songs, too.
+                        before += [old[a] for a, many in came[n].most_common() if a != aid and
+                                   (2 * many >= left[a] if a not in there else not was and title_key(old[a]["key"]) == title_key(g["key"]))]
+                        con.executemany("UPDATE tracks SET album_id=? WHERE id=?", [(aid, s["id"]) for s in ts if s["album_id"] != aid])
+                        # Plays go with their songs; those of songs that were deleted stay with the album.
+                        count, last = sum(s["play_count"] or 0 for s in ts), max(s["last_played"] or 0 for s in ts)
+                        if was:
+                            count += max(0, (was["play_count"] or 0) - plays[aid])
+                            if came[n][aid] == left[aid] or (count and not last):
+                                last = max(last, was["last_played"] or 0)
+                        # (its loudness is worked out anew from the songs it has now, see loudness.sum_up)
+                        con.execute("UPDATE albums SET loved=?, play_count=?, last_played=?, lufs=NULL, peak=NULL WHERE id=?",
+                                    (next((o["loved"] for o in before if o["loved"]), None), count, last or None, aid))
+                    hand = next((by_hand[k] for k in ([] if was else [g["key"]]) + [o["key"] for o in before] if k in by_hand), None)
+                    if hand and hand["key"] != g["key"]:
+                        con.execute("INSERT OR REPLACE INTO album_genre(key, family, styles, src, updated) VALUES(?,?,?,?,?)", (g["key"], hand["family"], hand["styles"], hand["src"], hand["updated"]))
+                con.execute("COMMIT")
             except Exception:
-                self.con.execute("ROLLBACK")
+                con.execute("ROLLBACK")
                 raise
 
     # ---- browsing

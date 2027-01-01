@@ -56,6 +56,21 @@ class Desktop:
         if not there():
             write(ACCENT, 0xFF000000 | want); how = "the test wrote it"
         self.notes.append(f"{accent}: {how} after {1000 * (time.monotonic() - t):.0f} ms")
+        self.at = time.monotonic()
+
+    def says(self):
+        """(dark, accent) as the registry has it now."""
+        c = read(ACCENT)
+        return read(MODE) == 0, None if c is None else "#%02x%02x%02x" % (c & 255, c >> 8 & 255, c >> 16 & 255)
+
+    def still(self, dark, accent):
+        """Is it still what was picked? If Windows has written something else since, it is picked again, and noted."""
+        if self.says() == (dark, accent):
+            return True
+        if time.monotonic() - self.at > 1.5:
+            self.notes.append(f"Windows has made it {self.says()} since, picked again")
+            self.set(dark, accent)
+        return False
 
     def back(self):
         if self.first is not None:

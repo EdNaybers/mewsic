@@ -10,6 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib
 from . import config, plat
+from .viz import Courtesy
 
 REST_AFTER = 2.0     # seconds without music before the picture slows down ...
 REST_GAP = 0.5       # ... to one frame every this many seconds (the same figures as the hand-drawn scenes use)
@@ -479,7 +480,7 @@ class Control:
 SETTLE = 0.25            # seconds a new size has to stay the same before MilkDrop is told about it: it makes all its buffers anew then
 
 
-class MilkView(Gtk.GLArea):
+class MilkView(Gtk.GLArea, Courtesy):
     """The OpenGL area projectM draws into. Created when MilkDrop is chosen, thrown away when another scene is."""
     def __init__(self, app, control, gles=False, on_fail=None):
         super().__init__(hexpand=True, vexpand=True)
@@ -557,6 +558,7 @@ class MilkView(Gtk.GLArea):
                 self.remove_tick_callback(self.tick); self.tick = None
             if self._doze:
                 GLib.source_remove(self._doze); self._doze = 0
+            self.leave_line()
             self.app.core.player.want_wave("milk", False)
             self.control.unmark(); self._since = -1
 
@@ -603,9 +605,10 @@ class MilkView(Gtk.GLArea):
             self.tick = None
             self._doze = GLib.timeout_add(int(REST_GAP * 1000), self._on_doze)
             return False
-        if now - self.last >= gap and self.get_mapped() and self.engine is not None:
+        if now - self.last >= gap and not self.line_waits(now) and self.get_mapped() and self.engine is not None:
             self.last = now
             self.queue_render()
+            self.join_line(now)
         return True
 
     def _render(self, _a, _ctx):

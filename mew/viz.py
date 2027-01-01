@@ -652,7 +652,32 @@ class Shape(Gtk.LayoutManager):
         c.allocate(pw, ph, -1, move)
 
 
-class VizWidget(Gtk.Widget):
+class Courtesy:
+    """For what draws picture after picture. A window that takes longer to draw than the screen shows a picture draws without
+    a pause, and GTK puts drawing first: the news that the next song plays, or that a cover is there, would wait for as long
+    as the visualizer moves. So something is always sent to wait in line with them, and when it has waited for too long, one
+    picture is left out. Where drawing is quick, that never happens."""
+    _line, _line_since = 0, 0.0
+
+    def join_line(self, now):
+        """After a picture."""
+        if not self._line:
+            self._line, self._line_since = GLib.idle_add(self._served), now
+
+    def line_waits(self, now):
+        """Before a picture: is it time to let the others go first?"""
+        return bool(self._line) and now - self._line_since > 0.08
+
+    def _served(self):
+        self._line = 0
+        return False
+
+    def leave_line(self):
+        if self._line:
+            GLib.source_remove(self._line); self._line = 0
+
+
+class VizWidget(Gtk.Widget, Courtesy):
     __gtype_name__ = "MewViz"
 
     def __init__(self, app):
@@ -699,6 +724,7 @@ class VizWidget(Gtk.Widget):
                 self.remove_tick_callback(self.tick); self.tick = None
             if self._doze:
                 GLib.source_remove(self._doze); self._doze = 0
+            self.leave_line()
             self.app.core.player.want_spectrum("viz", 0)
             self.app.core.player.want_wave("viz", False)
 
@@ -762,9 +788,10 @@ class VizWidget(Gtk.Widget):
             self.tick = None
             self._doze = GLib.timeout_add(int(REST_GAP * 1000), self._on_doze)
             return False
-        if self.last and now - self.last < max(1.0 / fps - 0.002, self.ema * 1.5):   # a slow scene must not starve the rest of the app
+        if self.line_waits(now) or (self.last and now - self.last < max(1.0 / fps - 0.002, self.ema * 1.5)):      # a slow scene must not starve the rest of the app
             return True
         self._frame(now)
+        self.join_line(now)
         return True
 
     def _on_doze(self):

@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from . import tags, plat, loudness, genres
 from .db import norm
 
-DISC_DIR = re.compile(r"^(cd|disc|disk|vol|volume|side)[ ._-]*\d{1,2}\b.*$", re.I)
+DISC_DIR = re.compile(r"^(?:cd|disc|disk|vol|volume|side)[ ._-]*(\d{1,2})\b.*$", re.I)
+DISC_IN = re.compile(r"[\s\[(._-](?:cd|disc|disk)[ ._-]*(\d{1,2})\b", re.I)
 ART_NAMES = ("cover", "folder", "front", "album", "albumart", "albumartsmall", "thumb", "art")
 NOT_MUSIC = {"$recycle.bin", "system volume information", "@eadir", "#recycle", "#snapshot"}       # what Windows and network drives keep for themselves, deleted songs among it
 
@@ -138,6 +139,13 @@ def _redrawn(then, now):
 def album_root(d):
     base = os.path.basename(d)
     return os.path.dirname(d) if DISC_DIR.match(base) else d
+
+
+def disc_of(d):
+    """Which disc of an album a folder holds, by its name: 'CD2', 'Disc 2 - Live', 'The Wall (Disc 2)'. 0: it does not say."""
+    base = os.path.basename(d)
+    m = DISC_DIR.match(base) or DISC_IN.search(base)
+    return int(m.group(1)) if m else 0
 
 
 def _numbers(trs):
@@ -415,10 +423,17 @@ class Scanner:
                 summary["hearts_back"] = back
             summary.update(added=sum(1 for p, _, _ in todo if p not in have), changed=sum(1 for p, _, _ in todo if p in have and p in fresh), removed=len(gone), total=len(files))
             progress("Sorting tracks into albums...")
-            groups = group_albums(self.db.grouping_rows())
+            rows = self.db.grouping_rows()
+            # Where the tags do not say which disc a song is on, the name of its folder may. Without it, the discs of an album
+            # would play all at once: both first songs, then both second ones.
+            named = [r for r in rows if not r["discno"] and disc_of(r["dir"])]
+            for r in named:
+                r["discno"] = disc_of(r["dir"])
+            self.db.set_discs([(r["discno"], r["id"]) for r in named])
+            groups = group_albums(rows)
             self.db.replace_albums(groups)
-            # cover source per album: folder image, else embedded picture; fetched covers are left alone
             loudness.sum_up(self.db)
+            # cover source per album: folder image, else embedded picture; fetched covers are left alone
             current = {a["id"]: a for a in self.db.albums()}
             rewritten = {p for p, _, _ in todo if p in have}        # files that changed on disk: a picture inside one may have changed with it
             for g in groups:

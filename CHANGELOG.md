@@ -20,7 +20,8 @@ Your library:
 
 - **A song that does not answer is not a song that is gone.** A file its drive cannot read for a moment, or a linked folder whose drive is not connected, stays in the library and in its playlists. It used to be taken for deleted.
 - **"Forget missing tracks" drops what it has shown, and nothing else.** What goes missing while the question is on the screen waits for the next check.
-- **Two copies of an album are two albums**: an old edition and a new one, or the same album twice. They used to be one, in which every song played twice. An album whose songs lie in several folders stays one.
+- **Two copies of an album are two albums**: an old edition and a new one, or the same album twice. They used to be one, in which every song played twice. An album whose songs lie in several folders stays one. What you gave an album (a heart, a cover, a genre) and its plays stay with its songs, also when the other copy is deleted or one of them gets a new title.
+- Discs in folders of their own (CD1, CD2, or "... (Disc 2)") play one after the other also when the tags do not say which disc a song is on. Both first songs used to play first, then both second ones.
 - A cover that was replaced by another under the same name shows up, and Copycat takes its colors from it, even while the album plays.
 - The loudness of an album follows when a song in it is replaced, removed or added.
 - Taking the last music folder off the list empties the library, as the question has always said. It now says what goes with it.
@@ -49,6 +50,7 @@ Files:
 To look at:
 
 - Scrollbars can be seen in every theme.
+- On a computer that draws slowly, a visualizer could hold back what the window had to say for seconds: the name of the next song, a cover that was just found. Now it comes through at once.
 - The first start asks about covers and lyrics one by one, and says that the length of a song goes along to the lyrics service.
 - Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.
 - In the light themes, the heart on a cover was dark on a dark spot. Now it can be seen.
