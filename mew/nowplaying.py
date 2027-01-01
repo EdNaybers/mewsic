@@ -47,8 +47,7 @@ class NowPlaying(Gtk.Box):
         self.album = button(text="", tip="Open this album", css=("flat", "pill"), cb=lambda: self.track and self.track.get("album_id") and not self.track.get("outside") and app.nav("album", id=self.track["album_id"])); self.album.set_halign(Gtk.Align.CENTER)
         self.artist.set_can_shrink(True); self.album.set_can_shrink(True)
         self.chips = wrap_row(6, center=True); self.chips.set_margin_top(6)
-        self.gain_note = label("", css=("dim", "small"), xalign=0.5, wrap=True); self.gain_note.set_justify(Gtk.Justification.CENTER)
-        for w in (self.cover, self.name_row, self.artist, self.album, self.chips, self.gain_note):
+        for w in (self.cover, self.name_row, self.artist, self.album, self.chips):
             self.col.append(w)
         self.append(self.left)
         # right column
@@ -584,9 +583,6 @@ class NowPlaying(Gtk.Box):
         self.love.set_sensitive(bool(t) and not t.get("outside")); set_heart(self.love, bool(t and t.get("loved")))
         allow_add(self.addb, t)
 
-    def set_gain(self, plan):
-        self.gain_note.set_label((plan or {}).get("note") or "")
-
     def set_track(self, it, force=False):
         t = it["t"] if it else None
         same = t and self.track and t["id"] == self.track["id"]
@@ -612,7 +608,6 @@ class NowPlaying(Gtk.Box):
             bind_album_cover_sized(self.cover, self.app.art, a)
         else:
             unbind_cover(self.cover); self.cover.set_texture(self.app.art.placeholder(t.get("title") or "?"))
-        self.set_gain(self.app.core.player.current)
         self._chips(t)
         if self._full and not same:
             self._caption(f"{t.get('title', '')}  ·  {t.get('artist', '')}")

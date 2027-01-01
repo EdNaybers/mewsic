@@ -1348,7 +1348,7 @@ class TrackList(Gtk.ScrolledWindow):
     def _setup(self, _f, li):
         row = Gtk.Box(spacing=12); row.add_css_class("trow")
         row.num = label("", css="num", xalign=1.0); sized(row.num, 30)
-        row.num_stack = Gtk.Stack(); row.num_stack.add_named(row.num, "num"); eq = icon("viz", 14); eq.set_halign(Gtk.Align.END); row.num_stack.add_named(eq, "eq")
+        row.num_stack = Gtk.Stack(); row.num_stack.add_named(row.num, "num"); eq = icon("viz", 14); eq.add_css_class("num"); eq.set_halign(Gtk.Align.END); row.num_stack.add_named(eq, "eq")
         row.append(row.num_stack)
         if self.show_cover:
             row.cover = Cover(38, "mini"); row.append(row.cover)

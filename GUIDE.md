@@ -21,7 +21,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 - **Next album** (the leaping cat beside Next, or Ctrl+Shift+Right) goes on to the next album in the queue. If the queue has no other album, one is added and played, picked at random from what the Albums page is set to: the genres chosen under "By genre", which count whenever any are chosen, or the part of the library the page shows (a letter, a decade, the hearted ones, the hi-res ones, those not played yet). With neither, the pick is from the whole library. The paw (see Lately) says where the album came from. Albums that are in the queue already are passed over while there are others.
 - **Right-click the leaping cat** to choose what the next album has in common with this one: the same artist, the same style, or the same decade. It is picked at random from those, put in after this album, and played.
 - The heart keeps a song or an album. All of them are in the auto playlist **Favorites**.
-- **Leveling** (the button with the small bars, beside the volume):
+- **Leveling** (the button with the bars, beside the volume; while it is on, a second icon stands beside them):
 
 | Setting | What it does |
 |---|---|
@@ -32,7 +32,7 @@ Mewsic asks three things: which folders hold your music, which look you like, an
 
 Each song is measured once, in the background. "Quiet passages" in the same menu can lift the soft parts of wide-ranging recordings.
 
-- **Tone**, in the same list under the leveling, and in Settings: ten bands from the lowest bass to the highest treble, each up or down by 12 dB, and eight settings to start from. Off, the equalizer is not in the sound's path at all. On, the music is turned down by as much as the raised bands need, so that nothing clips.
+- **Tone**, in the same menu under the leveling, and in Settings: ten bands from the lowest bass to the highest treble, each up or down by 12 dB, and eight settings to start from. Off, the equalizer is not in the sound's path at all. On, the music is turned down by as much as the raised bands need, so that nothing clips.
 
 - **Follow each track's sample rate** and **exclusive output**, for those who want every bit untouched, are in Settings, Sound output. Both are off. On Windows there is exclusive output only: it gives Mewsic an output to itself and plays each track at its own sample rate. Without it, Windows runs each output at the one rate set in its Sound settings, and Mewsic converts to that with its best resampler.
 

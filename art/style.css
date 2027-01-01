@@ -189,6 +189,10 @@ button.toggle { background: none; border-radius: 99px; padding: 7px; color: @mew
 .playerbar button.toggle { min-height: 16px; }      /* as high as it is wide: round when lit */
 button.toggle:hover { color: @mew_text; background: alpha(@mew_text, 0.08); }
 button.toggle.on { color: @mew_accent_text; background: alpha(@mew_accent, 0.13); }
+/* the sound button: its bars are lit with the tone controls, not with the leveling, which has a sign of its own beside them */
+.playerbar button.sound.leveled { padding-left: 10px; padding-right: 9px; }
+.playerbar button.sound.leveled image:first-child:not(.lit) { color: @mew_dim; }
+.playerbar button.sound.leveled:hover image:first-child:not(.lit) { color: @mew_text; }
 .timelabel { color: @mew_dim; font-size: 12px; font-feature-settings: "tnum"; min-width: 44px; }
 
 /* now playing */

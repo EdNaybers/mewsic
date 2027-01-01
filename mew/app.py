@@ -11,7 +11,7 @@ from .art import ArtStore, SOON
 from .perf import Perf
 from .governor import Governor
 from .widgets import mark_on, label, button, icon, set_icon, Cover, Menu, CatWidget, bind_album_cover, fmt_time, fmt_long, clear, kept_popover, open_popover, set_heart
-from . import views, widgets, sleepui, lately, toneui
+from . import views, widgets, sleepui, lately, tone, toneui
 from .edges import Edges
 
 # Starting GTK switched this process to the desktop's language. Two things of it do not fit here. Where decimals are written with a comma, the
@@ -74,11 +74,13 @@ class PlayerBar(Gtk.Box):
         self.seek.connect("change-value", self._on_seek)
         sk.append(self.pos); sk.append(self.seek); sk.append(self.dur)
         mid.append(sk); self.append(widgets.flex(mid, 214, 330, hexpand=True))
-        # right: leveling, volume, shortcuts
+        # right: what is done to the sound, volume, shortcuts
         right = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
-        self.level = button("level", "", tip="Leveling", css=("toggle",))
-        self.level.connect("clicked", lambda b: app.level_popover(b))
-        right.append(self.level)
+        # one button with two signs: the bars for the tone controls, and beside them, while leveling is on, the one for that
+        self.tone_sign, self.level_sign, signs = icon("tone"), icon("level"), Gtk.Box(spacing=6)
+        signs.append(self.tone_sign); signs.append(self.level_sign)
+        self.sound = button(css=("toggle", "sound"), cb=lambda: app.sound_popover(self.sound)); self.sound.set_child(signs)
+        right.append(self.sound)
         self.vol_icon = button("volume", tip="Mute or unmute", css="toggle", cb=self._mute)
         self.vol = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01)
         self.vol.set_draw_value(False); self.vol.set_value(core.settings.get("volume"))
@@ -97,7 +99,7 @@ class PlayerBar(Gtk.Box):
         self.append(right)
         self._muted = None
         self._settle = 3; self._pos_text = None; self._pos_set = -9.0
-        self.sync_modes(); self.set_gain(None)
+        self.sync_modes()
         self._timer = 0
         self.connect("map", lambda *_: self.wake())
         self.wake()
@@ -145,6 +147,15 @@ class PlayerBar(Gtk.Box):
         set_icon(self.repeat, "repeat-one" if rep == "one" else "repeat")
         mark_on(self.repeat, rep != "off")
         self.repeat.set_tooltip_text({"off": "Repeat is off. Click to repeat the whole queue.", "all": "Repeating the whole queue. Click to repeat just this track.", "one": "Repeating this track. Click to turn repeat off."}[rep])
+        mode, tone_on = s.get("leveling_mode"), tone.on(s)
+        leveled = mode != "off"
+        self.level_sign.set_visible(leveled); (self.sound.add_css_class if leveled else self.sound.remove_css_class)("leveled")
+        (self.tone_sign.add_css_class if tone_on else self.tone_sign.remove_css_class)("lit")
+        mark_on(self.sound, leveled or tone_on)
+        self.sound.set_tooltip_text("Leveling and tone controls.\n" + {"off": "Leveling is off: every track plays at its original volume.", "track": "Leveling is on: every track matched.",
+                                     "album": "Leveling is on: albums matched, balance inside an album kept.",
+                                     "auto": "Leveling is on, automatic: album balance when an album plays in order, track by track otherwise."}[mode] +
+                                    f"\nThe tone controls are {'on' if tone_on else 'off'}.\nClick to change.")
 
     def _mute(self):
         s = self.app.core.settings
@@ -228,18 +239,6 @@ class PlayerBar(Gtk.Box):
         set_icon(self.play, "pause" if st == "playing" else "play", 20)
         self.play.set_tooltip_text("Pause (Space)" if st == "playing" else "Play (Space)")
 
-    def set_gain(self, plan):
-        mode = self.app.core.settings.get("leveling_mode")
-        lab = self.level.get_child().get_last_child()
-        if mode == "off":
-            lab.set_label("Off"); mark_on(self.level, False)
-            self.level.set_tooltip_text("Leveling is off: every track plays at its original volume.\nClick to change.")
-        else:
-            g = (plan or {}).get("gain_db")
-            lab.set_label(f"{g:+.1f} dB" if plan and g is not None and not plan.get("pending") else {"track": "Track", "album": "Album", "auto": "Auto"}[mode])
-            mark_on(self.level, True)
-            self.level.set_tooltip_text("Leveling is on (" + {"track": "every track matched", "album": "albums matched, balance inside an album kept", "auto": "automatic: album balance when an album plays in order, track by track otherwise"}[mode] + ").\n" + ((plan or {}).get("note") or "") + "\nClick to change.")
-
 
 class Pages(dict):
     """The main window's pages by name. Those listed as lazy are built the first time they are opened, so pages that are
@@ -291,6 +290,7 @@ class App(Gtk.Application):
         self.house_swatch = None   # Housecat's patch in the list of themes
         self.sizers = {}
         self._viz_since = None
+        self._gain_note = None     # the line in the sound button's list that says what leveling does to the song that plays
 
     # ------------------------------------------------------------ files from the file manager
     def do_open(self, files, _n=0, _hint=""):
@@ -720,7 +720,7 @@ class App(Gtk.Application):
             if "art" in stale:
                 self._on_art(None, "", None)
         it = self.core.current()
-        self.bar.set_track(it); self.bar.set_state(self.core.player.state); self.bar.sync_modes(); self.bar.set_gain(self.core.player.current)
+        self.bar.set_track(it); self.bar.set_state(self.core.player.state); self.bar.sync_modes()
         self.bar.sync_sleep(); self.bar.rest()
         self.cat.set_playing(self.core.player.state == "playing")
         page = self.stack.get_visible_child_name()
@@ -1436,7 +1436,7 @@ class App(Gtk.Application):
         c.connect("notice-over", lambda _c, key: self.lately.over(key))
         c.connect("track", self._on_track)
         c.connect("state", self._on_state)
-        c.connect("gain", lambda _c, plan: (self.bar.set_gain(plan), self.pages["now"].set_gain(plan)))
+        c.connect("gain", self._on_gain)
         c.connect("library", self._on_library)
         c.connect("playlists", lambda *_: self._refresh_playlists())
         c.connect("queue", lambda *_: self.bar.sync_modes())
@@ -1621,10 +1621,10 @@ class App(Gtk.Application):
                 self._prebuild_covers()
             else:
                 self.art.stop_ahead(); self.core.over("covers")
-        elif key in ("leveling_mode", "shuffle", "repeat"):
+        elif key in ("leveling_mode", "tone_on", "shuffle", "repeat"):
             if key == "leveling_mode" and value == "off":
                 self.scan_box.set_visible(False)        # measuring stops as well: only leveling uses it
-            self.bar.sync_modes(); self.bar.set_gain(self.core.player.current)
+            self.bar.sync_modes()
         elif key == "animations":
             self.apply_animations()
         elif key == "cat_dance":
@@ -2120,9 +2120,15 @@ class App(Gtk.Application):
         box.append(b)
         return box
 
-    def level_popover(self, parent):
+    def _on_gain(self, _c, plan):
+        """What leveling does to the song that plays is written in one place, in the sound button's list. It follows while that is open."""
+        if self._gain_note is not None:
+            self._gain_note.set_label((plan or {}).get("note") or "Nothing playing")
+
+    def sound_popover(self, parent):
+        """What the button with the bars opens: leveling, and the tone controls."""
         s = self.core.settings
-        pop = kept_popover(self, "level", parent)        # reused, never destroyed on close (see kept_popover)
+        pop = kept_popover(self, "sound", parent)        # reused, never destroyed on close (see kept_popover)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8); box.set_size_request(330, -1)
         box.append(label("Leveling", css="h2"))
         def group(key, options):
@@ -2132,7 +2138,6 @@ class App(Gtk.Application):
                 s.set(key, v)
                 for k, b in btns.items():
                     mark_on(b, k == v)
-                note.set_label((self.core.player.current or {}).get("note") or "")
             for v, text, tip in options:
                 b = button(text=text, tip=tip, cb=lambda v=v: pick(v)); btns[v] = b
                 mark_on(b, s.get(key) == v)
@@ -2146,7 +2151,7 @@ class App(Gtk.Application):
         box.append(group("dynamics", [("natural", "Natural", "Leave the quiet-to-loud range of each recording as it is."),
                                       ("gentle", "Gentle lift", "Raise quiet passages a little (up to 8 dB) with slow, look-ahead gain riding. Handy for classical at low volume."),
                                       ("strong", "Strong lift", "Raise quiet passages more (up to 14 dB). Changes the feel of very dynamic recordings.")]))
-        note = label((self.core.player.current or {}).get("note") or "Nothing playing", css=("dim", "small"), wrap=True); box.append(note)
+        self._gain_note = label(css=("dim", "small"), wrap=True); self._on_gain(None, self.core.player.current); box.append(self._gain_note)
         t = self.core.target()
         box.append(label(f"Target loudness: {t:.1f} LUFS" + (" (automatic)" if s.get("leveling_target") == "auto" else "") + ". Change it in Settings.", css=("dim", "small"), wrap=True))
         w, h = self.win.get_width(), self.win.get_height()

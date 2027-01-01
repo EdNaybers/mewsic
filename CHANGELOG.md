@@ -1,12 +1,13 @@
 # What's new in Mewsic
 
-## 2.4.2 (December 31, 2026)
+## 2.4.2 (January 1, 2027)
 
-One new theme. Apart from that, the program was read through from end to end, twice and by different eyes: for what it costs, for what was left lying about, and for what could go wrong.
+One new theme, and clearer icons. Apart from that, the program was read through from end to end, twice and by different eyes: for what it costs, for what was left lying about, and for what could go wrong.
 
 ### New
 
 - **Housecat, a theme that follows your desktop.** It takes the desktop's accent color, is dark or light as the desktop is, and changes along when you change either. The color stays exactly as it is wherever it can be read, and is made lighter or darker only as far as it takes. For COSMIC, GNOME (from 47 on), KDE Plasma 6 and Windows. It is in the list of themes, under FROM THE DESKTOP.
+- **Clearer icons in the player bar.** The bars beside the volume stand for the sound: leveling and tone controls are behind them. While leveling is on, an icon for it joins them. The decibels are gone from the bar and from the Now playing page; they are in that menu, and follow the song there. The visualizer, which had the bars until now, has an icon of its own: a swirl.
 
 ### Lighter
 

@@ -368,6 +368,49 @@ if W.WIN:
             core().toggle()
 
 
+def icons_in(w):
+    """The names of the icons in it that can be seen."""
+    out, kids = [], [w]
+    while kids:
+        k = kids.pop(0)
+        if isinstance(k, Gtk.Image) and k.get_icon_name() and k.get_mapped():
+            out.append(k.get_icon_name())
+        k = k.get_first_child()
+        while k is not None:
+            kids.append(k); k = k.get_next_sibling()
+    return out
+
+
+@step(500)
+def sound_button():
+    group("the sound button")
+    th = Gtk.IconTheme.get_for_display(app.win.get_display())
+    ok(all(th.has_icon(f"mew-{n}-symbolic") for n in ("tone", "level", "viz")), "its icons and the visualizer's are there")
+    app._lev, app._tone = core().settings.get("leveling_mode"), core().settings.get("tone_on")
+    core().settings.set("leveling_mode", "auto"); core().settings.set("tone_on", False)
+
+
+@step(500)
+def sound_leveled():
+    b = app.bar.sound
+    ok(icons_in(b.get_child()) == ["mew-tone-symbolic", "mew-level-symbolic"] and "dB" not in b.get_tooltip_text(), "leveling on: the bars, and the icon for leveling beside them; no number", str(icons_in(b.get_child())))
+    b.emit("clicked")
+
+
+@step(900)
+def sound_menu():
+    pop = app._kept_pops["sound"][0]
+    ok(pop.get_visible() and app._gain_note.get_mapped() and app._gain_note.get_label() == ((core().player.current or {}).get("note") or "Nothing playing"), "its menu opens, and says there what leveling does to this song", app._gain_note.get_label())
+    shot("sound_menu"); pop.popdown(); core().settings.set("leveling_mode", "off")
+
+
+@step(700)
+def sound_plain():
+    b = app.bar.sound
+    ok(icons_in(b.get_child()) == ["mew-tone-symbolic"] and "on" not in b.get_css_classes(), "leveling off: the bars alone, not lit", str(icons_in(b.get_child())))
+    core().settings.set("leveling_mode", app._lev); core().settings.set("tone_on", app._tone)
+
+
 @step(500)
 def themes_():
     group("themes")
