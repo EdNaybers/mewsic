@@ -24,7 +24,7 @@ is missing, when something under a license that was not looked at would go in, o
 LGPL one from the own folder.
 
 Copyright (c) 2026 Ed Naybers. PolyForm Noncommercial License 1.0.0: see LICENSE."""
-import argparse, compileall, glob, hashlib, io, json, os, py_compile, re, shutil, subprocess, sys, tarfile, time, zipfile
+import argparse, compileall, glob, hashlib, json, os, py_compile, re, shutil, subprocess, sys, tarfile, time, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -65,7 +65,8 @@ STUBS = {
     "libimagequant": {"what": "libimagequant (GPL-3.0-or-later)", "asked by": "Pillow, for one way of reducing a picture to few colors", "default": "0", "values": {}},
 }
 
-# Packages whose license line names the GPL, looked at one by one: why what is taken from them may go in.
+# Packages whose license line names the GPL, or does not say what the license is, looked at one by one: why what is taken
+# from them may go in.
 REVIEWED = {
     "gcc-libs": "GCC's runtime libraries: GPL-3.0 with the GCC Runtime Library Exception, which allows use in any program",
     "cc-libs": "GCC's runtime libraries: GPL-3.0 with the GCC Runtime Library Exception, which allows use in any program",
@@ -89,6 +90,10 @@ REVIEWED = {
     "libogg": "BSD-3-Clause", "libvorbis": "BSD-3-Clause", "opus": "BSD-3-Clause",
     "wavpack": "BSD-3-Clause",
     "bzip2": "bzip2 license (BSD-like)",
+    "fontconfig": "the license of fontconfig itself (as the one of X11: use, change and pass on, with its notice)",
+    "libpng": "PNG Reference Library License, version 2 (permissive)",
+    "orc": "BSD-2-Clause",
+    "libjpeg-turbo": "the license of the Independent JPEG Group, and BSD-3-Clause",
     "ncurses": "MIT",
     "libffi": "MIT",
     "pcre2": "BSD-3-Clause",
@@ -96,7 +101,45 @@ REVIEWED = {
     "gobject-introspection-runtime": "the description files (typelibs) and the library are LGPL-2.0-or-later; the GPL in the package covers tools that are not taken",
     "gobject-introspection": "the description files (typelibs) and the library are LGPL-2.0-or-later; the GPL in the package covers tools that are not taken",
 }
-OK_LICENSE = re.compile(r"\b(LGPL|MIT|BSD|ISC|Apache|MPL|PSF|Python|Zlib|zlib|libpng|IJG|OFL|Unlicense|CC0|public[ -]?domain|0BSD|HPND|FTL|OpenSSL|curl|X11|Unicode|BSL|blessing|TCL|IPA|Info-ZIP|libtiff|NTP|W3C|bzip2|custom)", re.I)
+# The licenses that may go in without a second look, by their full names (SPDX, and the older ways MSYS2 writes some).
+OK_LICENSE = re.compile(r"LGPL(-\d(\.\d)?(-only|-or-later)?)?|MIT(-0|-CMU|-Modern-Variant)?|0BSD|BSD(-[123]-Clause)?|ISC|Apache-2\.0|MPL-[12]\.[01]|PSF-2\.0|Python-2\.0(\.1)?|Zlib|libpng(-2\.0)?|IJG|"
+                        r"OFL-1\.1|Unlicense|CC0-1\.0|public[ -]?domain|HPND|FTL|OpenSSL|curl|X11|Unicode-(3\.0|DFS-\d{4})|BSL-1\.0|blessing|TCL|Info-ZIP|libtiff|NTP|W3C(-\d+)?|bzip2-1\.0\.[56]", re.I)
+
+
+def may_go_in(line):
+    """Whether a package's license line allows what is taken from it, all of it read and not only a part that is known: where
+    licenses are joined by AND (or stand side by side, as older packages write it) each of them has to be on the list; where
+    there is a choice (OR) one is enough, which is then the one it is taken under. An exception (WITH) only allows more. A
+    line that does not say ("custom", or nothing at all) allows nothing: that package is looked at, and goes on the list above."""
+    def either(words):                          # OR binds less than AND
+        ok = every(words)
+        while words and words[0].upper() == "OR":
+            words.pop(0)
+            ok = every(words) or ok
+        return ok
+
+    def every(words):
+        ok = one(words)
+        while words and words[0].upper() == "AND":
+            words.pop(0)
+            ok = one(words) and ok
+        return ok
+
+    def one(words):
+        w = words.pop(0) if words else ""
+        if w == "(":
+            ok = either(words)
+            return words.pop(0) == ")" and ok if words else False
+        if len(words) > 1 and words[0].upper() == "WITH":
+            del words[:2]
+        return OK_LICENSE.fullmatch(w) is not None
+
+    parts = [x for x in re.split(r"\s{2,}", line.strip()) if x]
+    for p in parts:
+        words = re.findall(r"[()]|[^\s()]+", re.sub(r"^spdx:", "", p))
+        if not either(words) or words:          # (something left over: not a line this can read)
+            return False
+    return bool(parts)
 
 problems, notes = [], []
 
@@ -565,18 +608,12 @@ class Bundle:
         for pkg in sorted(self.packages):
             short = pkg[len(PKG):] if pkg.startswith(PKG) else pkg
             lic = info.get(pkg, {}).get("Licenses", "")
-            words = re.sub(r"\bL?GPL", lambda m: m.group(0), lic)
-            gpl = bool(re.search(r"(?<![LA])GPL|\bAGPL", words))
             if "GCC-exception" in lic and short.startswith(("libgcc", "libstdc++", "libgomp", "libatomic", "libquadmath", "libssp", "gcc-libs", "cc-libs")):
                 REVIEWED.setdefault(short, "GCC's runtime library: GPL-3.0 with the GCC Runtime Library Exception, which allows its use in any program")
             if short == "ffmpeg":
                 problem(f"files of MSYS2's own FFmpeg (GPL) were taken: {self.packages[pkg][:6]}")
-            elif gpl and short not in REVIEWED:
-                problem(f"{short} ({lic}) names the GPL and has not been looked at: {', '.join(self.packages[pkg][:6])}")
-            elif not gpl and lic and not OK_LICENSE.search(lic):
-                problem(f"{short} has a license this script does not know: {lic}")
-            elif not lic:
-                problem(f"{short} states no license")
+            elif short not in REVIEWED and not may_go_in(lic):
+                problem(f"{short} has a license that has not been looked at ({lic or 'it states none'}): {', '.join(self.packages[pkg][:6])}")
 
     def check_ffmpeg(self):
         for n, h in sorted(self.own_ffmpeg.items()):
@@ -645,7 +682,7 @@ class Bundle:
             short = pkg[len(PKG):] if pkg.startswith(PKG) else pkg
             i = self.info.get(pkg, {})
             w(f"  {short} {i.get('Version', '?')}: {i.get('Licenses', '?')}")
-            if short in REVIEWED and re.search(r"(?<![LA])GPL", i.get("Licenses", "")):
+            if short in REVIEWED and (re.search(r"(?<![LA])GPL", i.get("Licenses", "")) or not may_go_in(i.get("Licenses", ""))):
                 w(f"    Note: {REVIEWED[short]}.")
             w(f"    {i.get('URL', '')}   source: https://packages.msys2.org/packages/{pkg}")
         w("")

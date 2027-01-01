@@ -263,9 +263,15 @@ def fill(folder, n, tag="t"):
         shutil.copyfile(SEED, os.path.join(d, f"{tag}{i:04}.wav"))
 
 
-def scan(db, dirs, force=False):
+def shown(m):
+    """What the question says: everything but the list of exactly which ones."""
+    return {k: v for k, v in m.items() if k != "which"}
+
+
+def scan(db, dirs, agreed=False):
+    """agreed: as after the question before Forget missing tracks, with what it has just shown."""
     done = threading.Event(); out = {}
-    Scanner(db).start(dirs, done=lambda s: (out.update(s), done.set()), force=force)
+    Scanner(db).start(dirs, done=lambda s: (out.update(s), done.set()), forget=missing_now(db, dirs)["which"] if agreed else None)
     assert done.wait(180), "the check did not finish"
     return out
 
@@ -308,8 +314,8 @@ sids = [r["id"] for r in db.q("SELECT id, path FROM tracks ORDER BY path") if r[
 unplug(small); s = scan(db, [big, small])
 check("a 60-track second folder in a 1,260-track library, empty: its tracks are kept", count(db, small) == 60 and db.playlist_track_ids(pid) == sids and s.get("held") == 60 and s.get("held_empty") == [small], {k: s.get(k) for k in ("held", "held_empty", "removed")})
 m = missing_now(db, [big, small])
-check("the question before forgetting names that folder, its number, and that it is empty", m == {"gone": {small: 60}, "empty": [small], "spared": {}}, m)
-s = scan(db, [big, small], force=True)
+check("the question before forgetting names that folder, its number, and that it is empty", shown(m) == {"gone": {small: 60}, "empty": [small], "spared": {}}, m)
+s = scan(db, [big, small], agreed=True)
 check("Forget missing tracks drops them", count(db, small) == 0 and s["removed"] == 60 and db.playlist_track_ids(pid) == [] and count(db, big) == 1200, s.get("removed"))
 plug(small)
 patient(shutil.rmtree, os.path.join(big, "album000")); patient(shutil.rmtree, os.path.join(big, "album001"))          # 24 of 1,200
@@ -319,7 +325,7 @@ for i in range(2, 30):
     patient(shutil.rmtree, os.path.join(big, f"album{i:03}"))                                                 # 336 more: over 200 and over a fifth
 s = scan(db, [big, small])
 check("336 of a folder's 1,176 tracks missing at once: kept, and not called an empty folder", s.get("held") == 336 and s.get("held_empty") == [] and s["removed"] == 0 and count(db, big) == 1176, {k: s.get(k) for k in ("held", "held_empty", "removed")})
-s = scan(db, [big, small], force=True)
+s = scan(db, [big, small], agreed=True)
 check("... until Forget missing tracks says they are gone for good", s["removed"] == 336 and count(db, big) == 840)
 s = scan(db, [small])
 check("a folder taken off the list of music folders: its 840 tracks leave the library at the next check", s["removed"] == 840 and not s.get("held") and count(db, big) == 0 and count(db, small) == 60, {k: s.get(k) for k in ("held", "removed")})
@@ -334,8 +340,8 @@ patient(os.rename, b, b + ".away"); s = scan(db, [a, b, c, inner])
 check("a music folder that is not there at all: nothing of it is dropped", count(db, b) == 300 and s["removed"] == 0 and s.get("missing_dirs") == [b], {k: s.get(k) for k in ("held", "removed", "missing_dirs")})
 os.remove(os.path.join(a, "album000", "a0000.wav"))
 m = missing_now(db, [a, b, c, inner])
-check("... and the question before forgetting says so: its 300 stay, the one file deleted elsewhere would go", m == {"gone": {a: 1}, "empty": [], "spared": {b: 300}}, m)
-s = scan(db, [a, b, c, inner], force=True)
+check("... and the question before forgetting says so: its 300 stay, the one file deleted elsewhere would go", shown(m) == {"gone": {a: 1}, "empty": [], "spared": {b: 300}}, m)
+s = scan(db, [a, b, c, inner], agreed=True)
 check("... which is exactly what forgetting then does", s["removed"] == 1 and count(db, b) == 300 and count(db, a) == 329, {k: s.get(k) for k in ("held", "removed")})
 shutil.copyfile(SEED, os.path.join(a, "album000", "a0000.wav")); scan(db, [a, b, c, inner])
 patient(os.rename, b + ".away", b)

@@ -178,7 +178,9 @@ def _fits(key, v):
         return v is None or (isinstance(v, list) and len(v) == 3 and isinstance(v[0], bool) and isinstance(v[2], bool)
                              and (v[1] is None or (isinstance(v[1], str) and re.fullmatch("#[0-9a-f]{6}", v[1]) is not None)))
     if key == "window":
-        return isinstance(v, list) and len(v) >= 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v[:2]) and isinstance(v[2], bool)
+        return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 < x < 100000 for x in v[:2]) and isinstance(v[2], bool)
+    if isinstance(v, (int, float)) and not -1e15 < v < 1e15:        # (a file can also say Infinity, or not a number)
+        return False
     if isinstance(v, _ALSO.get(key, ())) and not isinstance(v, bool):
         return True
     if isinstance(d, bool):

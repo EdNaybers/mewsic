@@ -369,7 +369,7 @@ class SettingsWindow(Gtk.Window):
         for w in (self.b_upd, self.upd_said, self.b_new):
             w.set_valign(Gtk.Align.CENTER); r.append(w)
         self.box.append(r)
-        self.row("What leaves this computer", "Nothing, unless you ask for it or switched it on: then the names of artists, albums and tracks go to the services listed under Online lookups, and the check for a new version asks GitHub for a number. No account, no statistics, no advertising, and nothing about you or how you listen.")
+        self.row("What leaves this computer", "Nothing, unless you ask for it or switched it on: then the names of artists, albums and tracks (and for lyrics, the length of the track) go to the services listed under Online lookups, and the check for a new version asks GitHub for a number. No account, no statistics, no advertising, and nothing about you or how you listen.")
         self.row("Free to use, not for sale", "Use Mewsic, change it and pass it on as you like, for any noncommercial purpose and with credit to its maker. Selling it, or any version of it, is not allowed. It comes without any warranty.", button("save", "Read the license", tip="Opens the license text", cb=lambda: app.open_text("LICENSE")))
         self.row("Other people's work inside", "MilkDrop is drawn by projectM (LGPL 2.1). The Wave.js shapes are ports of Wave.js (MIT). The MilkDrop presets are the community's, collected by the projectM and Butterchurn projects. TinyTag reads the tags of most files (MIT). The typefaces are Nunito and Quicksand (Open Font License).",
                  button("save", "Read the details", tip="Opens the list with sources and licenses", cb=lambda: app.open_text("THIRD-PARTY.txt")))
@@ -520,7 +520,7 @@ class SettingsWindow(Gtk.Window):
                 core.notify(f"{n:,} track{'s' if n != 1 else ''} without {'their files' if n != 1 else 'its file'} right now.", "info", key="forget")
                 app.confirm(f"Forget {n:,} track{'s' if n != 1 else ''} whose file{'s are' if n != 1 else ' is'} not there right now?\n\n" + "\n".join(lines[:8]) + ("\n..." if len(lines) > 8 else "") +
                             "\n\nTheir play counts, loudness measurements and places in playlists go with them. The music files themselves are not touched." + ("\n\n" + stay if stay else ""),
-                            lambda: core.rescan(forget_missing=True), yes="Forget them")
+                            lambda: core.rescan(forget=m["which"]), yes="Forget them")
                 return False
             GLib.idle_add(fin)
         threading.Thread(target=work, daemon=True, name="missing").start()
@@ -534,9 +534,13 @@ class SettingsWindow(Gtk.Window):
             r = Gtk.Box(spacing=8); r.add_css_class("card")
             r.append(label(d + ("" if os.path.isdir(d) else "   (not found right now)"))); r.get_first_child().set_hexpand(True)
             def drop(d=d):
+                core = self.app.core
+                last = [x for x in self.s.get("library_dirs") if x != d] == []
                 def go():
                     self.s.set("library_dirs", [x for x in self.s.get("library_dirs") if x != d])
-                    self._folders(); self.app.core.rescan()
-                self.app.confirm(f"Stop using {d}? Its tracks leave Mewsic's library. The files themselves are not touched.", go, yes="Remove folder")
+                    self._folders(); core.leave_library() if last else core.rescan()
+                n = core.db.val("SELECT COUNT(*) FROM tracks") if last else 0
+                self.app.confirm(f"Stop using {d}? " + (f"It is the only music folder, so Mewsic's library will be empty: all {n:,} track{'s leave' if n != 1 else ' leaves'} it" if n else "Its tracks leave Mewsic's library") +
+                                 ", and their play counts, loudness measurements and places in playlists go with them. The files themselves are not touched.", go, yes="Remove folder")
             r.append(button("close", tip="Remove this folder from the library (files are not touched)", css=("flat", "round"), cb=drop, size=12))
             self.folders.append(r)

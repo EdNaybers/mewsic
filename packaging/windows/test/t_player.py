@@ -1,9 +1,9 @@
 """The sound engine without a window: every kind of file starts, runs and ends; one track follows another without a gap;
 the visualizers' ear (the spectrum) hears the right note. On Windows also: the real way out through Windows' sound
 system, when the machine has a sound device (the test machines get a virtual one)."""
-import os, sys, time, math
+import array, math, os, sys, time, wave
 import wintest as W
-from wintest import ok, group, attempt
+from wintest import ok, group
 
 REAL = "--real" in sys.argv
 if not REAL:
@@ -14,7 +14,7 @@ import gi
 gi.require_version("Gst", "1.0"); gi.require_version("GstController", "1.0")
 from gi.repository import Gst, GLib
 Gst.init(None)
-from mew import player as P, tags, plat
+from mew import player as P, tags
 
 ctx = GLib.MainContext.default()
 
@@ -106,7 +106,22 @@ if not REAL:
         peak = max(range(len(raw)), key=lambda i: raw[i])
         hz = (peak + 0.5) * (x["rate"] / 2) / len(raw)
         ok(abs(hz - 440) < 60, "a 440 Hz tone shows at 440 Hz", f"strongest at {hz:.0f} Hz, {raw[peak]:.1f} dB")
-    ok(pl.bass() >= 0.0, "the header cat's bass reading works", f"{pl.bass():.2f}")
+    # the cat's ears follow the low notes: a deep tone moves them, a high one does not, nor does silence
+    low = {}
+    d = W.fresh("bass")
+    for name, hz, amp in (("a deep tone", 80.0, 20000), ("a high tone", 3000.0, 20000), ("silence", 80.0, 0)):
+        f = os.path.join(d, name.replace(" ", "_") + ".wav")
+        with wave.open(f, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(array.array("h", (int(amp * math.sin(2 * math.pi * hz * i / 44100)) for i in range(44100 * 3))).tobytes())
+        for rate in (12, 30):                       # with only the cat looking, and with a visualizer as well: two ways to read the same
+            pl.want_spectrum("test", rate)
+            pl.play({"uri": Gst.filename_to_uri(f), "qid": f"{name}{rate}", "track": {"id": 1, "path": f, "duration": 3.0, "samplerate": 44100}, "gain_db": 0.0, "lift": None})
+            pl.spectrum_raw = pl.spectrum_low = None
+            wait(lambda: pl.position() > 0.8 and (pl.spectrum_raw or pl.spectrum_low), 10)
+            low[name, rate] = pl.bass()
+            pl.stop()
+    ok(all(low["a deep tone", r] > 0.3 and low["a high tone", r] < 0.1 and low["silence", r] == 0.0 for r in (12, 30)), "the header cat hears the low notes, and only those", ", ".join(f"{n} at {r}: {v:.2f}" for (n, r), v in low.items()))
     pl.want_spectrum("test", 0)
     pl.stop()
 else:

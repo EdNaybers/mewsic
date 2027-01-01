@@ -66,7 +66,7 @@
     <release version="2.4.2" date="2026-12-31">
       <url>https://github.com/EdNaybers/mewsic/releases/tag/v2.4.2</url>
       <description>
-        <p>Housecat, a theme that follows the desktop: its accent color, dark or light. Paused or minimized, Mewsic hardly wakes the processor any more. It is listed as mewsic among the running programs. Mended: timed lyrics that went on scrolling at the end of a song, and a damaged session file that could keep Mewsic from starting.</p>
+        <p>Housecat, a theme that follows the desktop: its accent color, dark or light. Paused or minimized, Mewsic hardly wakes the processor any more. It is listed as mewsic among the running programs. Mended, among much else: songs on a drive that does not answer stay in the library, two copies of an album are two albums, raising a tone control no longer distorts for a moment, a playlist or backup file is never lost halfway, and a damaged session file cannot keep Mewsic from starting.</p>
       </description>
     </release>
     <release version="2.4.1" date="2026-12-30">

@@ -1515,8 +1515,17 @@ class App(Gtk.Application):
             self.compact.set_state(st)
         self._remotes_changed()
 
+    def _cover_news(self):
+        """The album that plays may have another cover now (its picture was replaced, or one was found for it): the player bar
+        and the page with the lyrics show it at once, not at the next track."""
+        it = self.core.current()
+        a = self.album_row(it["t"].get("album_id")) if it else None
+        if a and (self.bar.cover.key or ())[:3] != self.art.album_key(a):
+            self.bar.set_track(it); self.pages["now"].cover_again()
+
     def _on_library(self, *_):
         self._albums.clear()
+        self.sync_theme()                   # (a theme that follows the cover: it may be another one, see _cover_news)
         if self.compact_on():               # the pages are brought up to date when they can be seen again
             self._stale.add("library")
             return self.compact.set_track(self.core.current())
@@ -1526,6 +1535,7 @@ class App(Gtk.Application):
                 BulkArt(self)
         for p in self.pages.built("albums", "artists", "album", "artist", "list", "composers", "composer", "genres"):
             p.refresh()
+        self._cover_news()
 
     def _on_loved(self, _c, kind, id_, on):
         at = self.core.db.val(f"SELECT loved FROM {'albums' if kind == 'album' else 'tracks'} WHERE id=?", (id_,)) if on else None
@@ -1551,6 +1561,7 @@ class App(Gtk.Application):
             return self.compact.set_track(self.core.current())
         for p in self.pages.built("albums", "artists", "album", "artist", "composers", "composer"):
             p.refresh()
+        self._cover_news()
         self.bar.set_track(self.core.current()); self.pages["now"].set_track(self.core.current())
 
     def _on_loudness(self, _c, done, left):
@@ -2050,7 +2061,10 @@ class App(Gtk.Application):
                 f = dlg.save_finish(res)
             except GLib.Error:
                 return
-            self.core.export_m3u(tracks, f.get_path())
+            if f.get_path():
+                self.core.export_m3u(tracks, f.get_path())
+            else:
+                self.core.notify("Mewsic cannot write to that place. Choose a folder on this computer.", "warn", line=True)
         d.save(self.win, None, done)
 
     def choose_folder(self, cb, title="Choose your music folder"):

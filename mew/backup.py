@@ -11,7 +11,7 @@ in the small hours, and one that was closed makes it a minute after its next sta
 Mewsic runs, so no day's changes go without a copy for longer than that.
 Kept: the last 7 days, then one a week for 4 more weeks, plus the three newest made before an upgrade or a restore.
 """
-import os, io, json, time, shutil, sqlite3, tarfile, threading, datetime
+import os, io, re, json, time, shutil, sqlite3, tarfile, threading, datetime
 from . import config, plat
 
 PREFIX, SUFFIX = "mewsic-backup-", ".tar.gz"
@@ -44,8 +44,9 @@ def _when(name):
 
 
 def _label(name):
-    rest = name[len(PREFIX) + 15:-len(SUFFIX)]
-    return rest.lstrip("-") or "daily"
+    """(what it was made for, which one of that minute): 'manual', 2 for the second one made by hand at 3:30."""
+    m = re.fullmatch(r"(?:-(.*?))??(?:-(\d+))?", name[len(PREFIX) + 15:-len(SUFFIX)])
+    return (m.group(1) if m else "") or "daily", int(m.group(2) or 1) if m else 1
 
 
 def list_backups(d):
@@ -59,12 +60,12 @@ def list_backups(d):
         if n.startswith(PREFIX) and n.endswith(SUFFIX) and _when(n) is not None:
             p = os.path.join(d, n)
             try:
-                size = os.path.getsize(p)
+                st = os.stat(p)
             except OSError:
                 continue
-            lab = _label(n)
-            out.append({"path": p, "name": n, "when": _when(n), "size": size, "label": lab, "special": lab.startswith("before")})
-    return sorted(out, key=lambda b: (-b["when"], b["name"]))
+            lab, nth = _label(n)
+            out.append({"path": p, "name": n, "when": _when(n), "size": st.st_size, "label": lab, "special": lab.startswith("before"), "made": (_when(n), st.st_mtime, nth, n)})
+    return sorted(out, key=lambda b: b["made"], reverse=True)          # (the name tells the minute; within one, the file's own date does)
 
 
 def last_3am(now=None):
@@ -81,9 +82,16 @@ def due(d, now=None):
     return not b or b[0]["when"] < last_3am(now)
 
 
+def _read_only(path, more="", timeout=10):
+    """Opens an index for reading. SQLite takes that wish as part of an address, and in an address a #, a ? or a % in the name
+    of a folder means something else, so they are written the way addresses write them."""
+    p = os.path.abspath(path).replace("\\", "/").replace("%", "%25").replace("?", "%3f").replace("#", "%23")
+    return sqlite3.connect("file://" + ("" if p.startswith("/") else "/") + p + "?mode=ro" + more, uri=True, timeout=timeout)
+
+
 def _snapshot(src, dst):
     """A consistent copy of the index, taken while it is in use, then checked."""
-    s = sqlite3.connect(f"file:{src}?mode=ro", uri=True, timeout=30)
+    s = _read_only(src, timeout=30)
     try:
         t = sqlite3.connect(dst)
         try:
@@ -173,17 +181,17 @@ def make(d, label="", data_dir=None):
                         os.remove(os.path.join(d, f))
                     except OSError:
                         pass
-        info["pruned"] = prune(d)
+        info["pruned"] = prune(d, never=info["name"])
         return info
 
 
-def prune(d, now=None):
-    """Thin out old backups by the keeping rule. Returns the names removed."""
+def prune(d, now=None, never=""):
+    """Thin out old backups by the keeping rule. never: the one that was made just now. Returns the names removed."""
     now = now or time.time()
     allb = list_backups(d)
     special = [b for b in allb if b["special"]]
     normal = [b for b in allb if not b["special"]]
-    keep = {b["name"] for b in special[:KEEP_SPECIAL]}
+    keep = {never} | {b["name"] for b in special[:KEEP_SPECIAL]}
     by_day = {}
     for b in normal:                                   # newest first, so the first seen of a day is that day's newest
         by_day.setdefault(time.strftime("%Y-%m-%d", time.localtime(b["when"])), []).append(b)
@@ -229,7 +237,7 @@ def before_upgrade(data_dir=None, d=None, schema_ver=0, label="before-upgrade"):
     if not os.path.exists(src):
         return None
     try:
-        c = sqlite3.connect(f"file:{src}?mode=ro", uri=True, timeout=10)
+        c = _read_only(src)
         try:
             ver = c.execute("PRAGMA user_version").fetchone()[0]
             has = c.execute("SELECT COUNT(*) FROM sqlite_master WHERE name='tracks'").fetchone()[0] and c.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
@@ -245,6 +253,30 @@ def before_upgrade(data_dir=None, d=None, schema_ver=0, label="before-upgrade"):
 
 # ---------------------------------------------------------------- restore
 PENDING = "restore-pending"
+
+
+def _try_out(path):
+    """Opens the unpacked index as Mewsic will at its next start (an older one gets the newer columns then, so it has them from
+    here on) and reads from every part of it. What fails now fails here, and not when the library has been replaced by it.
+    Returns how many tracks it holds."""
+    from .db import Database
+    try:
+        db = Database(path)
+        try:
+            n = db.counts()["tracks"]
+            db.albums(limit=1); db.artists(limit=1); db.smart_tracks("most", 1); db.smart_tracks("never", 1); db.loved_tracks(); db.families(); db.genre_sources()
+            db.loudness_left(1); db.headroom_rows(); db.existing_files(); db.cover_sources(); db.meta("first_scan_done")
+            for p in db.playlists():
+                db.tracks_by_ids(db.playlist_track_ids(p["id"])[:500])
+            for table in ("artist_art", "artist_genre", "album_genre", "genre_lookup", "lost_hearts"):
+                db.q(f"SELECT * FROM {table} LIMIT 1")
+            return n
+        finally:
+            db.close()
+            db.con.execute("PRAGMA journal_mode=DELETE")        # one file again, with nothing beside it
+            db.con.close()
+    except (sqlite3.Error, ValueError, TypeError, KeyError) as e:
+        raise RuntimeError(f"its index is not one that Mewsic can open ({e})")
 
 
 def prepare_restore(path, data_dir=None, with_settings=False):
@@ -273,13 +305,13 @@ def prepare_restore(path, data_dir=None, with_settings=False):
             ok = c.execute("PRAGMA integrity_check").fetchone()[0]
             if ok != "ok":
                 raise RuntimeError(f"the index in this backup is damaged ({ok})")
-            meta["tracks"] = c.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
             meta["schema"] = c.execute("PRAGMA user_version").fetchone()[0]
         finally:
             c.close()
         from .db import SCHEMA_VER
         if meta["schema"] > SCHEMA_VER:
             raise RuntimeError("this backup was made by a newer Mewsic than this one")
+        meta["tracks"] = _try_out(db)
         with open(os.path.join(stage, "restore.json"), "w") as f:
             json.dump({"from": os.path.basename(path), "when": _when(os.path.basename(path)), "with_settings": bool(with_settings), "tracks": meta["tracks"]}, f)
         final = os.path.join(data_dir, PENDING)
@@ -425,8 +457,7 @@ def _undo(data_dir, state):
 
 def _index_tracks(path):
     """The number of tracks in an index file, read without changing anything beside it."""
-    uri = path.replace("\\", "/").replace("%", "%25").replace("?", "%3f").replace("#", "%23")
-    c = sqlite3.connect("file:" + uri + "?mode=ro&immutable=1", uri=True, timeout=10)
+    c = _read_only(path, "&immutable=1")
     try:
         return c.execute("SELECT COUNT(*) FROM tracks").fetchone()[0]
     finally:
@@ -510,7 +541,9 @@ def apply_pending(data_dir=None, d=None):
         if not os.path.exists(os.path.join(pend, "library.db")):
             raise RuntimeError("the prepared restore is incomplete")
         staged = sorted((f for f in os.listdir(pend) if f != "restore.json"), key=lambda f: f != "library.db")
-        files = ["library.db-wal", "library.db-shm"] + staged          # the index and the two files that belong to it go together
+        # The index and the two files that belong to it go together. So does the queue, which knows its tracks by their numbers
+        # in this index: when the backup has none, the one that is there is put aside all the same.
+        files = ["library.db-wal", "library.db-shm"] + staged + [f for f in ("session.json", "position.json") if f not in staged]
         aside = _aside(data_dir, note)
         state = {"phase": "swapping", "aside": os.path.basename(aside), "files": files, "staged": staged, "note": note,
                  "had": [f for f in files if os.path.lexists(os.path.join(data_dir, f))]}

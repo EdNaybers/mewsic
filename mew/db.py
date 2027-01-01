@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS lost_hearts(key TEXT PRIMARY KEY, at REAL);
 SCHEMA_VER = 13          # 13 = Mewsic 1.3: hearts, genre families and styles
 # columns added after 1.0; each is added to an older index when it is first opened
 ADDED_COLS = (("tracks", "loved", "REAL"), ("albums", "loved", "REAL"), ("albums", "family", "TEXT DEFAULT ''"),
-              ("albums", "styles", "TEXT DEFAULT ''"), ("albums", "gsrc", "TEXT DEFAULT ''"))
+              ("albums", "styles", "TEXT DEFAULT ''"), ("albums", "gsrc", "TEXT DEFAULT ''"),
+              ("albums", "art_sig", "TEXT"))            # 2.4.2: size and date of the picture that is the cover, to see when it was replaced
 ADDED_INDEXES = ("CREATE INDEX IF NOT EXISTS albums_family ON albums(family)", "CREATE INDEX IF NOT EXISTS albums_artist ON albums(artist)",
                  "CREATE INDEX IF NOT EXISTS tracks_loved ON tracks(loved) WHERE loved IS NOT NULL",
                  # which playlists a track is in: asked at every start of a track (the sign beside the heart) and for every track
@@ -80,6 +81,12 @@ def heart_key(t):
     return "\x1f".join(norm(t.get(k) or "") for k in ("artist", "album", "title"))
 
 
+def holds(text):
+    """The pattern for 'has this in it', for LIKE ? ESCAPE '\\'. The signs % and _ stand for themselves: in a LIKE they mean
+    'anything', and a search for 100% found everything with 100 in it."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def genre_where(genre, col=""):
     """SQL for 'this album is of that genre'. A plain name may be a family (Metal) or a style (Doom Metal). A list is any of
     several exact picks: 'f:Metal' a family, 's:Metal/Doom Metal' one style inside it, 'x:none' no genre yet, 'x:guess' guessed
@@ -93,7 +100,7 @@ def genre_where(genre, col=""):
             elif k.startswith("s:"):
                 fam, _, st = k[2:].partition("/")
                 out.append(f"({col}family=? AND ('; ' || {col}styles || '; ') LIKE ? ESCAPE '\\')")
-                args += [fam, "%; " + st.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "; %"]
+                args += [fam, holds(f"; {st}; ")]
             elif k in src:
                 if k == "x:none":
                     out.append(f"{col}family=''")
@@ -102,7 +109,7 @@ def genre_where(genre, col=""):
         if fams:
             out.insert(0, f"{col}family IN ({','.join('?' * len(fams))})"); args = fams + args
         return "(" + (" OR ".join(out) or "0") + ")", args
-    return f"({col}family=? COLLATE NOCASE OR ('; ' || {col}styles || '; ') LIKE ?)", [genre, f"%; {genre}; %"]
+    return f"({col}family=? COLLATE NOCASE OR ('; ' || {col}styles || '; ') LIKE ? ESCAPE '\\')", [genre, holds(f"; {genre}; ")]
 
 
 class Database:
@@ -111,6 +118,13 @@ class Database:
         self._tx = False            # inside tx(): a transaction is open (always with the lock held)
         self.con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.con.row_factory = sqlite3.Row
+        try:
+            self._open()
+        except BaseException:
+            self.con.close()            # (Windows cannot remove a file that is still open)
+            raise
+
+    def _open(self):
         with self.lock:
             self.con.execute("PRAGMA journal_mode=WAL")
             self.con.execute("PRAGMA synchronous=NORMAL")
@@ -198,9 +212,16 @@ class Database:
         # a changed file gets re-measured: its loudness data is cleared. One that is only read again keeps it.
         same = "abs(tracks.mtime - excluded.mtime) <= 1 AND tracks.size = excluded.size"
         keep = ", ".join(f"{c}=CASE WHEN {same} THEN tracks.{c} ELSE {empty} END" for c, empty in (("lufs", "NULL"), ("peak", "NULL"), ("lra", "NULL"), ("hist", "NULL"), ("prof", "NULL"), ("scan_ver", "0")))
-        sql = (f"INSERT INTO tracks({cols}) VALUES({','.join('?' * len(TRACK_COLS))}) "
+        # A number that a track once had is never given to another one: the queue, its Undo and the session know tracks by it.
+        # (Left to itself, SQLite hands the highest number out again as soon as the track that had it is gone.)
+        free = "(SELECT MAX(COALESCE((SELECT MAX(id) FROM tracks), 0), COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key='top_id'), 0)) + 1)"
+        sql = (f"INSERT INTO tracks(id,{cols}) VALUES({free},{','.join('?' * len(TRACK_COLS))}) "
                f"ON CONFLICT(path) DO UPDATE SET {sets}, {keep}")
-        self.many(sql, [tuple(r.get(c) for c in TRACK_COLS) for r in rows])
+        with self.tx() as con:
+            # the loudness of an album is that of its songs: with another song in one's place it says nothing any more
+            con.executemany("UPDATE albums SET lufs=NULL, peak=NULL WHERE id=(SELECT album_id FROM tracks WHERE path=? AND (abs(mtime-?)>1 OR size<>?))",
+                            [(r.get("path"), r.get("mtime"), r.get("size")) for r in rows])
+            con.executemany(sql, [tuple(r.get(c) for c in TRACK_COLS) for r in rows])
 
     def delete_tracks(self, ids):
         ids = list(ids)
@@ -213,6 +234,8 @@ class Database:
         with self.tx() as con:              # a track never goes without its places in playlists going too, or the other way round
             if lost:
                 con.executemany("INSERT OR REPLACE INTO lost_hearts(key, at) VALUES(?,?)", [(heart_key(t), t["loved"]) for t in lost])
+            self.set_meta("top_id", max(con.execute("SELECT COALESCE(MAX(id), 0) FROM tracks").fetchone()[0], int(self.meta("top_id", 0) or 0)))       # (see upsert_tracks)
+            con.executemany("UPDATE albums SET lufs=NULL, peak=NULL WHERE id=(SELECT album_id FROM tracks WHERE id=?)", [(i,) for i in ids])
             con.executemany("DELETE FROM tracks WHERE id=?", [(i,) for i in ids])
             con.executemany("DELETE FROM playlist_items WHERE track_id=?", [(i,) for i in ids])
 
@@ -235,12 +258,13 @@ class Database:
         return len(back)
 
     def grouping_rows(self):
-        return self.q("SELECT id, path, dir, album, albumartist, artist, year, genre, duration, added, has_art FROM tracks")
+        return self.q("SELECT id, path, dir, album, albumartist, artist, year, genre, duration, added, has_art, discno, trackno FROM tracks")
 
     def replace_albums(self, groups):
         """groups: list of dict(key,title,artist,year,genre,dir,ntracks,duration,added,track_ids). Keeps ids, art and stats of albums whose key survives."""
         with self.lock:
             old = {r["key"]: r for r in self.q("SELECT * FROM albums")}
+            by_id = {r["id"]: r for r in old.values()}
             # An album whose tags were edited (new title or artist, so a new key) but which sits in the same folder is still the
             # same album: it keeps its id, and with it the fetched cover, play counts, heart and genre. Only when the folder
             # holds exactly one album that vanished and exactly one that is new, so two albums can never be mixed up.
@@ -253,9 +277,10 @@ class Database:
                 if g["key"] not in old:
                     arrived.setdefault(g["dir"], []).append(g)
             same = {gs[0]["key"]: vanished[d][0] for d, gs in arrived.items() if len(gs) == 1 and len(vanished.get(d, ())) == 1}
+            was = {r[0]: r[1] for r in self.con.execute("SELECT id, album_id FROM tracks")}
             self.con.execute("BEGIN")
             try:
-                keep = set()
+                keep, moved = set(), set()
                 for g in groups:
                     o = old.get(g["key"])
                     vals = (g["title"], g["artist"], sort_name(g["artist"]), g["year"], g["dir"], g["ntracks"], g["duration"], g["added"])
@@ -270,7 +295,20 @@ class Database:
                         aid = self.con.execute("INSERT INTO albums(title,artist,sort,year,dir,ntracks,duration,added,key,genre) VALUES(?,?,?,?,?,?,?,?,?,'')", vals + (g["key"],)).lastrowid
                     keep.add(aid)
                     g["id"] = aid
-                    self.con.executemany("UPDATE tracks SET album_id=? WHERE id=? AND (album_id IS NULL OR album_id<>?)", [(aid, t, aid) for t in g["track_ids"]])
+                    here = [t for t in g["track_ids"] if was.get(t) != aid]
+                    if here:
+                        self.con.executemany("UPDATE tracks SET album_id=? WHERE id=?", [(aid, t) for t in here])
+                        moved.update({aid}, (was.get(t) for t in here))
+                    came = {was.get(t) for t in g["track_ids"]} if o is None else ()
+                    if len(came) == 1 and came & by_id.keys():
+                        # until now a part of another album (another copy of it, say): the heart and the genre that one was given
+                        # were given to these songs as well, and they bring their own plays
+                        self.con.execute("UPDATE albums SET loved=?, play_count=(SELECT SUM(play_count) FROM tracks WHERE album_id=albums.id), last_played=(SELECT MAX(last_played) "
+                                         "FROM tracks WHERE album_id=albums.id) WHERE id=?", (by_id[min(came)]["loved"], aid))
+                        self.con.execute("INSERT OR IGNORE INTO album_genre(key, family, styles, src, updated) SELECT ?, family, styles, src, updated FROM album_genre WHERE key=?",
+                                         (g["key"], by_id[min(came)]["key"]))
+                # an album that songs came to or went from: its loudness is worked out anew from those it has now (loudness.sum_up)
+                self.con.executemany("UPDATE albums SET lufs=NULL, peak=NULL WHERE id=? AND lufs IS NOT NULL", [(a,) for a in moved if a])
                 for o in old.values():
                     if o["id"] not in keep:
                         self.con.execute("DELETE FROM albums WHERE id=?", (o["id"],))
@@ -314,13 +352,13 @@ class Database:
         if family is not None:
             where.append("family=?"); args.append(family)
         if style:
-            where.append("('; ' || styles || '; ') LIKE ?"); args.append(f"%; {style}; %")
+            where.append("('; ' || styles || '; ') LIKE ? ESCAPE '\\'"); args.append(holds(f"; {style}; "))
         if loved:
             where.append("loved IS NOT NULL")
         if source:
             where.append(f"gsrc IN ({','.join('?' * len(source))})"); args += list(source)
         if search:
-            where.append("(title LIKE ? OR artist LIKE ?)"); args += [f"%{search}%"] * 2
+            where.append("(title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\')"); args += [holds(search)] * 2
         if order in ("played", "recent"):
             where.append("play_count>0")
         sql = "SELECT * FROM albums" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY " + ALBUM_ORDERS.get(order, ALBUM_ORDERS["artist"])
@@ -342,7 +380,7 @@ class Database:
         order 'played' and 'recent' leave out artists never played. Each row carries 'cover': the album whose cover stands for the artist."""
         where, args, having, hargs = [], [], [], []
         if search:
-            where.append("a.artist LIKE ?"); args.append(f"%{search}%")
+            where.append("a.artist LIKE ? ESCAPE '\\'"); args.append(holds(search))
         if letter:
             where.append("letter(a.sort)=?"); args.append(letter)
         if names is not None:
@@ -434,8 +472,9 @@ class Database:
         return [out[i] for i in ids if i in out]
 
     def search_tracks(self, text, limit=300):
-        like = f"%{text}%"
-        return self.q(f"SELECT {TRACK_SELECT} FROM tracks WHERE title LIKE ? OR artist LIKE ? OR album LIKE ? ORDER BY artist COLLATE NOCASE, album, discno, trackno LIMIT ?", (like, like, like, limit))
+        like = holds(text)
+        return self.q(f"SELECT {TRACK_SELECT} FROM tracks WHERE title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\' "
+                      "ORDER BY artist COLLATE NOCASE, album, album_id, discno, trackno LIMIT ?", (like, like, like, limit))
 
     # ---- smart lists
     def smart_tracks(self, kind, n=100, genre=None, exclude_genre=None):
@@ -508,16 +547,19 @@ class Database:
         rows = []
         if first_ids:
             ids = ",".join(str(int(i)) for i in first_ids)
-            rows = self.q(f"SELECT id, path, album_id, duration FROM tracks WHERE scan_ver<? AND id IN ({ids})", (ver,))
+            rows = self.q(f"SELECT id, path, album_id, duration, mtime, size FROM tracks WHERE scan_ver<? AND id IN ({ids})", (ver,))
         if len(rows) < limit:
-            rows += self.q("SELECT id, path, album_id, duration FROM tracks WHERE scan_ver<? ORDER BY album_id, discno, trackno, id LIMIT ? OFFSET ?", (ver, limit, offset))
+            rows += self.q("SELECT id, path, album_id, duration, mtime, size FROM tracks WHERE scan_ver<? ORDER BY album_id, discno, trackno, id LIMIT ? OFFSET ?", (ver, limit, offset))
         return rows
 
     def loudness_left(self, ver):
         return self.val("SELECT COUNT(*) FROM tracks WHERE scan_ver<?", (ver,))
 
-    def set_loudness(self, tid, lufs, peak, lra, hist, prof, ver):
-        self.x("UPDATE tracks SET lufs=?, peak=?, lra=?, hist=?, prof=?, scan_ver=? WHERE id=?", (lufs, peak, lra, hist, prof, ver, tid))
+    def set_loudness(self, tid, lufs, peak, lra, hist, prof, ver, of=None):
+        """of: the track as it was when measuring it began (its mtime and size). A file that was replaced since, and found by a
+        library check in the meantime, is not taken for measured: False then, and nothing is written."""
+        same, args = (" AND mtime IS ? AND size IS ?", (of["mtime"], of["size"])) if of is not None and "size" in of else ("", ())
+        return self.x("UPDATE tracks SET lufs=?, peak=?, lra=?, hist=?, prof=?, scan_ver=? WHERE id=?" + same, (lufs, peak, lra, hist, prof, ver, tid) + args).rowcount > 0
 
     def set_profile(self, tid, prof, ver, was):
         """A profile that got its last point: only for a track that still has the measurement it was made from."""
@@ -529,6 +571,10 @@ class Database:
     def album_hists(self, aid):
         return self.q("SELECT id, lufs, peak, hist, scan_ver FROM tracks WHERE album_id=?", (aid,))
 
+    def albums_to_sum(self):
+        """Albums without a loudness of their own that have measured songs in them (see replace_albums)."""
+        return [r["id"] for r in self.q("SELECT DISTINCT a.id FROM albums a JOIN tracks t ON t.album_id=a.id WHERE a.lufs IS NULL AND t.scan_ver>0 AND t.lufs IS NOT NULL")]
+
     def set_album_loudness(self, aid, lufs, peak):
         self.x("UPDATE albums SET lufs=?, peak=? WHERE id=?", (lufs, peak, aid))
 
@@ -536,10 +582,14 @@ class Database:
         return self.q("SELECT lufs, peak FROM tracks WHERE scan_ver>0 AND lufs IS NOT NULL AND lufs>-70")
 
     # ---- art
-    def set_album_art(self, aid, src, path):
+    def set_album_art(self, aid, src, path, sig=None):
         """A cover's version is the moment it was set, in milliseconds: it names the small copies kept of that cover, and a
         counter that starts over could give a new album the copies of a removed one that had the same number."""
-        self.x("UPDATE albums SET art_src=?, art_path=?, art_ver=MAX(COALESCE(art_ver, 0) + 1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) WHERE id=?", (src, path, aid))
+        self.x("UPDATE albums SET art_src=?, art_path=?, art_sig=?, art_ver=MAX(COALESCE(art_ver, 0) + 1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) WHERE id=?", (src, path, sig, aid))
+
+    def note_album_art(self, aid, sig):
+        """The cover is the one it was. Only what its file looks like from outside is written down, for the next look at it."""
+        self.x("UPDATE albums SET art_sig=? WHERE id=?", (sig, aid))
 
     def set_artist_art(self, name, path):
         self.x("INSERT INTO artist_art(name,path,ver) VALUES(?,?,1) ON CONFLICT(name) DO UPDATE SET path=excluded.path, ver=ver+1", (name, path))

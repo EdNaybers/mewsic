@@ -65,12 +65,13 @@ FinishedLabel=Mewsic is installed. It asks for your music folder when it first s
 Name: "desktopicon"; Description: "Put a shortcut on the desktop"; Flags: unchecked
 
 [InstallDelete]
-; an update replaces the program as a whole, so that nothing of the version before stays behind (what Mewsic stores is elsewhere)
-Type: filesandordirs; Name: "{app}\app"
-Type: filesandordirs; Name: "{app}\bin"
-Type: filesandordirs; Name: "{app}\lib"
-Type: filesandordirs; Name: "{app}\share"
-Type: filesandordirs; Name: "{app}\etc"
+; an update replaces the program as a whole, so that nothing of the version before stays behind (what Mewsic stores is elsewhere).
+; Only where the folder is Mewsic's and nobody else's: folders of these names are common (see the code at the end)
+Type: filesandordirs; Name: "{app}\app"; Check: MayTidy
+Type: filesandordirs; Name: "{app}\bin"; Check: MayTidy
+Type: filesandordirs; Name: "{app}\lib"; Check: MayTidy
+Type: filesandordirs; Name: "{app}\share"; Check: MayTidy
+Type: filesandordirs; Name: "{app}\etc"; Check: MayTidy
 
 [Files]
 Source: "{#Bundle}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -174,3 +175,78 @@ Root: HKA; Subkey: "Software\Classes\Applications\Mewsic.exe\SupportedTypes"; Va
 Root: HKA; Subkey: "Software\Classes\.xspf"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.xspf\OpenWithProgids"; ValueType: string; ValueName: "Mewsic.Playlist"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Mewsic\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xspf"; ValueData: "Mewsic.Playlist"
+
+[Code]
+// Mewsic's folder is Mewsic's alone. It is not installed into a folder that holds other things: an update clears out bin, lib
+// and the like before it writes the new ones, and those could be somebody else's.
+var
+  Tidy: Boolean;
+
+// What is in a folder: 0 nothing, 1 Mewsic and nothing else, 2 Mewsic and other things beside it, 3 other things
+function Holds(Dir: String): Integer;
+var
+  F: TFindRec;
+  N: String;
+  Any, Other: Boolean;
+begin
+  Any := False;
+  Other := False;
+  if FindFirst(AddBackslash(Dir) + '*', F) then
+  begin
+    try
+      repeat
+        N := Lowercase(F.Name);
+        if (N <> '.') and (N <> '..') and (N <> 'desktop.ini') and (N <> 'thumbs.db') then
+        begin
+          Any := True;
+          if (Pos('|' + N + '|', '|app|bin|lib|share|etc|data|mewsic.exe|mewsic-console.exe|') = 0) and (Pos('unins', N) <> 1) then
+            Other := True;
+        end;
+      until not FindNext(F);
+    finally
+      FindClose(F);
+    end;
+  end;
+  if not Any then
+    Result := 0
+  else if not FileExists(AddBackslash(Dir) + 'Mewsic.exe') then
+    Result := 3
+  else if Other then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function NotThere(Dir: String): String;
+begin
+  Result := 'There are other files in ' + Dir + '.' + #13#10 + #13#10 + 'Mewsic needs a folder of its own. Please choose another one, or a new folder in this one.';
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpSelectDir) and not WizardSilent and (Holds(WizardDirValue) = 3) then
+  begin
+    MsgBox(NotThere(WizardDirValue), mbError, MB_OK);
+    Result := False;
+  end;
+end;
+
+// The same once more for whoever installs without the window (/SILENT, /DIR=...): it ends here, and nothing has been written
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if Holds(WizardDirValue) = 3 then
+    Result := NotThere(WizardDirValue);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    Tidy := Holds(ExpandConstant('{app}')) = 1;       // looked at once, before the first of them is cleared out
+end;
+
+function MayTidy: Boolean;
+begin
+  Result := Tidy;
+end;

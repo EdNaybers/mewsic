@@ -2,7 +2,7 @@
 
 ## 2.4.2 (December 31, 2026)
 
-One new theme. Apart from that, the program was read through from end to end, for what it costs and for what was left lying about.
+One new theme. Apart from that, the program was read through from end to end, twice and by different eyes: for what it costs, for what was left lying about, and for what could go wrong.
 
 ### New
 
@@ -16,9 +16,41 @@ One new theme. Apart from that, the program was read through from end to end, fo
 
 ### Mended
 
-- Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.
-- A damaged session file could keep Mewsic from starting. Now it starts with an empty queue.
+Your library:
+
+- **A song that does not answer is not a song that is gone.** A file its drive cannot read for a moment, or a linked folder whose drive is not connected, stays in the library and in its playlists. It used to be taken for deleted.
+- **"Forget missing tracks" drops what it has shown, and nothing else.** What goes missing while the question is on the screen waits for the next check.
+- **Two copies of an album are two albums**: an old edition and a new one, or the same album twice. They used to be one, in which every song played twice. An album whose songs lie in several folders stays one.
+- A cover that was replaced by another under the same name shows up, and Copycat takes its colors from it, even while the album plays.
+- The loudness of an album follows when a song in it is replaced, removed or added.
+- Taking the last music folder off the list empties the library, as the question has always said. It now says what goes with it.
+- A search for % or _ finds those signs, not everything.
+
+The queue:
+
+- The song that plays counts as played when you start another album in the middle of it, if enough of it was heard.
+- Play on an empty list no longer clears the queue.
+- With Repeat one on, a song that cannot be played is passed over, not tried again and again.
+- An error that comes late no longer stops the song that was started since.
+- A song that has left the library drops out of the saved queue, and the rest stays. Whatever is wrong with the saved queue, Mewsic starts.
+
+The sound:
+
+- **The tone controls make room first.** A band raised while music plays could distort the loudest notes for half a second. Now the music goes down before the band goes up.
+- Where another program has set the sound system's sample rate meanwhile, Mewsic leaves it alone.
+
+Files:
+
+- A playlist saved over an older one takes its place only when it is complete, and it cannot take the place of a song.
+- A backup that Mewsic could not open afterwards is refused before anything is replaced. The newest backup is never the one that is thinned out. A # or % in the name of a folder is no trouble any more.
+- Windows: opening a playlist cannot make Mewsic call computers that the playlist names. The installer does not install into a folder that holds other things.
 - An answer from the internet that is absurdly large is refused.
+
+To look at:
+
+- Scrollbars can be seen in every theme.
+- The first start asks about covers and lyrics one by one, and says that the length of a song goes along to the lyrics service.
+- Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.
 - In the light themes, the heart on a cover was dark on a dark spot. Now it can be seen.
 
 ### Tidier
@@ -49,7 +81,7 @@ Themes that take their colors from the cover, no more notices that push the wind
 
 Four themes that take their colors from the cover.
 
-- **Copycat Prowl, Pounce, Calico and Tabby**, at the top of the palette button's list under "From the cover". They have no colors of their own: they take them from the cover of the album that plays, and change when the album does.
+- **Copycat Prowl, Pounce, Calico and Tabby**, at the top of the palette button's list under "From the cover". They take their colors from the cover of the album that plays, and change when the album does. Where a cover has too few, a metal or a night blue of their own fills in.
 - **Prowl and Pounce: one color.** The cover's main color tints the ground, more so the more of the cover has it. Whatever is marked is in it, and so are the play button and the sliders. The second accent is a quiet silver. Prowl is as deep as the hand-made dark themes, Pounce a shade lighter.
 - **Calico and Tabby: two colors, on every cover.** The ground is in one color and everything that is highlighted is in another: what is marked, the hearts, the play button, the sliders, the switches and the headings. Calico is the deep one, Tabby the lighter.
   - A cover with two clear colors gives those two: the main one in the ground, the second in the highlights. A green painting with magenta in it gives a green window with magenta highlights.
@@ -57,7 +89,7 @@ Four themes that take their colors from the cover.
   - An orange, golden or yellow cover keeps its color in the highlights, where it is light enough to be itself, and the ground under it is a night blue.
   - A cover without color gives charcoal and gold.
 - **Black counts on red covers.** A cover in red and black, a fifth of it or more black and no other clear color in it, gives a black window with red in it, in all four. (By color alone it came out wine red, which is not what one sees on such a cover.) Red highlights are a clear red there, not a pink.
-  - They never repeat Prowl and Pounce. Tried for 16,994 covers with one color, two and none: every time, either the highlights or the ground are plainly another color than in the one-color theme.
+  - They do not repeat Prowl and Pounce, except on those red and black covers. Tried for 16,994 covers with one color, two and none: every other time, either the highlights or the ground are plainly another color than in the one-color theme.
 - **Which color is the main one.** The one that most of the cover has, where a lively pixel counts for more than a faint one. Brown, tan, beige, skin and the cast of an old photograph count only as far as they are stronger than those usually are, so they do not outvote a clear color beside them. A second color has to be a good way round the color circle from the first (red beside orange is one color), on a fiftieth of the cover or more, and not next to nothing beside the first.
 - **No mud.** Orange, yellow and yellow-green are themselves only when they are light: dark, they are brown, olive and khaki. So the ground never takes those hues. In Prowl and Pounce it stays next to charcoal for orange and yellow, leans to pine green for yellow-green, and to wine red for red and orange-red (a dark red with orange in it is brown). The color goes where it is light enough to carry it: amber, gold and lime in what is marked, a golden or leaf green play button. A yellow cover gives gold, never green. A red that is not strong gives a copper button, not a rust one.
 - **Always dark.** How deep the ground is never depends on the cover: a white cover gives the same depth as a black one. None of the four comes near a light theme.

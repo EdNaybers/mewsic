@@ -1,4 +1,5 @@
-"""Looks artists up at MusicBrainz to learn their genres. Runs only when asked for on the Genres page.
+"""Looks artists up at MusicBrainz to learn their genres. Runs when asked for on the Genres page, and, for whoever has switched
+that on there, ten artists at a time while Mewsic is open.
 
 Per artist, two requests, never more than one a second (MusicBrainz's rule):
   1. a search for the artist by name;

@@ -1,7 +1,7 @@
 """What differs between Linux and Windows, kept in one place. The rest of Mewsic asks here and is the same program on both.
 
 Nothing in here needs GTK, so the helpers and the tests can use it as well."""
-import os, sys, time, subprocess
+import os, shutil, sys, time, subprocess
 
 WIN = os.name == "nt"
 SYSTEM = "Windows" if WIN else "Linux"
@@ -44,6 +44,15 @@ def inside(path, folder):
     return a == b or a.startswith(b.rstrip(os.sep) + os.sep)
 
 
+def other_computer(path):
+    """Windows: the name of the computer whose shared folder this path is in (\\\\name\\folder), or "". Merely asking whether such
+    a file is there calls that computer, and signs in to it."""
+    p = os.path.normpath(path).replace("/", "\\") if WIN else ""
+    if p[:4] in ("\\\\?\\", "\\\\.\\"):                 # (the long way of writing a path: \\?\UNC\name\folder, and \\?\C:\folder on this one)
+        p = "\\\\" + p[8:] if p[4:8].upper() == "UNC\\" else ""
+    return p[2:].split("\\")[0].casefold() if p.startswith("\\\\") else ""
+
+
 def short_home(path):
     """A path as people write it: ~ for the home folder on Linux, the full path on Windows."""
     home = os.path.expanduser("~")
@@ -66,6 +75,23 @@ def replace(src, dst):
             if i == 39:
                 raise
             time.sleep(0.025 + 0.005 * i)
+
+
+def write_whole(path, text):
+    """Write a file so that it is either all there or was not touched: beside its place first, and then into it."""
+    tmp = os.path.join(os.path.dirname(path), f".mewsic-{os.getpid()}.part")
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        if os.path.exists(path):
+            shutil.copymode(path, tmp)
+        replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ---------------------------------------------------------------- other programs

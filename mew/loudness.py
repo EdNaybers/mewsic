@@ -320,6 +320,20 @@ def plan(db, track, mode, target, prevent_clip, dynamics, as_album, room=0.0):
     return {"gain_db": round(g, 2), "lift": lift, "note": note, "limited": limited, "open_end": open_end}
 
 
+def sum_album(db, aid):
+    """The loudness of an album, from what is measured of its songs."""
+    with db.lock:                                # (so that of two that do this at once, the later one has seen the later songs)
+        al = album_loudness(db.album_hists(aid))
+        if al:
+            db.set_album_loudness(aid, al[0], al[1])
+
+
+def sum_up(db):
+    """After a library check: the albums that songs came to, went from or changed in."""
+    for aid in db.albums_to_sum():
+        sum_album(db, aid)
+
+
 # ---------------------------------------------------------------- background scan
 class LoudnessScanner:
     """Measures unmeasured tracks on low-priority worker threads. progress(done, left) and measured(track_id) are called from
@@ -440,7 +454,7 @@ class LoudnessScanner:
                     return {"id": tid["id"], "path": tid["path"], "album_id": None, "duration": tid.get("duration"), "outside": tid}, "all", tid
                 if tid in self.claimed:
                     continue
-                r = self.db.q1("SELECT id, path, album_id, duration, scan_ver, prof FROM tracks WHERE id=? AND scan_ver<?", (tid, FULL_VER))
+                r = self.db.q1("SELECT id, path, album_id, duration, mtime, size, scan_ver, prof FROM tracks WHERE id=? AND scan_ver<?", (tid, FULL_VER))
                 if not r or tid in self.no_end:
                     continue
                 if r["scan_ver"] >= SCAN_VER and not (r["prof"] and can_pad()):
@@ -501,10 +515,17 @@ class LoudnessScanner:
                     self._alive -= 1
 
     def _album(self, r):
-        if r.get("album_id"):
-            al = album_loudness(self.db.album_hists(r["album_id"]))
-            if al:
-                self.db.set_album_loudness(r["album_id"], al[0], al[1])
+        """The album this song is in now: a library check may have sorted it into another one while it was measured."""
+        aid = self.db.val("SELECT album_id FROM tracks WHERE id=?", (r["id"],))
+        if aid:
+            sum_album(self.db, aid)
+
+    def _other(self, r):
+        """The file was replaced while it was being measured, and a library check has seen the new one. What was found out is
+        about the old one and is dropped; the new one is next."""
+        with self.lock:
+            self.urgent.append(r["id"])
+        return True
 
     def _all(self, r):
         """Measures one track from beginning to end and files the result. False: stopped before it was done."""
@@ -515,7 +536,8 @@ class LoudnessScanner:
         if r.get("outside") is not None:
             r["outside"].update({k: res[k] for k in ("lufs", "peak", "lra", "prof")} if res else {}, scan_ver=res["ver"] if res else SCAN_VER)
         elif res:
-            self.db.set_loudness(r["id"], res["lufs"], res["peak"], res["lra"], res["hist"], res["prof"], res["ver"])
+            if not self.db.set_loudness(r["id"], res["lufs"], res["peak"], res["lra"], res["hist"], res["prof"], res["ver"], of=r):
+                return self._other(r)
         elif not there or not os.path.exists(r["path"]):
             # Not there right now: a drive that is not connected, or one that went away halfway. That says nothing about the
             # music, so nothing is written down (it would stand as "unreadable" for good) and the next run tries again.
@@ -524,7 +546,8 @@ class LoudnessScanner:
             return True
         else:
             self.failed += 1
-            self.db.set_loudness(r["id"], None, None, None, None, None, SCAN_VER)
+            if not self.db.set_loudness(r["id"], None, None, None, None, None, SCAN_VER, of=r):
+                return self._other(r)
         self._album(r)
         with self.lock:
             self.done_count += 1
@@ -555,8 +578,8 @@ class LoudnessScanner:
                 with self.lock:
                     self.no_end.add(r["id"])    # stays as it is: the lift keeps treating its end as if it were the loudest moment
                 return True
-            self.db.set_loudness(r["id"], res["lufs"], res["peak"], res["lra"], res["hist"], res["prof"], res["ver"])
-            self._album(r)
+            if self.db.set_loudness(r["id"], res["lufs"], res["peak"], res["lra"], res["hist"], res["prof"], res["ver"], of=r):
+                self._album(r)
         try:
             self.measured(r["id"])
         except Exception as e:

@@ -65,6 +65,7 @@ class ForcedRate:
         self.note, self.cmd = note, list(cmd or self.CMD)
         self.ours = 0                 # the rate of ours that is in force (0: none)
         self.before = 0               # what our first one took the place of
+        self.theirs = 0               # the rate somebody else has asked for while ours was in force (0: none)
         self.asked = 0                # the newest request
         self._gen = self._done = 0
         self._recover = False
@@ -148,8 +149,16 @@ class ForcedRate:
         if want == self.ours:
             return
         if want:
+            now = self.read()
+            if self.ours and now is not None and now != self.ours:      # somebody else has asked for a rate since: theirs counts
+                self.ours = self.before = 0
+                self._noted(None)
+                self.theirs = now
+            if now and now == self.theirs:                              # ... for as long as they want it
+                return
+            self.theirs = 0
             if not self.ours:
-                self.before = self.read() or 0
+                self.before = now or 0
             self._noted({"set": want, "before": self.before})
             _run(self.cmd + [str(want)])
             self.ours = want
@@ -352,7 +361,7 @@ class Player(GObject.GObject):
         self.cout.set_property("dithering", 2)  # TPDF dither if a conversion ever has to reduce bit depth
         # the tone controls stand in the path only while they are switched on: off, the sound does not pass through them
         self.eq = Gst.ElementFactory.make("equalizer-10bands", "eq") if tone.on(self.settings) else None
-        self._set_bands()
+        self.set_bands(tone.bands(self.settings))
         path = [e for e in (self.cin, self.fmt, self.gain, self.eq, self.spec, self.cout, self.sink) if e is not None]
         for e in path:
             b.add(e)
@@ -401,18 +410,24 @@ class Player(GObject.GObject):
         else:
             self._release_rate()
 
-    def _set_bands(self):
+    def set_bands(self, bands):
+        """The tone controls as they are to sound from now on (heard at once). Core._tone_moved says when."""
+        self.bands_set = list(bands)
         if self.eq is not None:
-            for i, x in enumerate(tone.bands(self.settings)):
+            for i, x in enumerate(bands):
                 self.eq.set_property(f"band{i}", x)
+            if self.state == "paused":
+                self._settle()              # nothing plays, so nothing is turned down little by little either
 
-    def tone_changed(self):
-        """The tone controls were switched on or off (the path of the sound is laid anew, at the same spot of the track) or
-        moved (heard at once)."""
-        if tone.on(self.settings) != (self.eq is not None):
-            self.rebuild_output()
-        else:
-            self._set_bands()
+    def tone_switch(self, plan=None):
+        """Were the tone controls switched on or off? Then the path of the sound is laid anew, at the same spot of the track,
+        which starts at the level it has in `plan`: the one that leaves the room they need."""
+        if tone.on(self.settings) == (self.eq is not None):
+            return False
+        if plan and self.current and plan.get("track", {}).get("id") == self.current.get("track", {}).get("id"):
+            self.current.update(gain_db=plan.get("gain_db"), lift=plan.get("lift"), note=plan.get("note"))
+        self.rebuild_output()
+        return True
 
     def _apply_float_path(self):
         self._sf = None
@@ -450,7 +465,8 @@ class Player(GObject.GObject):
         return pts[-1][1]
 
     def update_gain(self, plan, ramp=0.4):
-        """Re-apply the gain plan of the playing track (settings changed, or its loudness just got measured), with a short ramp.
+        """Re-apply the gain plan of the playing track (settings changed, or its loudness just got measured), with a short ramp
+        (0: at once, for a track that is paused).
         The ramp lies over the new plan only while it lasts. After it, and at once when the listener jumps to another place,
         the plan itself is in place, so that what lies before this spot plays at its own level too, not at the level from
         before the change."""
@@ -463,6 +479,9 @@ class Player(GObject.GObject):
                 return                  # the curve in place is the next track's already (a hand-over is under way)
             now = self.gain_at(pos)
             new = self._plan_points(self.current)
+            if ramp <= 0:
+                self._set_curve(new); self._pure = None
+                return
             self._curve = new
             target = self.gain_at(pos + ramp)
             self._set_curve([(pos, now), (pos + ramp, target)] + [(t, g) for t, g in new if t > pos + ramp])
@@ -639,6 +658,13 @@ class Player(GObject.GObject):
         self.emit("error", message, plan)
         return False
 
+    def _refuse(self, lack, plan):
+        """What play() says about a file that nothing here can read, a moment later: and only if this is still the track that
+        was asked for, not when another one has been started since, or all was stopped."""
+        with self._lock:
+            still = bool(self._pending) and self._pending[0] is plan
+        return self._fail(lack, plan) if still else False
+
     def _guarded(self, state, limit=2.0):
         """Take the pipeline down on a thread of its own and wait for that no longer than `limit` seconds. True: it is down.
         After a failure GStreamer (1.24) can lock up in there for good: the tear-down waits for the thread that carries the
@@ -765,7 +791,7 @@ class Player(GObject.GObject):
         self._wave.clear(); self._lack = None
         lack = lacking(plan)
         if lack:
-            GLib.idle_add(self._fail, lack, plan)
+            GLib.idle_add(self._refuse, lack, plan)
             return
         rate = self._want_rate(plan)
         if rate and rate != self.rate.asked:     # a fresh start: switch the sound system first, so the opening notes are not caught in the switch

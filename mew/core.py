@@ -251,6 +251,8 @@ class Core(GObject.GObject):
                     order.insert(random.randint(p + 1, len(order)), q)
         gone = self.cur is not None and self.cur not in items         # what plays is itself being taken out again
         nxt = self._next_qids(self.cur, 1, skip=added) if gone else []
+        if gone:
+            self._credit_current()
         if u["mode"] and on != u["shuffle"]:
             self.settings.set("shuffle", u["shuffle"])
         self.items, self.order = [pool[q] for q in items], order
@@ -274,6 +276,7 @@ class Core(GObject.GObject):
 
     def set_queue(self, tracks, start=0, play=True, start_at=0.0, source="", fresh=True):
         """fresh: something new is started, and the edits of the queue before it can no longer be taken back."""
+        self._credit_current()          # (while it is still known what has been playing)
         if fresh:
             self._undo.clear()
         self.source, self.started = source, self.started + 1
@@ -324,6 +327,8 @@ class Core(GObject.GObject):
         self._keep_for_undo(f"the removal of {out[0]}" if len(out) == 1 else f"the removal of {len(out):,} tracks")
         was_current = self.cur in qids
         nxt = self._next_qids(self.cur, 1, skip=qids) if was_current else []
+        if was_current:
+            self._credit_current()
         self.items = [i for i in self.items if i["qid"] not in qids]
         self.order = [q for q in self.order if q not in qids]
         if was_current:
@@ -976,7 +981,7 @@ class Core(GObject.GObject):
         self.notify(f"Could not play {name}: {message}{hint}", "warn")
         self._errors += 1
         base = (plan or {}).get("qid", self.cur)
-        nxt = self._next_qids(base, 1)
+        nxt = self._next_qids(base, 1, skip={base})         # (with Repeat one as well: on to the next, not this one again)
         if nxt and self._errors < 4:
             self.play_qid(nxt[0])
 
@@ -1017,8 +1022,9 @@ class Core(GObject.GObject):
             self.db.set_meta("library_dirs", value)         # see _settings_check
         if key in ("tone_on", "tone_bands"):
             if key == "tone_on" or self.settings.get("tone_on"):
-                self.player.tone_changed()
-        if key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics", "tone_on", "tone_bands"):
+                self._tone_moved()
+                self.refresh_upcoming()
+        elif key in ("leveling_mode", "leveling_target", "leveling_prevent_clip", "dynamics"):
             self.player.set_float_path(self.settings.get("leveling_mode") != "off")
             it = self.current()
             if it and self.player.state in ("playing", "paused"):
@@ -1038,6 +1044,35 @@ class Core(GObject.GObject):
             self.player._release_rate()
         elif key in ("repeat", "endless"):
             self.refresh_upcoming(); self._fill_endless()
+
+    def _tone_moved(self):
+        """The tone controls were switched on or off, or moved. What they add needs room, and the room has to be there first,
+        or the loudest notes are cut off for as long as it takes: so the track goes down (within an eighth of a second), and
+        then the band goes up. The other way round, the band goes down first. While a slider is being drawn, one such step
+        follows the other, each with what the sliders say by then."""
+        p, it = self.player, self.current()
+        plan = self.make_plan(it) if it and p.state in ("playing", "paused") else None
+        if p.tone_switch(plan):
+            return self.emit("gain", p.current) if plan else None
+        if self._toning:
+            return                          # the step that is under way looks at the sliders again when it is through
+        want = tone.bands(self.settings)
+        first = plan is not None and p.state == "playing" and tone.boost(want) > tone.boost(p.bands_set)
+        if not first:
+            p.set_bands(want)
+        if plan:
+            p.update_gain(plan, ramp=(0.12 if first else 0.3) if p.state == "playing" else 0)
+            self.emit("gain", p.current)
+        if first:
+            def then():
+                self._toning = 0
+                p.set_bands(want)
+                if tone.bands(self.settings) != want and self.settings.get("tone_on"):
+                    self._tone_moved()
+                return False
+            self._toning = GLib.timeout_add(170, then)
+
+    _toning = 0             # the timer of a step of the tone controls that is under way
 
     def set_output(self, mode, device, label=""):
         """Switch the sound output (one rebuild of the audio path; playback carries on at the same spot). label: the device's
@@ -1068,13 +1103,15 @@ class Core(GObject.GObject):
         return kind in ("random_albums", "newest_albums")
 
     def play_tracks(self, tracks, start=0, source=""):
+        if not tracks:                  # (an empty list in the queue's place would take away what is in it)
+            return self.notify("There is nothing in this list to play.", "info", line=True)
         if self.settings.get("shuffle") and self.by_album(source):
             self.settings.set("shuffle", False)          # as with the Random albums button: whole albums in order is the point of such a list
             self.notify("Shuffle is switched off: this list is whole albums, each in track order.", "info")
         self.set_queue(list(tracks), start=start, source=source)
 
     def play_album(self, aid, start=0):
-        self.set_queue(self.db.album_tracks(aid), start=start)
+        self.play_tracks(self.db.album_tracks(aid), start=start)
 
     def queue_album(self, aid, next_up=False):
         a = self.db.album(aid)
@@ -1356,10 +1393,21 @@ class Core(GObject.GObject):
         return self.db.tracks_by_ids(self.db.playlist_track_ids(pid))
 
     def export_m3u(self, tracks, path):
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("#EXTM3U\n")
+        """Saves a list as a playlist file. The file is complete before it takes the place of one that is there already, and
+        the only kind of file whose place it takes is a playlist."""
+        real = os.path.realpath(path)               # (a link stays one: what it leads to is written)
+        if os.path.exists(real) and not (os.path.isfile(real) and {os.path.splitext(x)[1].lower() for x in (path, real)} <= {".m3u", ".m3u8"}):
+            return self.notify(f"{os.path.basename(path)} is there already and is not a playlist file (.m3u8 or .m3u), so it was left alone. Choose another name.", "warn", line=True)
+        try:
+            lines = ["#EXTM3U"]
             for t in tracks:
-                f.write(f"#EXTINF:{int(t.get('duration') or 0)},{t.get('artist', '')} - {t.get('title', '')}\n{t['path']}\n")
+                p = t["path"]
+                if p != p.strip() or len(p.splitlines()) != 1:      # a line break in the name of a file, or a space at its end: as an address
+                    p = Gst.filename_to_uri(p)
+                lines += [f"#EXTINF:{int(t.get('duration') or 0)},{t.get('artist', '')} - {t.get('title', '')}", p]
+            plat.write_whole(real, "\n".join(lines) + "\n")
+        except Exception as e:
+            return self.notify(f"The playlist could not be saved to {path}: {getattr(e, 'strerror', None) or e}. " + ("What was there is as it was." if os.path.exists(real) else "Nothing was written."), "warn", line=True)
         self.notify(f"Playlist saved to {path}", "ok")
 
     # ------------------------------------------------------------ files from outside, playlist files
@@ -1390,7 +1438,7 @@ class Core(GObject.GObject):
                 res["tracks"] = opened.in_order(self._tracks_for(files, tell))
                 if play or on_lists is None:
                     from . import plfiles
-                    finder = plfiles.Matcher(self.db)
+                    finder = plfiles.Matcher(self.db, self.settings.get("library_dirs") or [])
                     for l in lists:
                         try:
                             m = plfiles.match(self.db, l, finder)
@@ -1509,7 +1557,7 @@ class Core(GObject.GObject):
         def work():
             from . import plfiles
             good, bad = [], []
-            finder = plfiles.Matcher(self.db)
+            finder = plfiles.Matcher(self.db, self.settings.get("library_dirs") or [])
             for p in paths:
                 try:
                     good.append(plfiles.match(self.db, p, finder))
@@ -1539,12 +1587,21 @@ class Core(GObject.GObject):
         threading.Thread(target=work, daemon=True, name="playlist-import").start()
 
     # ------------------------------------------------------------ scans
-    def rescan(self, quiet=False, forget_missing=False):
+    def leave_library(self):
+        """The last music folder was taken off the list, and the user has agreed that its tracks leave the library."""
+        if self.scanner.running:            # with the folder it was started with: it stops, and then it is this one's turn
+            self.scanner.stop.set()
+            GLib.timeout_add(200, lambda: self.leave_library() and False)
+        elif not self.settings.get("library_dirs") and self.db.val("SELECT 1 FROM tracks LIMIT 1"):       # (no folder was added in the meantime)
+            self.rescan(forget={p: v[0] for p, v in self.db.existing_files().items()})
+
+    def rescan(self, quiet=False, forget=None):
+        """forget: {path: id} of the tracks without a file that the user was shown and agreed to drop (see Scanner.start)."""
         dirs = self.settings.get("library_dirs") or []
-        if not dirs:
+        if not dirs and not forget:         # (never taken for "everything is gone": the setting may have been lost)
             return self.notify("No music folder set yet. Open Settings and add one.", "warn", line=True)
         if self.scanner.running:
-            if forget_missing:      # said, because the user has just agreed to something that now does not happen
+            if forget:              # said, because the user has just agreed to something that now does not happen
                 self.notify("The library is being checked right now. Press Forget missing tracks again when that has finished.", "info", line=True)
             return
         def done(s):
@@ -1574,20 +1631,23 @@ class Core(GObject.GObject):
                         if not quiet or s["closed"] != self.db.meta("closed_told", []):          # said once, not at every start
                             self.db.set_meta("closed_told", s["closed"])
                             one = s["unread"] == 1
-                            self.notify((f"The folder {s['closed'][0]}" if one else f"{s['unread']} folders, {s['closed'][0]} among them,") +
-                                        f" could not be opened during the library check, so the tracks in {'it' if one else 'them'} were left as they are.", "warn")
+                            self.notify((s["closed"][0] if one else f"{s['unread']} files or folders, {s['closed'][0]} among them,") +
+                                        f" could not be read during the library check, so what the library has from {'there' if one else 'them'} was left as it is.", "warn")
                     elif self.db.meta("closed_told", []):
                         self.db.set_meta("closed_told", [])
                 if s.get("unchanged"):
                     self.start_loudness()
                     return False             # nothing moved: no need to rebuild every page
+                now = {t["id"]: t for t in self.db.tracks_by_ids([i["t"]["id"] for i in self.items])}
+                for i in self.items:         # the queue knows its tracks as they are now: another title, another album
+                    i["t"] = now.get(i["t"]["id"], i["t"])
                 self.emit("library")
                 self.start_loudness()
                 return False
             GLib.idle_add(fin)
         if not quiet:
             self.notify("Checking your music folders...", "busy", key="scan")
-        self.scanner.start(dirs, progress=(lambda t: GLib.idle_add(self.notify, t, "busy", (), "scan")) if not quiet else None, done=done, force=forget_missing)
+        self.scanner.start(dirs, progress=(lambda t: GLib.idle_add(self.notify, t, "busy", (), "scan")) if not quiet else None, done=done, forget=forget)
 
     def start_loudness(self):
         """Measure what has not been measured. Only leveling uses the results, so while that is off nothing is read for it."""
@@ -1613,17 +1673,19 @@ class Core(GObject.GObject):
     def save_session(self, position_only=False):
         """The queue goes to session.json when it changes; the spot in it goes to position.json every few seconds."""
         try:
-            idx = {i["qid"]: n for n, i in enumerate(self.items)}
             if not position_only or not os.path.exists(config.data_path("session.json")):
+                idx = {i["qid"]: n for n, i in enumerate(self.items)}
+                mark = time.time_ns()           # in both files: a spot belongs to the queue it was written with, and to no other
                 outside = {i["t"]["id"]: {k: v for k, v in i["t"].items() if k != "prof"} | {"lufs": None, "peak": None, "scan_ver": 0} for i in self.items if i["t"].get("outside")}
-                data = {"ids": [i["t"]["id"] for i in self.items], "order": [idx[q] for q in self.order if q in idx]}
+                data = {"ids": [i["t"]["id"] for i in self.items], "order": [idx[q] for q in self.order if q in idx], "of": mark}
                 if self.source:
                     data["source"], data["auto"] = self.source, [n for n, i in enumerate(self.items) if i.get("auto")]
                 if outside:
                     used = {t["album_id"] for t in outside.values()}
                     data["outside"] = list(outside.values()); data["albums"] = [a for k, a in self.outside_albums.items() if k in used]
                 self._write_json("session.json", data)
-            self._write_json("position.json", {"cur": idx.get(self.cur, -1), "n": len(self.items),
+                self._session_id = mark
+            self._write_json("position.json", {"cur": self.index_of(self.cur), "n": len(self.items), "of": self._session_id,
                                                "pos": self.player.position() if self.player.state != "stopped" else self.resume_pos})
         except Exception as e:
             print("session:", e)
@@ -1634,40 +1696,54 @@ class Core(GObject.GObject):
             json.dump(data, f)
         plat.replace(p + ".tmp", p)
 
+    _session_id = None
+
     def _load_session(self):
+        """The queue as it was when Mewsic closed. Whatever is wrong with the two files, Mewsic starts: nothing of them is
+        taken over before all of it has been looked at."""
         try:
             with open(config.data_path("session.json"), encoding="utf-8") as f:
                 data = json.load(f)
-            ids = data.get("ids") or []
-            out = {t["id"]: t for t in data.get("outside") or [] if isinstance(t, dict) and t.get("path")}
-            opened.after(out)
-            self.outside_albums.update({a["id"]: a for a in data.get("albums") or []})
+            number = lambda x: isinstance(x, int) and not isinstance(x, bool) and abs(x) < 2 ** 63
+            ids = [i if number(i) else 0 for i in data.get("ids") or []]
+            out = {t["id"]: t for t in data.get("outside") or [] if isinstance(t, dict) and number(t.get("id")) and t["id"] < 0 and isinstance(t.get("path"), str)}
+            albums = {a["id"]: a for a in data.get("albums") or [] if isinstance(a, dict) and a.get("id")}
+            files = {}
             for k, t in out.items():
                 mine = opened.library_track(self.db, t["path"], self.settings.get("library_dirs") or [])        # its folder was added to the library since
-                if mine:
-                    out[k] = mine
-                else:
-                    self._outside[t["path"]] = t
+                files[k] = mine or t
             by = {t["id"]: t for t in self.db.tracks_by_ids([i for i in ids if i > 0])}
-            tracks = [out.get(i) if i < 0 else by.get(i) for i in ids]
-            tracks = [t for t in tracks if t]
-            if len(tracks) != len(data.get("ids") or []):
-                return  # the library changed underneath: start clean rather than guess
-            self.items = self._wrap(tracks)
-            self.source = str(data.get("source") or "")
-            for n in data.get("auto") or []:
-                if 0 <= n < len(self.items):
-                    self.items[n]["auto"] = True
-            order = data.get("order") or []
-            self.order = [self.items[i]["qid"] for i in order if 0 <= i < len(self.items)] if len(order) == len(self.items) else [i["qid"] for i in self.items]
+            # A track that has left the library since leaves its place in the queue empty. (No other one can have its number.)
+            there = [(n, t) for n, t in ((n, files.get(i) if i < 0 else by.get(i)) for n, i in enumerate(ids)) if t]
+            items = self._wrap([t for _n, t in there])
+            at = {n: i for (n, _t), i in zip(there, items)}
+            auto, order = data.get("auto") or [], data.get("order") or []
+            if not isinstance(order, list) or not all(number(n) for n in order) or sorted(order) != list(range(len(ids))):
+                order = range(len(ids))
+            order = [at[n]["qid"] for n in order if n in at]
+            auto = [at[n] for n in auto if number(n) and n in at]
+            source, mark = str(data.get("source") or ""), data.get("of")
+        except FileNotFoundError:
+            return
+        except Exception as e:
+            return print("session, the queue:", type(e).__name__, e)
+        opened.after(out)
+        self.outside_albums.update(albums)
+        self._outside.update({t["path"]: t for t in files.values() if t.get("outside")})
+        self.items, self.order, self.source, self._session_id = items, order, source, mark
+        for i in auto:
+            i["auto"] = True
+        try:
             with open(config.data_path("position.json"), encoding="utf-8") as f:
                 pos = json.load(f)
-            c = pos.get("cur", -1) if pos.get("n") == len(self.items) else -1
-            if 0 <= c < len(self.items):
-                self.cur = self.items[c]["qid"]
-                self.resume_pos = float(pos.get("pos") or 0)
-        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+            here = at.get(pos["cur"]) if pos.get("n") == len(ids) and pos.get("of") == mark and number(pos["cur"]) else None
+            sec = float(pos.get("pos") or 0)
+            if here is not None:
+                self.cur, self.resume_pos = here["qid"], sec if 0 <= sec < 1e7 else 0.0
+        except FileNotFoundError:
             pass
+        except Exception as e:
+            print("session, the spot in it:", type(e).__name__, e)
 
     def shutdown(self):
         self._sleep_drop()

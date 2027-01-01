@@ -1050,6 +1050,8 @@ class ListPage(Gtk.Box):
         self.head.sub.set_label(f"{sub} · {len(tracks)} tracks · {fmt_long(dur)}" if tracks else (sub + none if sub else "Nothing found"))
         self.acts.prepend(button("plus", tip="Add all of these to the end of the queue", css="round", cb=lambda: (core.enqueue(self.cur.tracks()), core.notify(f"Added {len(self.cur.tracks())} tracks to the queue", "ok", core.undo_offer()))))
         self.acts.prepend(button("play", "Play", tip="Play this list from the top", css=("go", "pill"), cb=lambda: core.play_tracks(self.cur.tracks(), source=self.key())))
+        for w in (self.acts.get_first_child(), self.acts.get_first_child().get_next_sibling()):
+            w.set_sensitive(bool(tracks))               # (the page is shown anew whenever something comes into the list or leaves it)
         self.cur.set_tracks(tracks)
         (self.slist if self.cur is self.list else self.list).set_tracks([])
         self.body.set_visible_child_name("only" if kind == "search" and not tracks else ("slist" if kind == "search" else "list"))

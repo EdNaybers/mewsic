@@ -81,7 +81,7 @@ Where it stands:
 ## Themes
 
 - The palette button in the top bar lists every theme with its colors. The list stays open, so you can try several. Settings has the same choice under "Look".
-- The four **Copycat** themes, at the top of the list, have no colors of their own. They take them from the cover of the album that plays, and change in one step when the album does.
+- The four **Copycat** themes, at the top of the list, take their colors from the cover of the album that plays, and change in one step when the album does. Where a cover has too few, a metal or a night blue of their own fills in.
   - **Copycat Prowl** and **Copycat Pounce** take one color: the cover's main one. The ground is tinted with it, more so the more of the cover has it. The play button, the sliders and whatever is marked (the page you are on, the track that plays) are in it. The rest is a quiet silver. Prowl is as deep as the other dark themes, Pounce a shade lighter.
   - **Copycat Calico** and **Copycat Tabby** always have two: the ground in one color, and everything that is highlighted in another (what is marked, the hearts, the play button, the sliders, the switches, the headings). Calico is the deep one, Tabby the lighter.
     - A cover with two clear colors gives those two: its main color in the ground, its second in the highlights.
@@ -94,7 +94,7 @@ Where it stands:
   - The ground never comes out brown, olive or khaki. For a cover in orange or yellow it stays next to charcoal in Prowl and Pounce (in Calico and Tabby it is the night blue), for yellow-green it leans to pine green, for red to wine red (black, where the cover is red and black), and the cover's color shows where it is light enough to be itself: amber, gold or lime in what is marked and on the buttons.
   - A cover in black and white or gray, an album without a cover, and nothing playing give charcoal and silver in Prowl and Pounce, charcoal and gold in Calico and Tabby.
   - With Shuffle on across albums, the colors change with every track.
-- **Housecat** has no colors of its own either. It takes the accent color of your desktop, is dark or light as the desktop is, and changes along when you change either there.
+- **Housecat** takes the accent color of your desktop, is dark or light as the desktop is, and changes along when you change either there.
   - COSMIC, GNOME (from 47 on), KDE Plasma 6 and Windows tell programs their accent color. On a desktop that only says whether it is dark or light, Housecat is steel and silver. On one that says nothing, it is dark as well.
   - Your color stays exactly as it is wherever it can be read on the theme's grays. Where it cannot, it is made lighter or darker, only as far as it takes: a deep red stays a red. A desktop set to high contrast gives stronger lines and writing.
   - Mewsic asks the desktop only while this theme is in use or the list of themes is opened, and it is told of changes. It never keeps looking.
@@ -164,11 +164,11 @@ Mewsic writes nothing beside your music, unless you switch on "Also save fetched
 
 ## What goes online
 
-Nothing, until you ask for it or switch it on. Then the names of artists, albums and songs go to:
+Nothing, until you ask for it or switch it on. Each has a switch of its own: covers, lyrics, genres (a few artists at a time), and the check for a new version. Then the names of artists, albums and songs go to:
 
 - MusicBrainz and the Cover Art Archive: covers, genres
 - Wikimedia Commons and Wikidata: pictures of artists
-- LRCLIB: lyrics
+- LRCLIB: lyrics. It is also told how long the song is, in seconds, to find the right recording
 
 With "Check for a new version" switched on (Settings, About), Mewsic asks GitHub once a day which version is the newest. It sends nothing about you or your music, and it downloads and installs nothing. It is off unless you switch it on.
 
@@ -177,7 +177,7 @@ With "Check for a new version" switched on (Settings, About), Mewsic asks GitHub
 - **A song is skipped**: a line over the foot of the page says why, and so does Lately. On Linux, WMA needs the package `gstreamer1.0-plugins-ugly`, AIFF `gstreamer1.0-plugins-bad`. They are installed along with Mewsic unless your system leaves out recommended packages. The Windows version has all of them inside.
 - **An album has no cover**: right-click it, "Find a cover online". Settings, Music library, **Library check-up** lists every album without a cover, a year or a genre.
 - **Songs are missing**: Settings, Music library, checks the folders again. Files whose names are written in an old encoding are left out, and Mewsic says so.
-- **A drive with music was not connected**: its songs stay in the library, with their play counts and their places in playlists, and play again once the drive is back. The same when a large part of a folder is missing at once. If that music really is gone: Settings, Music library, "Forget missing tracks" shows what would go, folder by folder, and asks.
+- **A drive with music was not connected**: its songs stay in the library, with their play counts and their places in playlists, and play again once the drive is back. The same when a large part of a folder is missing at once. If that music really is gone: Settings, Music library, "Forget missing tracks" shows what would go, folder by folder, and asks. What goes missing while it asks is not part of the answer.
 - **It feels slow**: on Linux, Settings, "If something feels slow", switches on a log of what it does.
 - **It will not start**: `mewsic-player --check` in a terminal says what is missing. On Windows, open a terminal in the folder Mewsic is in and run `.\mewsic-console.exe --check`.
 - **Windows says it protected your PC**: that is Windows meeting a program it has not seen often and that is not signed with a bought certificate. "More info", then "Run anyway". How the files are built is in the open, in this repository.

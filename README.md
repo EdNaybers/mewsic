@@ -24,7 +24,7 @@ Every theme has its own picture at the foot of the menu. One click changes every
 
 ![The same page in one theme after another](docs/themes.webp)
 
-Four of them have no colors of their own. The **Copycat** themes take them from the cover of the album that plays, and change when the album does. **Prowl** and **Pounce** take one color. **Calico** and **Tabby** always have two, the ground in one and everything highlighted in another: the cover's own two where it has two, and where it has one, that one with gold beside it. The ground is always dark and never brown or olive, and the writing always reads: a golden cover gives gold on charcoal, or gold on night blue, and a red and black one gives red on black.
+Four of them go by the music. The **Copycat** themes take their colors from the cover of the album that plays, and change when the album does. **Prowl** and **Pounce** take one color. **Calico** and **Tabby** always have two, the ground in one and everything highlighted in another: the cover's own two where it has two, and where it has one, that one with gold, copper or a night blue beside it. The ground is always dark and never brown or olive, and the writing always reads: a golden cover gives gold on charcoal, or gold on night blue, and a red and black one gives red on black.
 
 ![One window, four albums, one in each of the four: Prowl, Pounce, Calico, Tabby](docs/copycat.webp)
 

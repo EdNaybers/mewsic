@@ -395,6 +395,16 @@ def rgba_at_rest(name, key, a=1.0):
     return (int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
 
 
+def _thumb(t):
+    """How much of the text's color the slider of a scrollbar takes to be seen: as little as gives it a contrast of 3 to 1
+    against the grounds it can lie on (what WCAG asks for a thing one has to find). Between a third and a little over a half."""
+    ink, grounds = copycat.unhex(t["text"]), [copycat.unhex(t[k]) for k in ("bg1", "bg2")]
+    for a in range(30, 80):
+        if all(copycat.contrast([x * a / 100 + y * (1 - a / 100) for x, y in zip(ink, g)], g) >= 3.05 for g in grounds):
+            return a / 100
+    return 0.8
+
+
 def css_colors(name):
     t = dict(get(name))
     t.setdefault("accent3", t["accent2"])      # a third color for the few themes that have one; elsewhere it is the second accent
@@ -404,6 +414,8 @@ def css_colors(name):
     # an area that size does not need to be as bright as a line of text to be seen.
     out = "".join(f"@define-color mew_{k} {v};\n" for k, v in t.items() if k not in ("label", "dark", "extra", "scene", "shade", "outline", "follows", "two", "house", "tint"))
     out += "@define-color mew_cover_heart " + ("@mew_heart" if t["dark"] else "mix(@mew_heart, white, 0.55)") + ";\n"      # it lies on a dark spot on the cover, in every theme
+    a = _thumb(t)
+    out += f"@define-color mew_thumb alpha(@mew_text, {a:.2f});\n@define-color mew_thumb_near alpha(@mew_text, {min(0.9, a + 0.09):.2f});\n"       # a scrollbar's slider, and the one where the pointer is
     return out + ("" if "knob" in t else "@define-color mew_knob " + ("mix(@mew_text, @mew_fill2, 0.38)" if t["dark"] else "@mew_fill") + ";\n")
 
 

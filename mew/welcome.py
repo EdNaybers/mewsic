@@ -268,8 +268,8 @@ class Welcome(Gtk.Window):
         self.w_level = row("Even out the loudness", "Quiet and loud recordings play at the same level, and albums keep their own ups and downs. Mewsic measures every track for it once, "
                            "in the background and at the lowest priority. With a large library that takes a while.", s.get("leveling_mode") != "off")
         self.w_ahead = row("Have covers ready", "Makes small copies of all covers in the background, so the walls open at once. About 60 kB for every cover, in Mewsic's own folder.", bool(s.get("covers_ahead")))
-        self.w_online = row("Look up missing covers and lyrics", "Asks MusicBrainz with the Cover Art Archive, and LRCLIB. They get to see the names of the artist, the album and the track, and nothing else. "
-                            "Off, Mewsic only goes online when you ask it to.", bool(s.get("art_auto") and s.get("lyrics_auto")))
+        self.w_art = row("Look up missing covers", "Asks MusicBrainz and the Cover Art Archive, by the names of the artist and the album. Off, it asks only when you press a button for it.", bool(s.get("art_auto")))
+        self.w_lyrics = row("Look up missing lyrics", "Asks LRCLIB, by the names of the artist, the album and the track, and the track's length. Off, it asks only when you press a button for it.", bool(s.get("lyrics_auto")))
         self.w_open = None
         if defaultapp.installed() and not defaultapp.is_mewsic():
             was = defaultapp.current()[1]
@@ -284,7 +284,7 @@ class Welcome(Gtk.Window):
         s.set("library_dirs", list(self.dirs))
         s.set("leveling_mode", ("auto" if s.get("leveling_mode") == "off" else s.get("leveling_mode")) if self.w_level.get_active() else "off")
         s.set("covers_ahead", self.w_ahead.get_active())
-        s.set("art_auto", self.w_online.get_active()); s.set("lyrics_auto", self.w_online.get_active())
+        s.set("art_auto", self.w_art.get_active()); s.set("lyrics_auto", self.w_lyrics.get_active())
         s.set("default_asked", True)
         err = defaultapp.take(s) if self.w_open is not None and self.w_open.get_active() else ""
         self.close()

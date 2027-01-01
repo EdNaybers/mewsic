@@ -164,13 +164,21 @@ class Matcher:
     else; the same name with another ending (an MP3 that has since been replaced by a FLAC); the artist and title."""
     COLS = "id, path, title, artist, albumartist, album, duration, size"
 
-    def __init__(self, db):
+    def __init__(self, db, roots=()):
         # An entry that names a library file by its very path is found by asking the index for that path. Only when an
         # entry is not found that way is the whole library read and sorted for the other ways, once, and kept for the
         # rest of the playlists read with this Matcher. (Before, every playlist file read all of it, used or not.)
+        # roots: the music folders (see may_ask).
         self.db, self.rows = db, None
+        self.hosts = {plat.other_computer(d) for d in roots} | {""}
         self.loads = 0
         self.low, self.name, self.stem, self.tag = {}, defaultdict(list), defaultdict(list), defaultdict(list)
+
+    def may_ask(self, p, base):
+        """May the system be asked about this file? Not about one on another computer (Windows: \\\\name\\folder), unless it is the
+        computer the music or the playlist itself is on: whoever wrote the playlist could name any computer in it, and only
+        looking whether the file is there would call that one and sign in to it."""
+        return plat.other_computer(p) in self.hosts | {plat.other_computer(base)}
 
     def _exact(self, p):
         return self.db.q1(f"SELECT {self.COLS} FROM tracks WHERE path=?", (p,))
@@ -211,7 +219,7 @@ class Matcher:
             # guessed from its name or tags: a library track stands in for it only when it is a copy of that very file
             # (found the usual ways, and of the same size to the byte). Otherwise it is reported as outside the library.
             try:
-                own = os.path.getsize(p) if os.path.isfile(p) else None
+                own = os.path.getsize(p) if self.may_ask(p, base) and os.path.isfile(p) else None
             except OSError:
                 own = None
         self._all()
@@ -280,7 +288,9 @@ def match(db, path, matcher=None):
             out["streams"] += 1; out["found"].append(None); out["missing"].append("Internet address: " + say(e))
             continue
         p = full_path(e, base)
-        if p and os.path.isfile(p):
+        if p and not m.may_ask(p, base):
+            out["found"].append(None); out["missing"].append("On another computer, which was not asked: " + say(e))
+        elif p and os.path.isfile(p):
             out["outside"].append(p); out["found"].append(p); out["missing"].append("Not in your music folders: " + say(e))
         else:
             out["found"].append(None); out["missing"].append(say(e))

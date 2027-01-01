@@ -151,6 +151,16 @@ $app = Join-Path $env:LOCALAPPDATA "Programs\Mewsic"
 $dataHome = Join-Path $env:LOCALAPPDATA "Mewsic"
 $uninst = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F0B7C0E-6C0B-4E0B-9C7E-4D6577736963}_is1"
 if ($setup) {
+    # into a folder that holds other things, among them folders of the same names: it does not go there, and touches nothing
+    $other = Join-Path $work "other things"
+    foreach ($d in "bin", "lib", "share", "etc", "app") { New-Item -ItemType Directory -Force (Join-Path $other $d) | Out-Null; Set-Content (Join-Path $other "$d\mine.txt") "not Mewsic's" }
+    Set-Content (Join-Path $other "notes.txt") "not Mewsic's"
+    $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$other`" /LOG=`"$Results\install-other.log`"" -PassThru; $null = $p.Handle
+    $ended = $p.WaitForExit(300000)
+    if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+    $left = @(Get-ChildItem $other -Recurse -File)
+    Check ($ended -and $p.ExitCode -ne 0) "told to install into a folder that holds other things, it does not" "ended: $ended, exit $($p.ExitCode)"
+    Check ($left.Count -eq 6 -and -not (Test-Path $uninst)) "... and everything in that folder is as it was" "$($left.Count) files: $(($left | Select-Object -First 8 | ForEach-Object { $_.Name }) -join ', ')"
     $t0 = Get-Date
     $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$Results\install.log`"" -PassThru
     $null = $p.Handle
@@ -204,6 +214,7 @@ $null = Run-Py "t_onlyone" $console "$here\t_onlyone.py" "" 180 @{ MEWSIC_DATA =
 # what 2.1.1 mended: a restore that fails at any step, music whose drive is not connected, playlists, settings; the lift and the
 # end of a file; the queue and the engine. Each makes its own music and keeps to folders of its own.
 $null = Run-Py "t_keep" $console "$here\t_keep.py" "" 420 @{} $r
+$null = Run-Py "t_review" $console "$here\t_review.py" "" 420 @{} $r
 $null = Run-Py "t_ends" $console "$here\t_ends.py" "" 600 @{} $r
 $null = Run-Py "t_queue" $console "$here\t_queue.py" "" 480 @{} $r
 # 2.2: moving tracks in the queue and Undo; the sleep timer (after this track, after this album, after a time), with the real engine
@@ -481,12 +492,21 @@ if ($up) {
     Check (Test-Path "$idata\session.json") "the queue was saved"
     # the same installer once more, now that Mewsic is closed: this is what an update is
     if ($setup) {
+        Set-Content "$app\bin\of-an-older-version.dll" "left over"
         $t0 = Get-Date
         $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$Results\install-again.log`"" -PassThru; $null = $p.Handle
         $ended = $p.WaitForExit(600000)
         if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
         Check ($ended -and $p.ExitCode -eq 0) "installing over the version that is there (an update) goes through" "ended: $ended, exit $($p.ExitCode)"
         Say "  the update took $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s; installed now: $(@(Get-ChildItem $app -Recurse -File).Count) files"
+        Check (-not (Test-Path "$app\bin\of-an-older-version.dll")) "and nothing of the version before stays behind"
+        # someone keeps things of their own in Mewsic's folder: an update goes through, and leaves them alone
+        Set-Content "$app\notes.txt" "mine"; Set-Content "$app\bin\mine.txt" "mine"
+        $p = Start-Process -FilePath $setup.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=`"$Results\install-beside.log`"" -PassThru; $null = $p.Handle
+        $ended = $p.WaitForExit(600000)
+        if (-not $ended) { & taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+        Check ($ended -and $p.ExitCode -eq 0 -and (Test-Path "$app\notes.txt") -and (Test-Path "$app\bin\mine.txt") -and (Test-Path "$app\app\mewsic.py")) "an update where other files lie beside Mewsic's goes through and leaves them there" "ended: $ended, exit $($p.ExitCode)"
+        Remove-Item "$app\notes.txt", "$app\bin\mine.txt" -ErrorAction SilentlyContinue
     }
     # again: the session comes back
     $main = Start-Process -FilePath "$app\Mewsic.exe" -PassThru; $null = $main.Handle
