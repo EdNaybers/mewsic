@@ -1,0 +1,50 @@
+
+== the colors  (+0.1 s)
+PASS 2,880 desktops (accents of every color, dark and light, usual and high contrast): every pair that is read together keeps its contrast
+PASS ... and a desktop without an accent color too
+PASS an accent that can be seen on dark gray as it is stays exactly as it is, in everything that is in it   [{'bg0': '#1b1b1b', 'bg1': '#252525', 'bg2': '#303030', 'bg3': '#3c3c3c', 'line': '#4d4d4d', 'text': '#f0f0f0', 'dim': '#b6b6b6', 'accent2': '#c3c6ca', 'accent': '#63d0df', 'accent_text': '#63d0df', 'heart': '#63d0df', 'knob': '#f0f0f0', 'on_fill': '#0f0f0f', 'fill': '#63d0df', 'fill2': '#53c1d0'}]
+PASS ... and so does a deep red on light gray   [{'bg0': '#e8e8e8', 'bg1': '#f4f4f4', 'bg2': '#dcdcdc', 'bg3': '#cecece', 'line': '#bababa', 'text': '#1f1f1f', 'dim': '#575757', 'accent2': '#4e5053', 'accent': '#850000', 'accent_text': '#850000', 'heart': '#850000', 'knob': '#850000', 'on_fill': '#fafafa', 'fill': '#850000', 'fill2': '#700000'}]
+PASS the same red on dark gray is made lighter, and is still a red: not a pink, not an orange   [{'fill': '#a5000f', 'accent': '#e72c35', 'accent_text': '#ff4f4f'}]
+PASS its button is the nearest to the desktop's own red, with light writing on it   [#a5000f]
+PASS a bright yellow on light gray goes golden, not olive   [{'fill': '#eaa700', 'accent': '#b06d00', 'accent_text': '#945a00'}]
+PASS dark: the grounds are plain grays   [['#1b1b1b', '#252525', '#303030', '#3c3c3c', '#4d4d4d']]
+PASS light: the grounds are plain grays   [['#e8e8e8', '#f4f4f4', '#dcdcdc', '#cecece', '#bababa']]
+PASS dark begins with COSMIC's own window gray, and light has no white in it   [['#e8e8e8', '#f4f4f4', '#dcdcdc', '#cecece', '#bababa']]
+PASS a gray accent counts as none: steel and silver
+PASS high contrast: lighter writing, stronger lines
+
+== what a desktop says  (+2.4 s)
+PASS dark, with an accent color
+PASS the color as a list (COSMIC announces it like that)
+PASS light, high contrast, and a color out of range, which means none
+PASS no preference is light, unless the GTK theme is a dark one
+PASS nothing at all: dark, without a color
+PASS nonsense is not taken for a color
+PASS Windows: dark, and its color, which is written back to front   [(True, '#850000', False)]
+PASS Windows: light when nothing is written down, and high contrast when its first bit is set
+
+== the theme  (+2.4 s)
+PASS before anything is known: dark, steel and silver, with the picture of the night
+PASS it is told apart from the themes that follow the cover
+PASS new colors are news once
+PASS a light desktop: the light look and the picture of the day
+PASS the desktop's color is in the picture, and nothing is left of the one that stood for it   [8]
+PASS both pictures are sound
+PASS the other themes are what they were
+PASS all themes have a picture, and the same names for their colors   [{'copycat': 19, 'copycatdusk': 19, 'copycatcalico': 19, 'copycattabby': 19, 'housecat': 19, 'aurora': 19, 'observatory': 19, 'tidewater': 19, 'spell': 19, 'nebula': 19, 'geode': 19, 'wisteria': 19, 'synthwave': 19, 'forgehall': 19, 'redshift': 19, 'orchestra': 19, 'study': 19, 'darkparchment': 19, 'goldleaf': 19, 'chrome': 19, 'graffiti': 19, 'winterbirch': 19, 'serotonin': 19, 'witchinghour': 19, 'machinery': 19, 'deepwood': 19, 'skyborn': 19, 'daybreak': 19, 'lavender': 19, 'parchment': 19}]
+PASS only a sound look is taken from the settings file
+
+== asking the real desktop, and listening to it  (+2.5 s)
+PASS the two places it reads are the ones Windows writes   [(('Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', 'AppsUseLightTheme'), ('Software\\Microsoft\\Windows\\DWM', 'AccentColor'), ('Control Panel\\Accessibility\\HighContrast', 'Flags'))]
+PASS asked, it says what it looks like   [[(True, '#850000', False)]]
+PASS nobody listens, so nothing is heard of a change   [[(True, '#850000', False)]]
+PASS listening begins with an answer, and with one   [[(True, '#850000', False), (False, '#63d0df', False)]]
+PASS dark and the color change together: heard once, and both   [[(True, '#850000', False)]]
+PASS somebody tries one color after another: what counts is where it ends   [[(False, '#63d0df', False)]]
+PASS at rest, nothing is heard
+PASS ... and nothing waits any more
+PASS listening again works   [[(True, '#3584e4', False)]]
+PASS ... and hears the next change   [[(True, '#850000', False)]]
+MEASURED the desktop's colors: it had 1 0xffd47800 and ['0xffc06700', '0xffd47800'] | #850000: Windows wrote it after 48 ms; #63d0df: Windows wrote it after 18 ms; #850000: Windows wrote it after 17 ms; #3584e4: Windows wrote it after 4 ms; #3584e4: Windows wrote it after 10 ms; #3584e4: Windows wrote it after 2 ms; #3584e4: Windows wrote it after 2 ms; #3584e4: Windows wrote it after 3 ms; #63d0df: Windows wrote it after 5 ms; #3584e4: Windows wrote it after 17 ms; #850000: Windows wrote it after 4 ms
+
+RESULT t_housecat: 39 passed, 0 failed  (7 s)

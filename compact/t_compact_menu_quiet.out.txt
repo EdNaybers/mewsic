@@ -1,0 +1,11 @@
+genres: 5 albums updated in 0.00 s
+PASS the test collection is read in   [0.1 s]
+this machine: a real mouse and keyboard | display GdkWin32Display | closed popovers kept quiet: True
+PASS music plays and the Queue page lists it   [0.2 s]
+
+== a click right after a menu  (+3.4 s)
+MEASURED clicks on the spot after a menu entry was chosen: 6 of 6 went to what was under the pointer (closed popovers kept quiet: True)
+PASS each click made right after a menu entry, without moving the mouse, went to what was under the pointer   [6 of 6]
+PASS Mewsic closed in the ordinary way   [return value 0]
+
+RESULT t_compact: 4 passed, 0 failed  (21 s)

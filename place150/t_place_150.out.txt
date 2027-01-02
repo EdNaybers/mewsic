@@ -1,0 +1,37 @@
+screen scaling: Windows asks for 1.5 times the size GTK draws at; Mewsic makes up the difference
+
+== the big window  (+3.8 s)
+PASS this desktop lets a program place its windows   [win]
+PASS the screen, and the room the taskbar leaves on it, are known   [[((0, 0, 1920, 1080), (0, 0, 1920, 1008))]]
+PASS the big window's place and size can be read   [(166, 12, 1500, 1008), GTK says 1500 x 1008, margin (14, 12)]
+PASS it is not kept on top
+PASS it can be asked to move
+PASS and it is where it was sent   [(120, 70, 1500, 1008) for (120, 70)]
+PASS at the size it had   [(120, 70, 1500, 1008)]
+
+== the compact player  (+6.5 s)
+PASS the compact player shows, the big window is off the screen
+PASS it comes up down in the right corner of the screen, clear of the taskbar   [(1179, 756, 711, 222) in the room (0, 0, 1920, 1008), one unit is 1.5 dots]
+PASS where the big window stood has been noted   [[120, 70]]
+PASS it is kept on top of other windows, and its pin is lit   [tops True, above True]
+PASS Windows knows the two windows apart   [1639024, 2555926]
+PASS something to say does not change its size or its place   [(1179, 756, 711, 222) -> (1179, 756, 711, 222)]
+PASS it is in the list behind the paw
+PASS the list open: the window is where it was   [(1179, 756, 711, 222) -> (1179, 756, 711, 222)]
+PASS moved up to the left   [(60, 80, 711, 222)]
+PASS up there as well: the same size, the same place   [(60, 80, 711, 222) -> (60, 80, 711, 222)]
+PASS the pin clicked: other windows may cover it now   [False]
+PASS clicked again: on top   [True]
+
+== back and forth  (+17.4 s)
+PASS back to the big window: it stands where it stood   [(120, 70, 1500, 1008) for (120, 70)]
+PASS the compact player's place has been noted   [[60, 80, 711, 222]]
+PASS the big window is not kept on top
+PASS the compact player again: where it stood last   [(60, 80, 711, 222) -> (60, 80, 711, 222)]
+PASS and on top again
+PASS a noted place on a screen that is gone: the corner again   [(1179, 756, 711, 222)]
+PASS the big window moved once more, for the next start   [(200, 40, 1500, 1008)]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS closed from the big window: its place is in the settings   [[200, 40]]
+
+RESULT t_place: 28 passed, 0 failed  (24 s)

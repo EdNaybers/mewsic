@@ -1,0 +1,210 @@
+screen scaling: Windows asks for 1.25 times the size GTK draws at; Mewsic makes up the difference
+genres: 5 albums updated in 0.00 s
+
+== start  (+2.2 s)
+display GdkWin32Display | renderer CairoRenderer | GTK 4.24.2 | window 1725 x 1020 | scale 1
+PASS the window is up
+text widths: Nunito Semi-Bold: 136 (drawn for 136), Nunito Bold: 139 (drawn for 139), Nunito Ultra-Bold: 146 (drawn for 146), Quicksand Bold: 147 (drawn for 147)
+PASS bold words are as wide as their letters were drawn, not squeezed   [{'Nunito Semi-Bold': 136, 'Nunito Bold': 139, 'Nunito Ultra-Bold': 146, 'Quicksand Bold': 147}]
+Windows' scaling: 120 dots per inch (125 %) | awareness 1 | GTK draws at scale 1 | text at 120 dots per inch
+PASS Windows lets Mewsic draw at the screen's own sharpness, instead of blowing up a smaller picture   [1 (0 would be: blown up)]
+PASS this run is on a screen set to 125 %   [120 dots per inch]
+PASS everything is shown 1.25 times as large: GTK's whole step (1) times what Mewsic adds (1.25)   [1 x 1.25]
+PASS Mewsic knows its own window among those Windows lists for it   [983620 'gdkSurfaceToplevel']
+PASS no first-start setup, since settings were there
+PASS the test collection is read in   [0.1 s]
+
+== looks  (+3.8 s)
+PASS Mewsic's own typefaces are in use   [92 families; Nunito True, Quicksand True]
+PASS Mewsic's own icons are found
+PASS the albums are there   [7]
+screen pictures: 1920x1080
+shot 01_albums True
+PASS small copies of the covers have been made by the helper   [0.1 s]
+
+== random albums  (+4.6 s)
+PASS the cover helper runs, with Pillow   [True]
+shot 02_albums_with_covers True
+PASS random albums: something is playing   [0.1 s]
+PASS the queue holds whole albums, each one in one piece   [['Every Kind', 'Harbor Lights', 'Ça va – Ünïcode ✓']]
+PASS and every album runs from its first song to its last   [{'Every Kind': [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12], 'Harbor Lights': [1, 2, 3], 'Ça va – Ünïcode ✓': [1, 2]}]
+PASS sound is running   [1.28 s]
+notices so far: [('quiet', 'Loudness measured for all tracks. Leveling target: -18.0 LUFS (chosen to fit your library).'), ('ok', 'Playing 3 random albums: Every Kind, Harbor Lights, Ça va – Ünïcode ✓')]
+shot 03_queue_after_random_albums True
+
+== now playing  (+8.5 s)
+shot 04_now_playing True
+PASS the window's title names the song   [Vorbis tone · The Format Zoo · Mewsic]
+
+== Windows' media controls  (+8.8 s)
+PASS an album with a cover is put on for this   [0.1 s]
+PASS Mewsic hands Windows the song's cover as well   [0.1 s]
+PASS Mewsic is connected to Windows' media controls
+read back: {'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}
+PASS Windows holds the song's title and artist, and that it is playing   [{'status': 3, 'next': 1, 'title': 'Low Tide', 'artist': 'Ada Quill', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}]
+PASS pausing in Mewsic is seen by Windows   [0.1 s]
+PASS the outside check of the media controls has finished   [1.1 s]
+--- what another program sees of Mewsic through Windows' media controls ---
+﻿
+SESSIONS=1
+SESSION 'io.github.ednaybers.Mewsic'
+FOUND session 'io.github.ednaybers.Mewsic'
+TITLE=Low Tide
+ARTIST=Ada Quill
+ALBUM=Harbor Lights
+ALBUMARTIST=Ada Quill
+TRACK=1
+THUMBWAIT=0
+THUMB=5180 bytes jpeg
+STATUS=Paused
+AFTER-PLAY=Playing accepted=True
+PLAYING-BY-KEY ok
+AFTER-PAUSE=Paused accepted=True
+PAUSED-BY-KEY ok
+AFTER-NEXT=Salt and Rope (was Low Tide) accepted=True
+NEXT-BY-KEY ok
+END=Paused
+---
+PASS another program finds Mewsic among Windows' media sessions
+PASS and reads title, artist and album there   [TITLE=Low Tide; ARTIST=Ada Quill; ALBUM=Harbor Lights; ALBUMARTIST=Ada Quill; STATUS=Paused]
+PASS and gets the cover as a picture   [THUMBWAIT=0; THUMB=5180 bytes jpeg]
+PASS a press of 'pause' from outside pauses Mewsic
+PASS a press of 'play' starts it again
+PASS a press of 'next' goes to the next song   [('paused', 17) -> ('paused', 'Salt and Rope')]
+PASS Mewsic counted those presses   [4]
+PASS random albums are on again   [0.1 s]
+
+== a real mouse click and real key presses  (+12.5 s)
+PASS a click on the play button, made with the real mouse, pauses or plays   [0.1 s]
+PASS the space bar, pressed for real, does the same   [0.1 s]
+PASS the keyboard's own play/pause key reaches Mewsic   [paused]
+
+== the sound button  (+16.4 s)
+PASS its icons and the visualizer's are there
+PASS leveling on: the bars, and the icon for leveling beside them; no number   [['mew-tone-symbolic', 'mew-level-symbolic']]
+PASS its menu opens, and says there what leveling does to this song   [-1.0 dB by album loudness (-15.0 LUFS)]
+shot 05_sound_menu True
+PASS leveling off: the bars alone, not lit   [['mew-tone-symbolic']]
+
+== themes  (+19.1 s)
+PASS theme winterbirch is on
+shot 06_theme_winterbirch True
+PASS theme synthwave is on
+shot 07_theme_synthwave True
+PASS theme serotonin is on
+shot 08_theme_serotonin True
+PASS theme deepwood is on
+shot 09_theme_deepwood True
+PASS theme parchment is on
+shot 10_theme_parchment True
+
+== the theme that follows the desktop  (+26.2 s)
+PASS Housecat is on, and listens to the desktop
+PASS the desktop turns light and blue, and the window with it   [0.3 s]
+shot 11_housecat_light True
+PASS the desktop turns dark and red, and the window with it   [0.1 s]
+shot 12_housecat_dark True
+PASS another theme: it does not listen any more
+MEASURED the desktop's colors: it had 1 0xffd47800 and ['0xffc06700', '0xffd47800'] | #0078d7: Windows wrote it after 5 ms; #850000: Windows wrote it after 3 ms
+
+== the themes that follow the cover  (+31.0 s)
+PASS (the collection has albums with a cover and without)   [4 with, 3 without]
+PASS Copycat Prowl is on, and with an album that has no cover it is charcoal and silver   [0.1 s]
+PASS the window is written in those colors   [#e8ebf1 for #e8ebf1]
+PASS and the stylesheet has them   [#141519 for #141519]
+PASS an album with a cover is put on: the theme takes a color from it   [0.1 s]
+PASS the theme has the colors the rules give for that cover   [tone (139.7, 1.0, 0.561, None, 0.0, 0.388), side menu #0d190e]
+PASS they read well
+PASS the window is drawn in them   [#e3efe3 for #e3efe3, #0d190e for #0d190e]
+PASS only the colors were handed over: the rules were not read again, no stand-in cover drawn again   [handed over 1 time(s)]
+shot 13_copycat True
+PASS an album with another cover gives other colors   [3.3 s]
+PASS and the window is drawn in them   [#f6e6ee for #f6e6ee]
+shot 14_copycat_next_album True
+PASS Copycat Pounce: the same cover's colors, a shade lighter   [side menu #421e35]
+PASS still dark, with light writing that reads well   [lightest ground 0.455]
+shot 15_copycat_pounce True
+PASS the cover is read again, and it has two colors now   [0.1 s]
+PASS blue is its main color (there is more of it), red its second   [tone (261.4, 1.0, 1.0, 21.8, 1.0, 0.0)]
+PASS Copycat Pounce takes one color from it: blue all through, with silver beside it   [button #3367c7, second accent #ccd1da]
+PASS Copycat Tabby: the colors the rules give for this cover with two colors, and the window is drawn in them   [tone (261.4, 1.0, 1.0, 21.8, 1.0, 0.0), button #b63a40]
+PASS its ground and its plain writing are Pounce's: the cover's main color, blue
+PASS everything that is highlighted is in its second color, red: what is marked, the hearts, the play button and the sliders   [marked #ff8988 in place of #85b1ff, button #b63a40 in place of #3367c7]
+PASS it reads well
+shot 16_copycat_tabby True
+PASS Copycat Calico: the same on the deeper ground   [side menu #091529]
+PASS the four are first in the list of themes, under their names   [Copycat Prowl, Copycat Pounce, Copycat Calico, Copycat Tabby]
+shot 17_copycat_calico True
+PASS the cover is read again, and it has one color now   [0.1 s]
+PASS a cover with one color, in Copycat Calico: the colors the rules give for it, and the window is drawn in them   [tone (261.1, 1.0, 1.0, None, 0.0, 0.0), marked #e2b859]
+PASS it is not Copycat Prowl again: the ground is the cover's blue as there, and everything that is highlighted is gold   [marked #e2b859 (Prowl has #6da0fb), button #cdaa5c (Prowl has #3267c7)]
+PASS it reads well
+PASS stand-in covers stay charcoal and silver under Calico (in its gold they would be tan tiles)   [(0.655, 0.729, 0.804)]
+shot 18_copycat_calico_one_color True
+PASS Copycat Prowl on the same cover: blue all through   [marked #6da0fb, button #3267c7]
+
+== visualizers  (+41.3 s)
+PASS the visualizer 'warp' is drawing   [(56.9181470088542, 64.0, 64.03291538496097)]
+PASS news gets through while the visualizer 'warp' moves   [25 of 25, the slowest after 70 ms (at normal priority 14 ms)]
+drawing speed: 57 of the 64 pictures a second that were due, in a window of 1725 x 1020 dots (CairoRenderer)
+shot 19_visualizer True
+MilkDrop: error: It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none.
+(Windows said: libEGL not available) | view False | engine False | running False | preset Tripgnosis - Flash Rings
+NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none.
+(Windows said: libEGL not available)
+shot 20_milkdrop True
+
+== what opens over the window: the theme list, a hint  (+53.5 s)
+PASS the palette button's list of themes opens
+shot 21_theme_list True
+theme list: 565 x 924 at 1159, 34 against a window of 1725 x 1020
+PASS and sits against the window, at a size one can read   [565x924 at 1159,34]
+PASS and is not taller than the window   [924 in 1020]
+shot 22_hint_under_the_mouse True
+
+== scrollbars stay where they are  (+57.4 s)
+PASS a song is playing meanwhile   [playing]
+PASS with the mouse lying still on a list, the list's scrollbar stays where it is   [went away 0 times in 6 s, taken off 0 times]
+PASS with the mouse moving over the list, it stays where it is as well   [went away 0 times in 7 s, taken off 0 times, 127 pointer motions]
+scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+backup: mewsic-backup-2027-01-02_0121.tar.gz (9 kB, 0.05 s)
+for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 9 s (0 pointer motions arrived while it lay still)
+for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 75 ms at the longest (167 pointer motions)
+
+== settings  (+90.3 s)
+PASS the Settings window opens
+shot 23_settings True
+PASS it explains opening music files the Windows way
+PASS and says nothing about Linux's sound system   [[]]
+PASS the Linux-only performance log is not offered
+PASS it says File Explorer, not file manager   [[]]
+PASS a list of choices in Settings drops down
+shot 24_settings_list_open True
+
+== Windows' own folder chooser  (+93.9 s)
+PASS asking for a music folder opens Windows' folder chooser   [0.3 s]
+chooser: [(721534, 'Choose your music folder')]
+shot 25_folder_chooser True
+PASS closed without a choice, it goes away   [0.1 s]
+PASS and nothing has changed: Mewsic carries on   [[]]
+
+== search  (+96.8 s)
+shot 26_search True
+PASS a file handed to Mewsic plays at once   [0.1 s]
+
+== nothing runs when nothing moves  (+98.4 s)
+PASS while music plays, the bar's clock runs   [playing, 1555]
+PASS paused, it stands still   [paused, 0]
+PASS and goes on with the music   [playing, 2884]
+
+== closing  (+103.9 s)
+shot 27_opened_file True
+PASS without a graphics chip, Mewsic says once and plainly why MilkDrop stays off   [[('warn', 'MilkDrop could not start: the driver of the graphics chip does not offer OpenGL 3.3 here.')]]
+the page says: MilkDrop could not start on this graphics setup. | It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here. | A current driver from the chip's maker usually helps. Remote desktop sessions and virtual machines often have none. | (Windows said: libEGL not available) |  | Every other scene still works: pick one from the list above.
+PASS Mewsic had nothing to complain about along the way   [[]]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS and left its settings and session behind for next time
+
+RESULT t_ui: 101 passed, 0 failed  (104 s)

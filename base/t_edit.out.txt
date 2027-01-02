@@ -1,0 +1,91 @@
+
+== the collection  (+0.4 s)
+genres: 3 albums updated in 0.00 s
+PASS it is read   [10]
+
+== moving a track, with Shuffle off  (+0.4 s)
+PASS a queue that was just started has nothing to undo   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS Shuffle off: moving a track changes the queue itself, and the play order with it   [['First 1', 'First 4', 'First 2', 'First 3', 'Second 1', 'Second 2', 'Second 3']]
+PASS ... the notice says where it is now, and that it is the queue that changed, and offers Undo   [(['First 4 is at place 2 of 7 in the queue now.'], [['Undo']])]
+PASS ... the track that plays goes on, and the track lined up behind it is the new neighbour   [('First 1', 'playing', ['First 4', 'First 2'])]
+PASS Undo: the queue is as it was, the music never stopped, and the old neighbour is lined up again   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], ['Undone: the move of First 4.'], ['First 2', 'First 3'])]
+PASS moving to the place it is at, or a track that is not in the queue, does nothing and leaves nothing to undo   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], '')]
+PASS dropped in front of another track, further down: it lands right before that one   [(['First 2', 'First 3', 'First 4', 'First 1', 'Second 1', 'Second 2', 'Second 3'], ['First 1 is at place 4 of 7 in the queue now.'])]
+PASS ... further up: the same   [['Second 3', 'First 2', 'First 3', 'First 4', 'First 1', 'Second 1', 'Second 2']]
+PASS ... below the last track: it goes to the end   [['First 2', 'First 3', 'First 4', 'First 1', 'Second 1', 'Second 2', 'Second 3']]
+PASS ... dropped where it was (in front of the track behind it, or of itself): nothing moves   [['First 2', 'First 3', 'First 4', 'First 1', 'Second 1', 'Second 2', 'Second 3']]
+PASS a place before the first or past the last is the first or the last   [['Second 2', 'First 3', 'First 4', 'First 1', 'Second 1', 'Second 3', 'First 2']]
+PASS five edits, undone one by one, the latest first: the queue is as it was at the start   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS with nothing left to undo it says so, and nothing changes   [['There is nothing to undo in the queue.']]
+PASS a caller's own notice takes the place of the usual one, with Undo   [['First 3 plays first.']]
+
+== moving a track, with Shuffle on  (+0.9 s)
+PASS Shuffle on: the Queue page shows the shuffled order, which starts with the track that plays   [['First 1', 'Second 3', 'First 3', 'First 4', 'First 2', 'Second 2', 'Second 1']]
+PASS moving a track changes the shuffled order only: the queue's own order underneath is as it was   [(['First 1', 'Second 2', 'Second 3', 'First 3', 'First 4', 'First 2', 'Second 1'], ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+PASS ... and the notice says exactly that   [["Second 2 is at place 2 of 7 in the shuffled order now. The queue's own order, the one that comes back when Shuffle goes off, is as it was."]]
+PASS ... what is lined up behind the playing track follows the shuffled order   [['Second 2', 'Second 3']]
+PASS Undo brings the shuffled order back as it was   [['First 1', 'Second 3', 'First 3', 'First 4', 'First 2', 'Second 2', 'Second 1']]
+PASS Shuffle switched off: the queue's own order is back, untouched by the move   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS ... and undoing the move now leaves it so   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], ['Undone: the move of Second 2.'])]
+PASS Keep this order: the shuffled order as it shows becomes the queue's own, and Shuffle is off   [(['First 1', 'Second 3', 'Second 2', 'First 3', 'First 4', 'First 2', 'Second 1'], False)]
+PASS ... the notice says that moving now changes the queue itself   [["This order is the queue's own now, and Shuffle is off: what you see is what plays, and moving a track changes the queue itself."]]
+PASS ... Undo: Shuffle is on again, with the same shuffled order over the queue's own   [(True, ['First 1', 'Second 3', 'Second 2', 'First 3', 'First 4', 'First 2', 'Second 1'], ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+PASS ... asked twice, it is done once   [['the move of Second 2', 'keeping the shuffled order']]
+
+== taking tracks out  (+1.2 s)
+PASS a track taken out of the queue: the notice names it and offers Undo   [(['First 1', 'First 2', 'First 4', 'Second 1', 'Second 2', 'Second 3'], ['Taken out of the queue: First 3.'])]
+PASS Undo: it is back at its place   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS several at once   [(['First 1', 'First 3', 'First 4', 'Second 2'], ['Taken out of the queue: 3 tracks.'])]
+PASS ... and back, each at its place   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS the track that plays is taken out: the next one plays   [('First 2', ['First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+PASS Undo: it is back in the queue, in front, and what plays now goes on playing   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], 'First 2', ['First 2'])]
+PASS taking out what is not there does nothing   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS a removal that is asked to keep quiet says nothing, and can be undone all the same   [['Undone: the removal of First 1.']]
+
+== taking tracks out, with Shuffle on  (+1.9 s)
+PASS Shuffle on: a track taken out is gone from both orders   [(['First 1', 'First 4', 'Second 2', 'Second 3', 'First 3', 'Second 1'], ['First 1', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+PASS ... and Undo puts it back into both, each at its place   [(['First 1', 'First 4', 'Second 2', 'First 2', 'Second 3', 'First 3', 'Second 1'], ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+PASS Shuffle switched off in between: Undo puts it back into the queue's own order, which is the play order now   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS Shuffle switched on in between: it comes back at its own place underneath, and somewhere behind the playing track in the new shuffled order   [(['First 1', 'First 4', 'First 2', 'Second 3', 'Second 2', 'Second 1', 'First 3'], ['First 1', 'First 4', 'Second 3', 'Second 2', 'Second 1', 'First 3'], ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'])]
+
+== Clear  (+2.3 s)
+PASS Clear: the queue is empty, the music stops, and the notice offers Undo   [([], 'stopped', ['The queue is empty: 7 tracks taken off the list. Nothing was deleted.'])]
+PASS Undo: the queue is back, standing at the track that played, at the place it was at; nothing plays by itself   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], 'First 1', 'stopped', 1.22, 1.22, ['Undone: clearing the queue. Press Play to go on with First 1 where it was.'])]
+PASS ... and Play goes on from there   [('First 1', 1.45)]
+PASS clearing a queue that is empty does nothing   [1]
+PASS something new is started: the edits of the queue before it can no longer be undone
+
+== adding  (+4.2 s)
+PASS a track added to the end: Undo knows it by name   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1'], 'adding Third 1 to the queue')]
+PASS two more, to play next   [(['First 1', 'Third 2', 'Third 3', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1'], ['Third 2', 'Third 3'])]
+PASS Undo takes those two out again, and the old neighbour is lined up   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1'], ['First 2', 'First 3'])]
+PASS ... and once more, the first one   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS an album queued from its cover: the notice offers Undo   [(['First 1', 'Third 1', 'Third 2', 'Third 3', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], ['Playing next: Third'], [['Undo']])]
+PASS ... undone while one of its tracks plays: they leave, and the music goes on with the track that follows them   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3'], 'First 2', ['First 2'])]
+PASS Keep going adds an album by itself: that is not an edit, and there is nothing to undo   [('', ['Third 1', 'Third 2', 'Third 3', 'First 1', 'First 2', 'First 3', 'First 4'])]
+PASS ... and an edit undone afterwards leaves what Keep going added where it is   [['Third 1', 'Third 2', 'Third 3', 'First 1', 'First 2', 'First 3', 'First 4']]
+PASS with nothing playing: added and undone   [(['First 1', 'First 2', 'First 3', 'First 4'], 'stopped')]
+PASS tracks added to an empty queue start to play; undone, the queue is empty again and the music stops   [([], 'stopped')]
+
+== what came in since stays  (+5.4 s)
+PASS before   [['First 4', 'First 1', 'Third 1', 'First 2', 'First 3', 'Second 1', 'Second 2', 'Second 3']]
+PASS the move is undone; the track that came in since stays right behind the one it follows   [['First 1', 'Third 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+
+== the one-time shuffles  (+5.7 s)
+PASS Shuffle tracks, once: the tracks still to come are mixed, the notice offers Undo   [(['First 1', 'Second 1', 'Second 3', 'Second 2', 'First 2', 'First 4', 'First 3'], [['Undo']])]
+PASS ... Undo: back in order   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3']]
+PASS Shuffle albums, once, and Undo   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1', 'Third 2', 'Third 3'], ['Undone: the shuffle of the albums still to come.'])]
+PASS Shuffle albums with Shuffle on switches Shuffle off, as before   [(False, ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1', 'Third 2', 'Third 3'])]
+PASS ... Undo: Shuffle is on again, with the shuffled order and the queue's own order both as they were   [(True, ['First 1', 'Third 1', 'First 2', 'Second 1', 'First 4', 'First 3', 'Third 3', 'Second 2', 'Third 2', 'Second 3'], ['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1', 'Third 2', 'Third 3'])]
+PASS Shuffle tracks with Shuffle on makes a new shuffled order, and says that the queue's own order is as it was   [(['First 1', 'Third 1', 'Third 3', 'Second 3', 'First 2', 'Third 2', 'First 4', 'First 3', 'Second 2', 'Second 1'], ["9 tracks still to come were put in a new random order. Shuffle is on, so this is a new shuffled order; the queue's own order is as it was."])]
+PASS ... Undo: the shuffled order from before   [['First 1', 'Third 1', 'First 2', 'Second 1', 'First 4', 'First 3', 'Third 3', 'Second 2', 'Third 2', 'Second 3']]
+PASS Add random albums: the notice offers Undo   [(['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1', 'Third 2', 'Third 3', 'Third 1', 'Third 2', 'Third 3'], [['Undo']])]
+PASS ... and Undo takes the album out again   [['First 1', 'First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'Second 3', 'Third 1', 'Third 2', 'Third 3']]
+
+== many edits  (+6.3 s)
+PASS the last thirty edits can be undone, not more   [30]
+PASS ... each of them   [['First 2', 'First 3', 'First 4', 'Second 1', 'Second 2', 'First 1', 'Second 3']]
+
+== closing  (+6.6 s)
+
+RESULT t_edit: 66 passed, 0 failed  (7 s)

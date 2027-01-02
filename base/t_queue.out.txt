@@ -1,0 +1,67 @@
+
+== the collection  (+0.6 s)
+genres: 4 albums updated in 0.00 s
+PASS it is read and measured   [11 tracks, 0 to measure]
+PASS each file was measured once, and its profile reaches its end   [['01 Fade 1.wav', '01 Song 1.wav', '01 Song 1.wav', '01 Song 1.wav', '02 Fade 2.wav', '02 Song 2.wav', '02 Song 2.wav', '02 Song 2.wav', '03 Song 3.wav', '03 Song 3.wav', '03 Song 3.wav']]
+
+== Repeat one, and the repeated track is taken out of the queue  (+1.2 s)
+PASS Repeat one: taking the playing track out of the queue moves on to the next one (2.1 went on playing the one that was taken out)   [playing First 2, state playing, queue ['First 2', 'First 3']]
+PASS ... while paused: playback stops, nothing stays on as 'playing', and the rest of the queue is there   [state stopped, current None, queue ['First 2', 'First 3'], announced [None]]
+PASS ... the only track of the queue: playback stops, and the queue is empty   [state stopped, current None, queue [], announced [None]]
+
+== taken out of the queue at the last moment  (+3.9 s)
+sound: a pipeline that would not stop was left behind
+PASS Repeat one, the repeat already given to the sound engine, and the track is taken out of the queue: the next one plays, the repeat does not   [given over: True at 3.08 s; now First 2 playing, announced ['First 2']]
+PASS the next track, already given to the sound engine, is taken out of the queue: it does not play, the one after it does   [given over: ['First 2'] at 3.07 s; now First 3 playing, announced ['First 3'], the engine plays First 3]
+
+== files that are not there  (+17.1 s)
+PASS a queue of nothing but missing files: playback stops, nothing stale stays on as 'playing', and one notice says how many are missing   [state stopped, current None, said: ['3 files in a row are missing, the last of them C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\queue\\music\\Beta\\Second\\03 Song 3.wav. Is their drive connected?']]
+PASS ... Play pressed again tries again and says so again, it does not go silent   [[('warn', '3 files in a row are missing, the last of them C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\queue\\music\\Beta\\Second\\03 Song 3.wav. Is their drive connected?')]]
+PASS Repeat one on a file that is missing goes on to the next track instead of trying the same file again   [Second 2 playing]
+
+== Shuffle and lists made of whole albums  (+18.0 s)
+PASS Random albums played with Shuffle on: Shuffle goes off and the albums stay whole (2.1 shuffled their tracks)   [shuffle False]
+PASS the same for an auto playlist of whole albums, started from a row in its middle
+PASS a list of single tracks keeps Shuffle
+PASS ... and so does a playlist of the user's own
+PASS an album of two discs in such a list plays disc by disc, and the list is still the one that is playing (its own theme goes by that)   [['Second 2', 'Second 3', 'Second 1'], shuffle False, now Second 3, playing from 'pl:1']
+
+== switching the output while a track plays  (+19.0 s)
+PASS switching the sound output goes on at the same spot of the same track   [Third 1 at 1.54 s (was 1.22 s)]
+PASS ... and is not counted as a play, nor announced as a new track (2.1 counted one)   [plays 0 -> 0, announcements []]
+PASS ... the play is counted once, when the track has been heard   [0 -> 1, now Third 2]
+PASS paused, and the output switched three times: still paused at the same spot of the same track, nothing counted, nothing announced (2.1 counted a play each time)   [at 1.04 s; after each switch [('paused', 'Third 1', 0.0), ('paused', 'Third 1', 0.0), ('paused', 'Third 1', 0.0)]; plays 1 -> 1]
+PASS ... Play goes on from there, and the play is counted once   [went on: True; plays 1 -> 2, now Third 2]
+
+== a gain plan that changes while its track plays  (+31.9 s)
+PASS a new leveling target while a track plays: after the short ramp, the part already played has the new level too (in 2.1 a rewind brought the old level back)   [gain -2.78 -> -8.78 dB; at 0.5 s x0.3639 (new x0.3639, old x0.7261)]
+PASS ... and a jump back during the ramp gets the new level at once   [x0.7261, wanted x0.7261]
+
+== the ends of tracks measured before 2.1.1  (+35.9 s)
+PASS a track measured by 2.1 is first planned with its end guarded: no more lift there than its loudest moment would allow   [0.78 dB at its end (the cap: 0.78 dB); with the end known 8.00 dB]
+PASS ... its last moments are looked at as it starts (a twentieth of a second of work, not a new measurement) and the plan is made exact while it plays   [version 3, lift at its end 8.00 dB, measured anew: []]
+PASS ... and so is the next track's, before its turn comes   [version 3, waiting [False]]
+PASS the next track then plays with its exact plan
+
+== an output that does not take the sound  (+50.6 s)
+PASS exclusive output that is busy or unplugged: the queue stays where it is (2.1 went through four tracks as if their files were broken)   [('warn', 'Nothing can play right now: the sound card does not take the sound (Device or resource busy). Exclusive output needs the card to itself and connected: is another app playing sound, or is the device unplugged? Press Play again when it is free, or switch the output back in Settings.')]
+(the part with a real sound card that is not there needs ALSA: left out here)
+
+== measuring stays off while leveling is off  (+51.1 s)
+PASS leveling off: changing the number of measuring workers starts no measuring (2.1 began to measure)   [measured: []]
+PASS leveling switched on and off again at once: nothing goes on measuring afterwards   [3 left, then 3]
+
+== files that are away while measuring runs  (+55.9 s)
+PASS files that are not there while measuring runs stay unmeasured (2.1 filed them as unreadable for good), and it is said once   [idle [3]; said ['3 tracks could not be measured for leveling: their files are not there']]
+PASS ... and they are measured once they are back
+PASS the index knows the music folders too
+
+== a restore left half done  (+56.6 s)
+PASS a restore that could neither be finished nor undone: Mewsic does not open the library, and no empty index is made in its place   [{'stopped': 'Unfinished', 'said': 'A restore was cut short, and library.db could not be put back. The files from before the restore are in C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\queue\\limbo\\replaced\\2026-01-01_000000. Mewsic tries again at its next start.'}]
+
+== the settings are gone for good  (+56.8 s)
+PASS settings file and its copy both unreadable: Mewsic starts, says so, and has the music folders back from the index   [{'recovered': 'lost', 'dirs': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\queue\\music'], 'note': 'The settings file could not be read, and neither could the copy Mewsic keeps of it, so the settings are back at their defaults. The music folders were noted in the index and are in place again: your library, playlists and play counts are as they were.', 'before': 11, 'said': [], 'after': 11, 'lists': 9, 'file': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\queue\\music']}]
+PASS ... the library check then finds everything where it was: no track and no playlist entry is dropped   [{'before': 11, 'after': 11, 'lists': 9}]
+PASS ... and without that note in the index (an index 2.1.1 has never opened): no folder is guessed, the user is asked, and the library is left as it is   [{'recovered': 'lost', 'dirs': [], 'note': 'The settings file could not be read, and neither could the copy Mewsic keeps of it, so the settings are back at their defaults. Mewsic no longer knows your music folders: add them again in Settings. Until then the library is left exactly as it is.', 'before': 11, 'said': ['No music folder set yet. Open Settings and add one.'], 'after': 11, 'lists': 9, 'file': []}]
+
+RESULT t_queue: 36 passed, 0 failed  (66 s)

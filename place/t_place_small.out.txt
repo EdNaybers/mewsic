@@ -1,0 +1,12 @@
+
+== started as the compact player  (+3.5 s)
+PASS Mewsic starts as the compact player
+PASS closing Mewsic had noted where the compact player stood   [[300, 200, 474, 148]]
+PASS it comes up where it stood   [(300, 200, 474, 148) for [300, 200, 474, 148]]
+PASS on top
+PASS Windows knows the two windows apart, though the big one was never on screen   [852356, 1376612]
+PASS the full window comes up where it stood two starts ago   [(200, 40, 1000, 680) for [200, 40]]
+PASS and is not kept on top
+PASS Mewsic closed in the ordinary way   [return value 0]
+
+RESULT t_place: 8 passed, 0 failed  (5 s)

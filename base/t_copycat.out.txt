@@ -1,0 +1,159 @@
+
+== color arithmetic  (+0.1 s)
+PASS a color goes into OKLCH and comes back the same   [2.3839275632061192e-07]
+PASS a color no screen can show is brought into range by its colorfulness alone   [(0.500172940404038, 0.13802440241021455, 149.91549738777795)]
+PASS contrast as WCAG counts it: black on white 21, a color on itself 1
+PASS hex and back
+
+== what a cover is like  (+0.1 s)
+PASS a gray cover has no color
+PASS a black cover has none
+PASS a white cover has none
+PASS a black and white photograph has none
+PASS nor has gray with the grain of a JPEG in it
+PASS a red cover: red, all of the cover, as strong as it gets, and no second color   [(27.9, 1.0, 1.0, None, 0.0, 0.0)]
+PASS a blue cover: blue   [(266.4, 1.0, 1.0, None, 0.0, 0.0)]
+PASS a yellow cover: yellow   [(93.7, 1.0, 1.0, None, 0.0, 0.0)]
+PASS a green cover: green   [(148.7, 1.0, 1.0, None, 0.0, 0.0)]
+PASS a navy cover, dark as it is: blue   [(270.0, 1.0, 0.37, None, 0.0, 0.203)]
+PASS a black cover with an orange moon: orange, strong, but little of the cover   [(62.2, 0.227, 1.0, None, 0.0, 0.894)]
+PASS four stray red pixels on a gray cover are not its color   [None]
+PASS a red mark of a twentieth of a gray cover is: red, on a ground that stays gray   [(26.6, 0.073, 1.0, None, 0.0, 0.0)]
+PASS a breath of blue over a gray cover is not a color yet
+PASS a cover with a blue cast: blue, but faint   [(261.8, 1.0, 0.25, None, 0.0, 0.0)]
+PASS the stronger the color, the higher its strength   [((261.8, 1.0, 0.25, None, 0.0, 0.0), (263.1, 1.0, 0.707, None, 0.0, 0.0))]
+PASS a sepia photograph, with nothing else in it: its warm cast, quiet   [(80.0, 0.954, 0.447, None, 0.0, 0.0)]
+
+== two colors on one cover  (+0.2 s)
+PASS two strong colors: the one there is more of is the main one, the other the second   [(267.2, 1.0, 1.0, 30.5, 1.0, 0.0)]
+PASS a strong color wins over a faint one that has more room   [(27.5, 0.276, 1.0, None, 0.0, 0.0)]
+PASS tan over most of a cover does not outvote a clear blue on a sixth of it (earth colors count for little)   [(265.0, 0.359, 1.0, 74.5, 0.351, 0.0)]
+PASS nor does brown outvote a clear teal   [(206.9, 0.323, 0.465, 65.4, 0.302, 0.0)]
+PASS yellow and blue, half and half: blue is the main one (it makes the handsomer dark theme), yellow the second   [(267.2, 1.0, 1.0, 95.4, 1.0, 0.0)]
+PASS orange on three quarters of the cover is the main one all the same, with blue second   [(62.2, 1.0, 1.0, 267.2, 1.0, 0.0)]
+PASS orange lettering on navy: navy is the main one, orange the second   [(269.6, 1.0, 0.493, 62.2, 1.0, 0.0)]
+PASS yellow-green with magenta (a painting like the cover of Icon): green the main one, magenta the second   [(127.2, 1.0, 1.0, 355.7, 1.0, 0.188)]
+PASS red beside orange: one color, not two (they are neighbors on the circle)   [(27.2, 1.0, 1.0, None, 0.0, 0.0)]
+PASS red and green pixel by pixel: red or green, and never the brown the two would mix to   [(27.2, 1.0, 1.0, 148.7, 1.0, 0.0)]
+PASS a picture with a fourth channel reads the same
+PASS an empty picture has no color
+PASS the answer has six parts: hue, amount, strength, second hue, its strength, how much is black
+
+== the colors of a theme: always dark, always readable  (+0.2 s)
+PASS 13,680 covers of every color, amount and strength, with and without a second color, in all four themes: every pair that is read together keeps its contrast   [[]]
+PASS ... and so do the two-color themes with no cover at all   [[]]
+PASS ... and no ground or line is lighter than the ceiling, which is far from light   [0.4566328062494946]
+PASS the least contrast found anywhere: writing 7 or more, dim writing 4 or more, writing in the accent 4.6 or more   [{'text/bg3': 8.06, 'dim/bg2': 6.21, 'dim/bg3': 4.94, 'accent_text/bg2': 5.57, 'accent_text/bg3': 4.58, 'accent/bg2': 4.48, 'accent2/bg2': 7.11, 'heart/bg2': 5.57, 'on_fill/fill': 4.72, 'on_fill/fill2': 4.69, 'fill/bg1': 2.36, 'line/bg1': 1.55}]
+PASS writing in the accent can be told from the dim writing: more colorful and a little lighter, or (a deep red) much more colorful   [[]]
+PASS no mud: no ground is brown, olive or khaki, whatever the cover (no ground has a hue between wine red and pine green, unless it is next to gray)   [[]]
+PASS gold, yellow and lime are light enough to be themselves, in what is marked and on the buttons (darker they are tan, mustard and olive)   [[]]
+PASS no button is in the stretch between gold and leaf green, where a button is mustard or pea green   [[]]
+PASS no button is deep (under light writing) in orange, yellow or green: deep, those are rust, brown and olive   [[]]
+PASS writing on a wash of the accent (the marked page, labels, selected text) keeps 4.5 or more   [{'marked page': 4.62, 'label': 5.63, 'label on a card': 4.6, 'switch': 5.1, 'selected text': 5.53}]
+PASS ... which in every such place is more than the hand-made dark theme that is hardest to read there   [{'marked page': (4.62, 4.35), 'label': (5.63, 4.96), 'label on a card': (4.6, 4.24), 'switch': (5.1, 4.58), 'selected text': (5.53, 5.2)}]
+PASS writing on a wash of the second accent (small labels, notices, a window button under the pointer) keeps 4.5 or more, whether that accent is silver or the ground's own color made light   [{'second label': 6.69, 'second label on a card': 5.06, 'notice': 7.83, 'window button': 5.51}]
+PASS the headings of the two-color themes, written in the highlights' color, keep 4.5 or more on the side panel and on the window's ground   [5.63]
+PASS no cover (dark): reads well, and is charcoal and silver, with next to no color in it   [([], [0.007, 0.008, 0.009, 0.01, 0.013])]
+PASS ... with two colors asked for: the same charcoal, and gold in everything that is highlighted   [('#dfb766', '#caaa67', '#141519')]
+PASS no cover (dusk): reads well, and is charcoal and silver, with next to no color in it   [([], [0.009, 0.01, 0.011, 0.014, 0.018])]
+PASS ... with two colors asked for: the same charcoal, and gold in everything that is highlighted   [('#efc876', '#d4b371', '#2a2d32')]
+PASS the lighter version is a shade lighter in every ground, and still a dark theme   [[(0.159, 0.255), (0.196, 0.296), (0.24, 0.34), (0.292, 0.395), (0.351, 0.456)]]
+PASS the deep version's side menu is as deep as the hand-made dark themes'   [(0.15, 0.196, 0.264)]
+PASS the lighter version's is lighter than any of them, and less than half as light as the darkest ground of a light theme   [(0.264, 0.296, 0.827)]
+PASS a white cover and a black one give the same depth: the cover never sets how light the theme is
+PASS the more of the cover has the color, the more of it the ground takes on   [[0.008, 0.034, 0.058]]
+PASS the stronger the color, the stronger the accent   [[0.059, 0.103, 0.145]]
+PASS one color (Prowl, Pounce): ground, accent, writing and buttons all have the cover's hue, and the second accent is a quiet silver, also when the cover has a second color   [[264, 264, 264, 266]]
+PASS Prowl and Pounce give the colors they gave in 2.3.1 (five covers, written down from it; the red one with the redder red of 2.4)   [{}]
+PASS a blue cover: deep buttons with light writing; a golden one: bright buttons with dark writing   [(0.53, 0.75)]
+
+== black counts on a red and black cover (2.4)  (+5.1 s)
+PASS a red and black cover: red, and the share of it that is black   [(30.5, 1.0, 1.0, None, 0.0, 0.375)]
+PASS a red cover without black has none, and a dark maroon is not black   [((30.5, 1.0, 1.0, None, 0.0, 0.0), (30.3, 1.0, 1.0, None, 0.0, 0.0))]
+PASS all four themes: a black ground, and what is highlighted in the cover's red   [['#fa3d28', '#fa3d28', '#ff7763', '#ff7763']]
+PASS less than a fifth of black, or a faint red: a wine ground, as before
+PASS blue, violet and green keep their dark ground, however black the cover
+PASS with a second color on the cover, Calico and Tabby show the two colors and not the black
+PASS a red mark is a red, not a salmon: on black and on wine   [('#fa3d28', '#fc383f')]
+PASS every red, with and without black: every pair that is read together keeps its contrast   [[]]
+PASS roses with dull green leaves: the green counts as a second color   [(20.6, 1.0, 1.0, 159.4, 0.13, 0.0)]
+PASS a small red ship on a blue sea: the red counts, being strong   [(246.3, 1.0, 0.879, 27.7, 1.0, 0.0)]
+PASS ... a face as large does not: skin is no strong color   [(262.9, 1.0, 1.0, None, 0.0, 0.0)]
+
+== no mud  (+5.4 s)
+PASS a yellow cover: the ground stays next to charcoal (less tinted than with no cover at all), and the yellow is in what is marked, light enough to be gold   [('#161512', '#e8b900', 0.006)]
+PASS an orange cover: charcoal and amber, not brown   [('#171513', '#fd962c')]
+PASS a yellow-green cover: the ground leans to pine green (dark yellow-green would be olive), the accent a little way to green   [('#121710', 137, '#a8c93f', 122)]
+PASS a red cover: the ground is wine red (a dark red with orange in it would be brown) and strongly so   [('#240e10', 15)]
+PASS a cover with a little faint red-orange (skin, rust, firelight): the ground is a wine gray, not cocoa   [('#35292a', 13)]
+PASS a crimson cover keeps its own hue in the ground   [14]
+PASS blue, violet, pink and green grounds keep the cover's own hue   [[161, 199, 264, 300, 340, 6]]
+PASS a lemon yellow cover gives yellow and gold, never green: what is marked stays on the golden side, the button is golden   [('#e0bf0c', 96, '#d2ac27', 91)]
+PASS a yellow-green cover gives lime writing and a leaf green button   [('#a3c946', '#88b662', 132)]
+PASS the hues on both sides of where yellow ends are told apart as yellow and yellow-green
+PASS a strong red: a deep red button with light writing   [#b63c30]
+PASS a red that is not strong (skin, old paper, a faded photograph): a light copper button with dark writing, not a rust one   [#bd8a82]
+PASS a red of middling strength: a salmon button with dark writing (deep, it would be brick)   [#c9837a]
+PASS an orange-red: a coral button with dark writing   [#de7c62]
+PASS the measures behind it: orange to yellow-green turn to mud when dark, red, green and blue do not; brown and tan are earth colors, blue is not
+
+== two colors (Calico, Tabby)  (+5.5 s)
+PASS a cover with one color, blue (dark): the ground and the plain writing are what the one-color theme has, to the last color   [[]]
+PASS ... and everything that is highlighted is gold: what is marked, the hearts, the play button and the sliders, under dark writing   [[('accent', '#e2b859', 85), ('accent_text', '#e2b859', 85), ('heart', '#e2b859', 85), ('fill', '#cdaa5c', 86), ('fill2', '#b1914b', 85)]]
+PASS ... the second accent is the ground's blue made light, where the one-color theme has silver   [('#a7bbe2', '#bcc1ca')]
+PASS ... and it reads well   [[]]
+PASS a cover with one color, blue (dusk): the ground and the plain writing are what the one-color theme has, to the last color   [[]]
+PASS ... and everything that is highlighted is gold: what is marked, the hearts, the play button and the sliders, under dark writing   [[('accent', '#f2c86a', 86), ('accent_text', '#f2c86a', 86), ('heart', '#f2c86a', 86), ('fill', '#d7b366', 85), ('fill2', '#ba9b55', 86)]]
+PASS ... the second accent is the ground's blue made light, where the one-color theme has silver   [('#b7cbf3', '#ccd1da')]
+PASS ... and it reads well   [[]]
+PASS red, green, sea green, blue, violet and pink covers: the ground has the cover's color and the highlights a metal, between copper and gold, a good way from that color   [{5: (5, 82), 20: (20, 84), 30: (28.0, 85), 120: (120, 68), 150: (150, 79), 195: (195, 66), 230: (230, 80), 264: (264, 85), 300: (300, 87), 340: (340, 85)}]
+PASS ... copper over sea green and over yellow-green, where gold would sit badly or too near the cover's own color; gold elsewhere   [{5: 82, 20: 84, 30: 85, 120: 68, 150: 79, 195: 66, 230: 80, 264: 85, 300: 87, 340: 85}]
+PASS ... the metal is richer on a cover of strong color than on a pale one, and never loud   [((85.43589743589743, 0.5), (85.43589743589743, 0.324))]
+PASS an orange cover: no ground can be that color, so the cover's color is in what is highlighted, as in the one-color theme, and the ground under it is a night blue   [('#071724', 245, '#fd8f36', '#181513')]
+PASS a golden cover: no ground can be that color, so the cover's color is in what is highlighted, as in the one-color theme, and the ground under it is a night blue   [('#0b1528', 262, '#eeb300', '#171512')]
+PASS a yellow cover: no ground can be that color, so the cover's color is in what is highlighted, as in the one-color theme, and the ground under it is a night blue   [('#0d142a', 269, '#e0bf0c', '#161612')]
+PASS where a ground can carry a cover's color: red up to scarlet, and from yellow-green round through green, blue and violet to pink; not orange, gold or yellow   [[35, 46, 57, 68, 79, 90, 101, 112]]
+PASS a scarlet cover takes the ground of the red beside it, the first yellow-greens that of the next ones: at the edges the ground still has room to show its color   [('#240d10', '#211011')]
+PASS no cover at all: charcoal and gold
+PASS a cover with two colors, blue and red: the ground and the plain writing in its main color, as in the one-color theme
+PASS ... and everything that is highlighted in its second color   [[('accent', 30), ('accent_text', 30), ('heart', 30), ('fill', 30), ('fill2', 30)]]
+PASS a yellow-green cover with crimson on it: a pine green ground (dark yellow-green would be olive), crimson highlights, and it reads well   [('#11170f', '#e9779b', '#b13965')]
+PASS a faint second color is given enough strength to be seen as a color
+PASS a golden cover with blue on it: the other way round, since only the second color can be a ground: a blue ground, the gold in what is highlighted   [('#0b1529', 263, '#eeb300')]
+PASS a golden cover with crimson on it: the other way round, since only the second color can be a ground: a crimson ground, the gold in what is highlighted   [('#270b0e', 16, '#eeb300')]
+PASS a golden cover with green on it: the other way round, since only the second color can be a ground: a green ground, the gold in what is highlighted   [('#0a1911', 159, '#eeb300')]
+PASS a golden cover with yellow-green or orange-red on it: neither makes a clear ground, so the night blue it is   [(((262.0, 0.9), (85, 1.0)), ((267.55555555555554, 0.9), (100, 1.0)))]
+PASS an orange-red cover with raspberry on it: that ground would be the one-color theme's wine red again, so the night blue it is   [((236.15384615384616, 0.9), (40, 1.0))]
+PASS a black cover with a red figure: red marks on next to charcoal in the one-color theme, a red ground with gold here: the ground shows a clear color however little of the cover has it   [('#191414', '#1f1112')]
+PASS ... but a breath of color over a gray cover does not make a colored ground   [#141519]
+PASS the more of the cover has the color, the more of it the ground takes on, here too
+PASS a faint second color near the first (a pale teal on a pale blue cover) could not be told from it at a glance: there the cover counts as having one color, and the highlights are the metal   [(((245, 0.1), (84.46153846153847, 0.29540000000000005)), ((245, 1.0), (186, 0.6)))]
+PASS 16,994 covers, with one color, with two and with none: the two-color theme is never the one-color theme again: what is highlighted or the ground is plainly another color   [[]]
+PASS ... how near they come: where the ground is the same, what is highlighted is 8 or more apart (2 can be seen side by side); where the highlights are the same, the grounds are 2 or more apart   [((8.6, ('dark', (114, 0.0, 0.0, None, 0.0))), (2.2, ('dark', (110, 1.0, 0.2, 165, 0.1))))]
+PASS every color a hand-made theme names is there   [[]]
+PASS the same cover gives the same colors every time
+PASS a tone of three parts, as 2.3 had it, still gives colors, of both kinds
+
+== the four themes  (+9.7 s)
+PASS the four are themes, first in the order, and nothing else follows the cover   [['copycat', 'copycatdusk', 'copycatcalico', 'copycattabby', 'housecat']]
+PASS their names: Prowl and Pounce (one color), Calico and Tabby (two)   [['Copycat Prowl', 'Copycat Pounce', 'Copycat Calico', 'Copycat Tabby']]
+PASS ... and the line about each says which it is   [['one color from the cover that plays', 'the same, a shade lighter', "two colors: the cover's and a second", 'the same two, a shade lighter']]
+PASS the two of 2.3 keep the names settings have saved for them, so a saved choice still holds
+PASS every theme is in the order once
+PASS all are dark themes with a name and a line about them   [['one color from the cover that plays', 'the same, a shade lighter', "two colors: the cover's and a second", 'the same two, a shade lighter']]
+PASS with nothing playing all four are charcoal: Prowl and Pounce with silver, Calico and Tabby with gold   [['#a7bacd', '#b7cade', '#dfb766', '#efc876']]
+PASS told a cover, all four change, each in its own depth and kind   [[('#739efc', '#3a65c7'), ('#89b0ff', '#3a65c7'), ('#e68171', '#d17f72'), ('#f89080', '#db887b')]]
+PASS told the same cover again, nothing changes and they say so
+PASS the hand-made themes are left alone
+PASS their colors with nothing playing can still be asked for (stand-in covers are drawn in them)
+PASS stand-in covers are charcoal and silver under all four, whatever plays: under Calico and Tabby too (in their gold they would be tan tiles)   [[(0.6549019607843137, 0.7294117647058823, 0.803921568627451), (0.7176470588235294, 0.792156862745098, 0.8705882352941177), (0.6549019607843137, 0.7294117647058823, 0.803921568627451), (0.7176470588235294, 0.792156862745098, 0.8705882352941177)]]
+PASS the stylesheet gets every color by name and nothing that is not a color
+PASS told no cover, they are as with nothing playing again
+PASS the two-color themes keep each color to its place: the glow in the corner is the ground's own color, the edge of the panels and their headings are the highlights'
+PASS each has a picture of its own for the side menu, named in its rules
+PASS Copycat Prowl: a picture of the size of the others, in white and black only (the ground shows through, whatever its color)   [['#000', '#fff', 'none']]
+PASS Copycat Pounce: a picture of the size of the others, in white and black only (the ground shows through, whatever its color)   [['#000', '#fff', 'none']]
+PASS Copycat Calico: a picture of the size of the others, in white and black only (the ground shows through, whatever its color)   [['#000', '#fff', 'none']]
+PASS Copycat Tabby: a picture of the size of the others, in white and black only (the ground shows through, whatever its color)   [['#000', '#fff', 'none']]
+
+RESULT t_copycat: 141 passed, 0 failed  (10 s)

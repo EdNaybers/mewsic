@@ -1,0 +1,102 @@
+
+== a restore, and everything that can go wrong with one  (+0.0 s)
+PASS folders in the backup folder whose names begin with 'replaced-' are left alone (2.1 deleted all but the newest two of them)   [['mewsic-backup-2027-01-02_0059-manual.tar.gz', 'replaced-000-photos', 'replaced-2020-01-01_000000', 'replaced-ancient-notes', 'replaced-archive']]
+PASS so is everything in the folder of replaced files that Mewsic did not put there itself   [['2019-01-01_000000', '2027-01-02_005947', '2027-01-02_005947-2', 'holiday-pictures']]
+PASS four restores within moments of each other: each one's folder was there with the index it replaced, and two are kept in the end   [[True, True, True, True] ['2027-01-02_005947', '2027-01-02_005947-2']]
+PASS the folder the last message names is there and holds the index that was replaced   [Restored the backup from Jan 2, 12:59 AM: 5 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\tidy\data\replaced\2027-01-02_005947.]
+PASS no folder of replaced files is made in the backup folder any more   [['mewsic-backup-2027-01-02_0059-manual.tar.gz', 'replaced-000-photos', 'replaced-2020-01-01_000000', 'replaced-ancient-notes', 'replaced-archive']]
+PASS a restore without its settings goes through (4 moves)   [(5, [1, 2], 'now') Restored the backup from Jan 2, 12:59 AM: 5 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\count\data\replaced\2027-01-02_005948.]
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+PASS ... a failure at any of its 4 moves leaves the old library whole, says so, and leaves nothing lying about (2.1 could leave no index at all and say 'Nothing was changed')
+PASS ... and cut short at any of them (a power cut), the next start puts the old library back and says what happened
+PASS a restore with its settings goes through (6 moves)   [(5, [1, 2], 'then') Restored the backup from Jan 2, 12:59 AM: 5 tracks, with its settings. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\count\data\replaced\2027-01-02_005949.]
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+restore: OSError [Errno 28] No space left on device
+PASS ... a failure at any of its 6 moves leaves the old library whole, says so, and leaves nothing lying about (2.1 could leave no index at all and say 'Nothing was changed')
+PASS ... and cut short at any of them (a power cut), the next start puts the old library back and says what happened
+PASS cut short after the last file was in place: the note says that the restore was done   [(5, [1, 2], 'now')]
+PASS ... and the next start finishes it instead of undoing it   [Restored the backup from Jan 2, 12:59 AM: 5 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\late\data\replaced\2027-01-02_005951.]
+restore: RuntimeError the index that arrived holds 5 tracks, not the 999 of the backup
+PASS an index that does not hold what the backup said is not kept: the old one comes back   [The restore could not be completed (the index that arrived holds 5 tracks, not the 999 of the backup). Your library is as it was before.]
+restore: PermissionError [Errno 13] Permission denied
+restore, putting back library.db : [Errno 13] Permission denied
+restore, putting back session.json : [Errno 13] Permission denied
+PASS when the old files cannot be put back either, the message names what is missing and where it is, and the note stays for the next start   [The restore could not be completed (Permission denied), and library.db, session.json could not be put back. The files from before the restore are in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\stuck\data\replaced\2027-01-02_005952. Mewsic tries again at its next start.]
+PASS ... and Mewsic is told not to open a library in that state
+PASS ... the next start puts them back, and the library may be opened again   [(7, [3], 'now') A restore was cut short before it was finished. Your library is as it was before; the restore can be started again in Settings.]
+PASS cut short, and the data folder has been moved before the next start: put back all the same   [(7, [3], 'now') A restore was cut short before it was finished. Your library is as it was before; the restore can be started again in Settings.]
+PASS cut short, and the old index is nowhere to be found afterwards: that is what it says, not 'as it was before'   [A restore was cut short, and library.db could not be put back. The files from before the restore are in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\vanished\data\replaced\2027-01-02_005952. Mewsic tries again at its next start.]
+restore, reading what was under way: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+PASS cut short while the old index was on its way out, and the note about it cannot be read: whatever is missing from the data folder is put back, and that is said   [(7, [3], 'now') A restore was cut short, and the note Mewsic keeps about one under way cannot be read. What was missing from its data folder was put back from C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\garbled\data\replaced\2027-01-02_005952.]
+restore, reading what was under way: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+PASS cut short while the new index was in, its queue not yet, and the note about it cannot be read: whatever is missing from the data folder is put back, and that is said   [(5, [3], 'now') A restore was cut short, and the note Mewsic keeps about one under way cannot be read. What was missing from its data folder was put back from C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\garbled\data\replaced\2027-01-02_005953.]
+restore, covers and lyrics: [Errno 28] No space left on device
+PASS covers that cannot be copied back: the index is restored all the same, and the message says where the covers still are   [Restored the backup from Jan 2, 12:59 AM: 5 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\covers\data\replaced\2027-01-02_005953. Some fetched covers or lyrics could not be copied back (No space left on device); they are still in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\covers\backups\covers-and-lyrics.]
+(no second drive here to put the backups on: that part is left out)
+PASS nothing prepared: nothing happens
+restore: RuntimeError the prepared restore is incomplete
+PASS a prepared restore that has lost its index: nothing is touched, and that is what it says   [The restore could not be completed (the prepared restore is incomplete). Nothing was changed.]
+
+== music that is not there at the library check  (+6.2 s)
+PASS 1 track in a folder whose drive is not connected: kept with playlist places and play counts, and all as before once it is back (2.1 dropped them)   [1 held, 0 removed, empty ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\one1\\music']; after: 1 tracks, held None]
+PASS 200 tracks in a folder whose drive is not connected: kept with playlist places and play counts, and all as before once it is back (2.1 dropped them)   [200 held, 0 removed, empty ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\one200\\music']; after: 200 tracks, held None]
+PASS 201 tracks in a folder whose drive is not connected: kept with playlist places and play counts, and all as before once it is back   [201 held, 0 removed, empty ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\one201\\music']; after: 201 tracks, held None]
+PASS a 60-track second folder in a 1,260-track library, empty: its tracks are kept   [{'held': 60, 'held_empty': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small'], 'removed': 0}]
+PASS the question before forgetting names that folder, its number, and that it is empty   [{'gone': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small': 60}, 'which': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0048.wav': 1, 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0049.wav': 2, 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0050.wav': 3, 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0051.wav': 4, 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0052.wav': 5, 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\two\\small\\album004\\s0053.wav': 6,]
+PASS Forget missing tracks drops them   [60]
+PASS two albums deleted from a folder: dropped at the next check, as before   [{'held': None, 'removed': 24}]
+PASS 336 of a folder's 1,176 tracks missing at once: kept, and not called an empty folder   [{'held': 336, 'held_empty': [], 'removed': 0}]
+PASS ... until Forget missing tracks says they are gone for good
+PASS a folder taken off the list of music folders: its 840 tracks leave the library at the next check   [{'held': None, 'removed': 840}]
+PASS a music folder that is not there at all: nothing of it is dropped   [{'held': None, 'removed': 0, 'missing_dirs': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\three\\b']}]
+PASS ... and the question before forgetting says so: its 300 stay, the one file deleted elsewhere would go   [{'gone': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\three\\a': 1}, 'which': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\three\\a\\album000\\a0000.wav': 919}, 'empty': [], 'spared': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\three\\b': 300}}]
+PASS ... which is exactly what forgetting then does   [{'held': None, 'removed': 1}]
+PASS a music folder inside another one, empty: its own 30 tracks are kept, judged on its own   [{'held': 30, 'held_empty': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\three\\a\\inner'], 'removed': 0}]
+PASS three folders each losing 156 tracks at once (468 of 930): kept, as a large part of the whole library   [{'held': 468, 'removed': 0}]
+PASS a music folder emptied into another one: that is a move, not a missing drive, so its old entries go and the new ones come, with no doubles left behind   [{'held': None, 'held_empty': None, 'removed': 260, 'added': 260}]
+PASS half of a folder's missing tracks found elsewhere, half nowhere: that could be a drive after all, they are kept   [{'held': 260, 'removed': 0, 'added': 116}]
+PASS two of ten gone from a folder that still holds music, and five that are in no music folder any more: none of them kept   [set() []]
+
+== playlists and tracks: all of a change or none of it  (+11.8 s)
+PASS a new list that cannot be written leaves the playlist as it was (2.1 left it empty)   [ProgrammingError: [1, 2, 3, 4, 5]]
+PASS a new list that can be written replaces it, in order, repeats included
+PASS tracks whose playlist places cannot be removed are not removed either   [IntegrityError: 8 tracks, list [1, 2, 3, 4, 5]]
+PASS a playlist whose entries cannot be removed is not removed either   [IntegrityError]
+PASS ... and when everything can be done, it is: the tracks, their playlist places, and the heart kept for a return
+PASS several writes made as one: a failure after them takes them all back
+PASS adding to a playlist goes on as before: at its end   [from place 5: [2, 4, 5, 6, 7]]
+PASS nobody reads a playlist while it is half replaced   [[] [[2]]]
+PASS deleting a playlist removes it and its entries
+
+== the settings file: damaged, missing, cut short  (+12.2 s)
+PASS no settings at all: a first start
+PASS the file as it should be
+PASS the file is gone and its copy is there: the copy is used (2.1 started from scratch here, music folders and all)
+PASS cut off between setting the old file aside and putting the new one in its place, as 2.1 saved: the new one is used
+PASS ... and if the new one was not finished, the copy
+PASS a settings file holding the word null: Mewsic starts, with the copy (2.1 did not start)
+PASS ... the next save puts a good file in place and does not let the damaged one replace the good copy
+PASS a settings file holding a list: Mewsic starts, with the copy
+PASS a settings file holding half of itself: Mewsic starts, with the copy
+PASS a settings file holding nothing: Mewsic starts, with the copy
+PASS a settings file holding no text at all: Mewsic starts, with the copy
+PASS neither the file nor its copy can be read: defaults, said to be lost, and no guess at the music folders
+PASS values of the wrong kind are left at their defaults, and named; the rest is kept   [ ['library_dirs', 'playlist_themes', 'shuffle', 'theme', 'volume', 'window', 'zoom_main']]
+PASS while settings are saved there is no moment without a settings file
+PASS a save cut off at either of its two steps: the next start reads the settings from the file itself, old or new
+PASS a save that cannot be written whole (a full disk) changes nothing in the file and says so   [OSError]
+PASS the backup folder is still found when only the copy of the settings is there   [C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\keep\somewhere else]
+
+== playlist files: the file an entry names, not a guess  (+12.3 s)
+PASS an entry naming a file that exists outside the library is not swapped for a library track of the same name (2.1 played the other recording)   [found ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\elsewhere\\Band\\Studio\\01 Anthem.flac', 2, 3]]
+PASS ... unless the library holds a copy of that very file   [found ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\elsewhere\\Band\\Studio\\01 Anthem.flac', 2, 3]]
+PASS ... and an entry whose file is gone is still found in the library, as before   [found ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\keep\\elsewhere\\Band\\Studio\\01 Anthem.flac', 2, 3], moved 2, by tags 0]
+
+RESULT t_keep: 71 passed, 0 failed  (12 s)

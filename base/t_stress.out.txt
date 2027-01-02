@@ -1,0 +1,12 @@
+
+== random playing at speed  (+0.2 s)
+seed 101: {'done': 300, 'plays': True, 'left': 0, 'acts': {'idle': 121, 'play': 58, 'nxt': 35, 'jump': 19, 'lev': 22, 'pause': 13, 'rep': 14, 'shuf': 11, 'vol': 7}, 'said': [], 'exit': 0, 'took': 30, 'where': '', 'err': ''}
+seed 103: {'done': 300, 'plays': True, 'left': 0, 'acts': {'idle': 137, 'rep': 14, 'play': 46, 'nxt': 29, 'vol': 7, 'jump': 17, 'shuf': 12, 'lev': 24, 'pause': 14}, 'said': [], 'exit': 0, 'took': 30, 'where': '', 'err': ''}
+seed 105: {'done': 300, 'plays': True, 'left': 0, 'acts': {'idle': 131, 'shuf': 10, 'play': 38, 'rep': 14, 'nxt': 38, 'jump': 19, 'vol': 12, 'lev': 24, 'pause': 14}, 'said': [], 'exit': 0, 'took': 26, 'where': '', 'err': ''}
+seed 106: {'done': 300, 'plays': True, 'left': 1, 'acts': {'play': 50, 'idle': 133, 'rep': 19, 'nxt': 36, 'lev': 21, 'pause': 17, 'jump': 11, 'shuf': 9, 'vol': 4}, 'said': [], 'exit': 0, 'took': 30, 'where': '', 'err': ''}
+PASS 4 runs of 300 quick actions: none stands still (2.1 and every version before it could, for good: the window froze and Mewsic had to be ended by hand)
+PASS ... and none falls over
+PASS ... and after each of them, an album started the ordinary way plays
+tear-downs that did not come back within their two seconds and were left behind, in all 4 runs: 1
+
+RESULT t_stress: 3 passed, 0 failed  (117 s)

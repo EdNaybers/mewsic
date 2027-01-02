@@ -1,0 +1,13 @@
+
+== a copy of Mewsic with a needed part taken out  (+0.0 s)
+PASS the copy is made, and the part that gives Mewsic its spectrum is taken out of it   [['libgstspectrum.dll']]
+PASS asked in a terminal, the installed Mewsic says that all is there   [exit 0]
+PASS asked in a terminal, the copy says what is missing   [exit 1: MISSING  GStreamer's spectrum]
+
+== the same question from a program without a terminal  (+16.9 s)
+PASS the program that asks has no terminal and no output of its own   [exit 0: {'had_output': False, 'whole': 0, 'broken': 1, 'version': 0}]
+PASS the installed Mewsic: the check is made all the same, its findings are in check.txt among Mewsic's data, and it ends with 0   [exit 0; check.txt: 18 lines]
+PASS the copy with the part taken out ends with 1, and check.txt names the part (2.1 ended with 0 and had checked nothing)   [exit 1; MISSING  GStreamer's spectrum]
+PASS --version from such a program has nobody to tell: it ends quietly and writes nothing   [exit 0, []]
+
+RESULT t_check: 7 passed, 0 failed  (19 s)
