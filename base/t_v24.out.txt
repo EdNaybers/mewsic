@@ -1,0 +1,57 @@
+
+== the lines behind the paw  (+0.4 s)
+PASS the last six are kept, the newest first   [['line 7', 'line 6', 'line 5', 'line 4', 'line 3', 'line 2']]
+PASS a problem puts the dot on the paw
+PASS opening the list takes it away
+PASS work under way is one line that follows along where it stands   [['other', 'Checking 5 of 9', 'a problem', 'line 7', 'line 6', 'line 5']]
+PASS ... and is not pushed out by newer ones   [['more 6', 'more 5', 'more 4', 'more 3', 'more 2', 'Checking 5 of 9']]
+PASS the result takes its place, on top   [['Checked', 'more 6', 'more 5', 'more 4', 'more 3', 'more 2']]
+PASS a finished line stays when the next one comes
+PASS work that ends without a word leaves no line
+PASS a question waits until it is answered   [['later 8', 'later 7', 'later 6', 'later 5', 'later 4', 'Yes or no?']]
+PASS a button goes when what it does cannot be done any more
+PASS ages
+
+== the tone controls: how much louder a setting can make a note  (+0.4 s)
+PASS the equalizer is there
+PASS the room kept is never less than what the element really adds (half a dB allowed: a whole one is kept free anyway)   [[(-0.0, (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), (0.0, (0, 0, 0, 0, 0, 0, -1, -3, -5, -6)), (0.02, [11, 0, 0, 0, 0, 0, -12, 0, 10, 0])]]
+PASS and seldom much more   [[(4.17, [12, 12, 12, 12, 12, 12, 12, 12, 12, 12]), (1.77, (0, 0, 0, 0, 0, 0, 1, 3, 5, 6))]]
+PASS flat, or only cuts at the top: no room needed
+PASS leveling off: the track is turned down by what the boost needs, and by nothing without one
+PASS leveled down by 8 dB there is room for 6 already, and for 9 it goes a little further   [[-8.0, -8.0, -9.5]]
+
+== through the engine  (+1.3 s)
+genres: 2 albums updated in 0.00 s
+PASS the collection is read
+PASS it plays
+PASS off: no equalizer in the path of the sound
+PASS switched on: it is in the path, and the track goes on where it was   [(0.5061247, 0.51176)]
+PASS without counting as a new play
+PASS moved: the element follows at once
+PASS off again: out of the path
+
+== a pause in the instant a track starts  (+2.3 s)
+PASS twelve times, from at once to an eighth of a second after: paused each time, and it stays put
+PASS Play goes on from there   [('playing', 0.306364)]
+PASS Next and then Space at once: the next track, paused   [('paused', 0.306872)]
+PASS Play and then Pause from a standstill   [paused]
+
+== is there a newer version  (+12.9 s)
+PASS versions are compared by their numbers
+PASS the address is the one of the releases   [https://api.github.com/repos/EdNaybers/mewsic/releases/latest]
+PASS switched off, nothing is asked
+PASS switched on: asked once a day   [1]
+newer version? no network
+PASS no answer, or the same version: not a word
+PASS a newer one is told of, once   [['Mewsic 99.1 is out. This is 2.4.2.']]
+
+== the check-up  (+12.9 s)
+PASS each album with what it lacks   [[('First', ['genre']), ('Second', ['cover', 'year'])]]
+
+== the icons  (+12.9 s)
+PASS all are filled shapes, none is drawn with strokes: newer GTKs fill those, and a ring becomes a disc   [62]
+
+== closing  (+12.9 s)
+PASS Mewsic closes
+
+RESULT t_v24: 37 passed, 0 failed  (13 s)

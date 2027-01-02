@@ -1,0 +1,115 @@
+genres: 5 albums updated in 0.00 s
+PASS the test collection is read in   [0.1 s]
+
+== the compact player with nothing queued  (+2.1 s)
+PASS it says that nothing plays, and what Play would do   [('Nothing playing', 'Press Play for random albums', 'or pick an album in the full window')]
+PASS in two short lines, neither of them cut off   [cut off: [False, False, False]; 474x148]
+PASS and the big window comes back from it   [0.1 s]
+this machine: a real mouse and keyboard | display GdkWin32Display | closed popovers kept quiet: False
+PASS music plays and the Queue page lists it   [0.1 s]
+
+== the sliders of the tone controls  (+5.4 s)
+PASS a click on the sound button opens the list they are in   [0.4 s]
+PASS the numbers stand over their sliders   [[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5]]
+MEASURED the slider is seen -0.5, -0.5 dots from where its place was reckoned (140 light dots, 1 dots to a pixel)
+PASS drawn up: the slider is taken where one sees it   [0]
+PASS drawn up: it never goes against the hand   [[]]
+PASS drawn up: it goes as far as the hand   [0.0 8.0 8.00]
+PASS drawn up: nothing around it changes its size   [{(454, 711, 33)}]
+MEASURED the slider is seen -0.5, -0.5 dots from where its place was reckoned (180 light dots, 1 dots to a pixel)
+PASS drawn down: the slider is taken where one sees it   [0]
+PASS drawn down: it never goes against the hand   [[]]
+PASS drawn down: it goes as far as the hand   [8.0 -6.0 -6.00]
+PASS drawn down: nothing around it changes its size   [{(454, 711, 33)}]
+PASS a click above it is half a decibel up   [0.4 s]
+PASS a click below it is half a decibel down   [0.4 s]
+
+== the sleep timer  (+15.9 s)
+PASS the player bar has the moon button, dark and without a word   [Sleep timer: have the music stop by itself, after this track, after this album, or after a while]
+PASS a click on it opens the list   [0.4 s]
+PASS it offers: after this track, after this album, a length of time, and whether the track may finish first   [['Sleep timer', 'Have the music stop by itself. It stops there with Repeat or Keep going on as well.', 'After this track', '0:05 to go', 'After this album', 'This is its last track, 0:05 to go', 'IN A WHILE', '15 min', '30 min', '45 min', '1 hour', '1½ hours', '2 hours', 'or in']]
+PASS 'After this album': the moon is lit and says 'Album'   [0.4 s]
+PASS the notice says when the music stops, and that Keep going does not change it   [Sleep timer: the music stops when this album ends, which is after this track, in less than a minute. Keep going is on, and the music stops there all the same.]
+PASS and the list behind the paw offers 'Turn it off'   [['Turn it off']]
+PASS 'Turn it off' turns it off   [0.1 s]
+
+== moving tracks in the queue  (+19.1 s)
+PASS the page says how a track is moved, and what a move changes   [Drag a track to move it, or select it and press Alt+Up or Alt+Down. Shuffle is off: a move changes the queue itself.]
+PASS a row dragged with the real mouse is taken along, and a line shows where it would land   [True / drop-before]
+PASS let go: the track is where the line was, selected   [0.1 s]
+PASS the notice says where it is now   [ALAC tone is at place 2 of 24 in the queue now.]
+PASS the Undo button says what it would take back   [Undo the move of ALAC tone  (Ctrl+Z)]
+PASS no line and no pale row are left
+PASS Ctrl+Z: the queue is as it was   [0.1 s]
+PASS another one dragged right after it, from place 5 to 2   [0.1 s]
+PASS another one dragged right after it, from place 3 to 5   [0.1 s]
+PASS another one dragged right after it, from place 4 to 1   [0.1 s]
+PASS and three times Undo: the queue is as it was   [['曲のタイトル', 'Vorbis tone', 'Opus tone', 'AAC tone', 'ALAC tone', 'WAV tone']]
+PASS Alt+Down: the selected track goes down one place, and stays selected   [0.1 s]
+PASS Alt+Up: and up again   [0.1 s]
+PASS Delete: the selected track is taken out of the queue   [0.1 s]
+PASS which the notice says, with Undo   [Taken out of the queue: Opus tone.]
+PASS the Undo button brings it back   [0.4 s]
+
+== a click right after a menu  (+30.1 s)
+MEASURED clicks on the spot after a menu entry was chosen: 6 of 6 went to what was under the pointer (closed popovers kept quiet: False)
+
+== the compact player  (+48.3 s)
+PASS music plays and the visualizer runs   [0.1 s]
+PASS the header has the button for the compact player, and its hover text names Ctrl+M
+PASS a click on it: the compact player shows, the big window is hidden   [0.4 s]
+PASS the music plays on: the same sound engine, the same queue
+PASS without a break: the track is further along by the time that passed   [1.28 s played in 1.27 s]
+PASS it shows title, artist and album of what plays   [曲のタイトル / 日本語アーティスト / アルバム]
+PASS the cover, the progress, previous / pause / next, the heart, 'add to a playlist', the sleep timer, and minimize / full window / close
+PASS it is a small window   [474x148 beside (1380, 880), everything 1 times as large]
+PASS Windows has the small window on screen and not the big one
+PASS and the small window is the one in front
+PASS nothing of the big window moves any more: no visualizer, no lyrics clock, Mew still
+PASS the setting is kept at once
+PASS Next, clicked in the compact player, goes to the next track   [0.4 s]
+PASS the hidden big window is not brought up to date for it   [曲のタイトル]
+PASS the round button pauses   [0.4 s]
+PASS Windows' media controls are still connected while only the compact player shows
+PASS and hold the song the compact player shows, paused   [{'status': 4, 'next': 1, 'title': 'Vorbis tone', 'artist': 'The Format Zoo', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}]
+PASS the space bar plays again   [0.1 s]
+PASS the heart gives the track its heart   [0.4 s]
+PASS the list says so   [Vorbis tone: heart given. It is in Favorites now.]
+PASS the button beside the heart opens the playlists   [0.4 s]
+PASS 'Evening': the track is in that playlist   [0.4 s]
+PASS the moon opens the sleep timer's list   [0.4 s]
+PASS 'After this track': the moon there is lit and says 'Track'   [0.4 s]
+PASS the newest line says when the music stops   [Sleep timer: the music stops when this track ends, in less than a minute. Keep going is on, and the music stops there all the same.]
+PASS and the list behind the small window's paw offers 'Turn it off'   [['Undo', 'Turn it off']]
+PASS which turns it off   [0.1 s]
+PASS a very long title does not make the window wider   [474 / 474]
+PASS Ctrl+M: the big window is back, the compact player gone   [0.1 s]
+PASS its bar shows what is current now; still the same sound engine   [Vorbis tone]
+PASS it is as large as it was   [1380x880 / (1380, 880)]
+PASS nothing is left to catch up on, and the setting follows
+PASS Windows has the big window on screen and in front again
+PASS the music plays, and what moves in the big window moves again   [0.1 s]
+PASS Ctrl+M in the big window: the compact player again   [0.1 s]
+PASS a double-click on the cover brings the full window back   [0.4 s]
+PASS and the header's button the compact player   [0.4 s]
+
+== Next album (the leaping cat), the window's one size, the look of the pin  (+64.4 s)
+PASS both players have the cat right after Next track, drawn as the leaping cat   [mew-leap-symbolic / mew-leap-symbolic]
+PASS its hover text names what it does and its key; a screen reader calls it 'Next album'
+PASS the pin is filled while it is on, an outline while it is off   [shown=True on=True icon=mew-pin-on-symbolic]
+PASS (one album in the queue, playing)   [0.1 s]
+PASS the cat pressed with no other album in the queue: an album is added and plays, and the notice says which   [0.4 s]
+PASS the album stands whole at the end of the queue and plays from its first track
+PASS the window is as high as it was and the cat is where it was, under the pointer   [(1796, 970) -> (1796, 970), height 148 -> 148]
+PASS pressed again on the spot: on to yet another album   [0.1 s]
+PASS the Albums page set to a decade: Next album is given that decade's albums to pick from   [the albums of the 2010s: [1, 7]]
+PASS Ctrl+Shift+Right: an album of that decade, and the notice says where from   [0.1 s]
+PASS the Albums page back on 12 random: the pick is from the whole library again
+PASS and all through this the window has kept its height   [0.1 s]
+
+== closing from the compact player  (+69.0 s)
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS closed from the compact player: the settings say so, for the next start   [True]
+PASS and the queue and the place in the track were kept
+
+RESULT t_compact: 92 passed, 0 failed  (69 s)

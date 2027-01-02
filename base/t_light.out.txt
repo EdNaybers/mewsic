@@ -1,0 +1,32 @@
+
+== which playlists a track is in  (+0.1 s)
+PASS a new index has the list of playlists by track   [['pl_by_track', 'pl_items']]
+PASS removing a track's playlist places, and asking which playlists hold a track, go by it instead of reading every entry of every playlist   [SEARCH playlist_items USING INDEX pl_by_track (track_id=?) || SEARCH playlist_items USING COVERING INDEX pl_by_track (track_id=?) | USE TEMP B-TREE FOR GROUP BY]
+25,000 tracks, one playlist of 25,000 and twenty of 500 (35,000 entries). With the index / without it:
+  1,000 tracks leave the library: 7 ms / 955 ms
+  which playlists hold this track, asked 200 times: 1 ms / 357 ms
+  a playlist of 25,000 written anew: 63 ms / 46 ms
+  the size of the index file: 11.52 MB / 11.12 MB
+PASS the answers are the same with it and without it   [(4, 34000, 34000)]
+PASS 1,000 tracks leaving the library: many times faster   [7 ms against 955 ms]
+PASS asking which playlists hold a track (done at every start of a track): many times faster   [1 ms against 357 ms for 200]
+PASS its price: writing a playlist of 25,000 anew stays a matter of a moment (under a third of a second), and the index file grows by less than a megabyte   [63 ms against 46 ms; +401,408 bytes for 35,000 playlist entries]
+PASS an index made by an earlier Mewsic gets it when it is opened, and loses nothing by that
+
+== reading playlist files  (+3.8 s)
+PASS fifty entries that name library files by their very paths: all found, and the library was not read through for it (2.1 read all of it for every playlist file)   [(50, 0)]
+PASS a file that has moved and one known by artist and title only are still found the other ways, for which the library is read once   [([6, 778, 901, None], 1, 1, 1)]
+PASS ... and not again for the six playlist files that follow in the same import   [1]
+PASS a playlist file read by itself gives the same answer
+six playlist files of one entry each, 25,000 tracks in the library: 1 ms (reading the whole library for each, as before: 2637 ms)
+PASS six small playlist files are read many times faster   [1 ms against 2637 ms]
+
+== measuring speed  (+7.8 s)
+PASS Gentle measures at most as many tracks at once as Normal, on 1 to 64 processors (with fewer than eight, 2.1's Gentle measured two and its Normal one)   [[(1, 1, 1), (2, 1, 1), (4, 1, 1), (6, 1, 1), (8, 2, 2), (12, 3, 2), (16, 4, 2), (32, 8, 2), (64, 8, 2)]]
+PASS on four processors, a measuring set to Gentle works on one track at a time   [1]
+
+== a Mewsic that says it is closing, and does not go  (+7.8 s)
+PASS a later start gives up after its 45 seconds and says that the first one will not go (2.1: another half minute after every answer, 200 times over, an hour and forty minutes)   [('closing', [30.0, 14.9], 2)]
+PASS one that is closing and then goes: the start waits for it and becomes the Mewsic that runs   [('first', [30.0])]
+
+RESULT t_light: 16 passed, 0 failed  (8 s)

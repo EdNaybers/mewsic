@@ -1,0 +1,10 @@
+
+== the next start  (+3.5 s)
+PASS closing Mewsic had noted where the big window stood   [[200, 40]]
+PASS the big window comes up where it stood   [(200, 40, 1000, 680) for [200, 40]]
+PASS at the size it had   [(200, 40, 1000, 680) for [1000, 680]]
+PASS the compact player is put somewhere, and Mewsic is closed from it   [(300, 200, 474, 148)]
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS closed from the compact player: its place is in the settings   [[300, 200, 474, 148]]
+
+RESULT t_place: 6 passed, 0 failed  (7 s)

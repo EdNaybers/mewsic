@@ -1,0 +1,4 @@
+D:\a\mewsic\mewsic\packaging\windows\test\t_ui.py:439: DeprecationWarning: Gtk.Widget.get_style_context is deprecated
+  found, c = (w or app.win).get_style_context().lookup_color("mew_" + name)
+D:\a\mewsic\mewsic\packaging\windows\test\t_ui.py:439: DeprecationWarning: Gtk.StyleContext.lookup_color is deprecated
+  found, c = (w or app.win).get_style_context().lookup_color("mew_" + name)

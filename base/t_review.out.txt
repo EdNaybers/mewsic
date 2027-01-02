@@ -1,0 +1,196 @@
+
+== 1: a file that is there but does not answer  (+0.1 s)
+PASS it stays in the library, under the same number   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 1, 'closed': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\silent\\music\\a\\01.wav'], 'unchanged': True, 'seconds': 0.0}]
+PASS ... and in its playlist, at its place   [[2, 1]]
+PASS the check says that it could not be read   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 1, 'closed': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\silent\\music\\a\\01.wav'], 'unchanged': True, 'seconds': 0.0}]
+PASS the next one finds all of it again and has nothing to say   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 3, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'unchanged': True, 'seconds': 0.0}]
+PASS the question before Forget missing tracks does not count it   [{'gone': {}, 'which': {}, 'empty': [], 'spared': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\silent\\music': 1}}]
+PASS a file that was really deleted still leaves the library   [{'added': 0, 'changed': 0, 'removed': 1, 'total': 2, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'seconds': 0.0}]
+
+== 1: a folder that is a link to another drive, and that drive is not there  (+0.2 s)
+PASS its songs are in the library   [{'a/01.wav': 1, 'more/b/01.wav': 2, 'more/b/02.wav': 3}]
+PASS without the drive they stay   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 1, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 1, 'closed': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\linked\\music\\more'], 'unchanged': True, 'seconds': 0.0}]
+PASS ... and the check names the link   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 1, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 1, 'closed': ['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\linked\\music\\more'], 'unchanged': True, 'seconds': 0.0}]
+PASS the link itself taken away: they go   [{'added': 0, 'changed': 0, 'removed': 2, 'total': 1, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'seconds': 0.0}]
+
+== 2: Forget missing tracks drops what was shown, and nothing else  (+0.3 s)
+PASS one is missing, and the question says one   [{'gone': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\agreed\\music': 1}, 'which': {'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\agreed\\music\\a\\01.wav': 3}, 'empty': [], 'spared': {}}]
+PASS the answer is for that one: the three that went since are still there   [{'b/01.wav': 1, 'b/02.wav': 2, 'a/02.wav': 4} {'added': 0, 'changed': 0, 'removed': 1, 'total': 0, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'seconds': 0.0}]
+PASS ... with their places in the playlist   [[1, 2, 4]]
+PASS one that came back stays, and so does one that is missing in its stead   [{'a/01.wav': 1, 'a/02.wav': 2, 'a/03.wav': 3} {'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 1, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'unchanged': True, 'seconds': 0.0}]
+
+== 21: a picture that was replaced under its old name  (+0.4 s)
+PASS nothing changed: nothing is done again   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'unchanged': True, 'seconds': 0.0}]
+PASS a new picture of the same size: that cover is made anew, the other one is not   [{'a': 1798851594055, 'b': 1798851594055} {'a': 1798851594080, 'b': 1798851594055} {'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'seconds': 0.0}]
+PASS the first check after the update does not take every cover for a new one   [{'added': 0, 'changed': 0, 'removed': 0, 'total': 2, 'albums': 2, 'error': None, 'missing_dirs': [], 'odd': [], 'unread': 0, 'closed': [], 'seconds': 0.0}]
+
+== 22: two copies of an album are two albums  (+0.5 s)
+PASS the same title from two years, in two folders   [[(9, 1991, '/m/x/91'), (10, 1989, '/m/x/89')]]
+PASS the very same album twice   [[(10, 1989, '/m/x/89'), (10, 1989, '/m/x/again')]]
+PASS an album whose songs lie in folders by who sings along stays one   [[(5, 1999, '/m/x/main')]]
+PASS so does one with a folder for every disc   [[(24, 0, '/m/x/box')]]
+PASS one number twice is a slip in the tags, not another copy   [[(11, 1989, '/m/x/89')]]
+PASS without track numbers there is nothing to tell by, and it is as before   [[(10, 0, '/m/x/one')]]
+PASS two copies that are both spread over folders are put together each for itself   [[(12, 0, '/m/x/89 b'), (12, 1989, '/m/x/89')]]
+PASS when a second one comes, the first keeps its number, its heart and its loudness   [{1989: {'id': 1, 'key': 'x\x1fa', 'title': 'A', 'artist': 'X', 'sort': 'X', 'year': 1989, 'genre': '', 'dir': '/m/x/89', 'ntracks': 10, 'duration': 600.0, 'added': 100.0, 'art_src': None, 'art_path': None, 'art_ver': 0, 'lufs': -10.0, 'peak': -1.0, 'last_played': None, 'play_count': 0, 'loved': 1798851594.14493, 'family': '', 'styles': '', 'gsrc': '', 'art_sig': None}, 1991: {'id': 2, 'key': 'x\x1fa\x1f1991', 'title': 'A', 'artist': 'X', 'sort': 'X', 'year': 1991, 'genre': '', 'dir': '/m/x/91', 'ntracks': 9, 'duration': 540.0, 'added': 200.0, 'art_src': None, 'art_path': None, 'art_ver': 0, 'l]
+PASS and nothing moves when it is sorted again   [{1: 'x\x1fa', 2: 'x\x1fa\x1f1991'}]
+PASS an index in which they were one: the heart was for both, and the plays go with their songs   [{1989: {'id': 1, 'key': 'x\x1fa', 'title': 'A', 'artist': 'X', 'sort': 'X', 'year': 1989, 'genre': '', 'dir': '/m/x/89', 'ntracks': 10, 'duration': 600.0, 'added': 100.0, 'art_src': None, 'art_path': None, 'art_ver': 0, 'lufs': None, 'peak': None, 'last_played': None, 'play_count': 0, 'loved': 1798851594.14493, 'family': '', 'styles': '', 'gsrc': '', 'art_sig': None}, 1991: {'id': 2, 'key': 'x\x1fa\x1f1991', 'title': 'A', 'artist': 'X', 'sort': 'X', 'year': 1991, 'genre': '', 'dir': '/m/x/91', 'ntracks': 9, 'duration': 540.0, 'added': 200.0, 'art_src': None, 'art_path': None, 'art_ver': 0, 'lu]
+
+== 22, and after: what an album was given stays with its songs  (+0.6 s)
+PASS the first of two copies is deleted: the other one keeps number, heart, cover, plays and genre   [{'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'}]
+PASS the first one gets another title: both are what they were   [{'id': 1, 'heart': False, 'cover': None, 'plays': 2, 'genre': None} {'id': 1, 'heart': False, 'cover': None, 'plays': 2, 'genre': None} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'}]
+PASS of two that came at the same moment, the longer one becomes the shorter one   [{'id': 1, 'heart': False, 'cover': None, 'plays': 0, 'genre': None} {'id': 1, 'heart': False, 'cover': None, 'plays': 0, 'genre': None} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'}]
+PASS the folder of a copy is renamed   [{'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'}]
+PASS every file of an album is replaced by a better one   [{'id': 1, 'heart': True, 'cover': '/covers/one.jpg', 'plays': 3, 'genre': 'one'} {'id': 1, 'heart': True, 'cover': '/covers/one.jpg', 'plays': 3, 'genre': 'one'}]
+PASS two albums trade their titles   [{'id': 1, 'heart': False, 'cover': None, 'plays': 1, 'genre': None} {'id': 1, 'heart': False, 'cover': None, 'plays': 1, 'genre': None} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'} {'id': 2, 'heart': True, 'cover': '/covers/two.jpg', 'plays': 3, 'genre': 'two'}]
+PASS two that were no copies after all (their disc numbers are set right): one album, with the heart and all plays   [{'id': 1, 'heart': True, 'cover': None, 'plays': 5, 'genre': 'two'}]
+PASS an index in which two copies were one album: the plays go with their songs, and one of a song that is gone stays   [(4, 1)]
+
+== discs in folders of their own, without disc numbers in the tags  (+0.9 s)
+PASS which disc a folder holds, by its name
+PASS one album, which plays disc by disc   [['Box/CD1/01.wav', 'Box/CD1/02.wav', 'Box/CD1/03.wav', 'Box/CD2/01.wav', 'Box/CD2/02.wav', 'Box/CD2/03.wav']]
+
+== 30: the tags of a large library are read in portions  (+1.0 s)
+PASS never more than 400 at a time, and all of them arrive   [[400, 400, 101] 901]
+
+== 9: a track's number is never given to another one  (+2.2 s)
+PASS the next one gets a new number   [2 3]
+PASS also when the library was empty in between   [3 4]
+PASS a file that is read again keeps its own
+
+== 16: the loudness of an album is that of the songs it has  (+2.2 s)
+PASS its loudest song was deleted   [(-23.44, -4.0) (-27.47, -11.0)]
+PASS one was replaced by another file and is not measured yet: until it is, nothing is said about the album   [(None, None)]
+PASS ... the new one is not turned up by what was known of the old one   [{'gain_db': 0.0, 'lift': None, 'note': 'Not measured yet', 'pending': True}]
+PASS ... and the other one goes by its own loudness   [{'gain_db': 10.0, 'lift': None, 'note': '+10.0 dB by track loudness (-28.0 LUFS)', 'limited': False, 'open_end': False}]
+PASS once it is measured, the album has a loudness again   [(-26.25, -9.0)]
+PASS one went to another album: both have the loudness of what is in them now   [(-28.0, -12.0) (-25.0, -9.0)]
+
+== 17: a file that was replaced while it was being measured  (+2.3 s)
+PASS what was heard of the old one is not written to the new one, which is measured itself   [{'size': 100, 'scan_ver': 3, 'lufs': -7.0} 2]
+
+== 26: %, _ and \ in a search are themselves  (+2.3 s)
+PASS in tracks, albums and artists   [{'100%': (['100% Pure'], ['100% Pure'], ['100% Pure']), 'e_c': (['snake_case'], ['snake_case'], ['snake_case']), 'k\\s': (['back\\slash'], ['back\\slash'], ['back\\slash']), '%': (['100% Pure'], ['100% Pure'], ['100% Pure']), 'pure': (['100% Pure', '1000 Pure'], ['100% Pure', '1000 Pure'], ['100% Pure', '1000 Pure'])}]
+
+== 8: a playlist cannot make Mewsic call other computers  (+2.4 s)
+PASS none of the files on a computer nobody knows is asked for
+PASS ... they are in the list of what was not found, with the reason   [['On another computer, which was not asked: \\\\evil\\share\\song.flac', 'On another computer, which was not asked: //evil/share/song2.flac', 'On another computer, which was not asked: file://evil/share/song3.flac', 'On another computer, which was not asked: \\\\?\\UNC\\evil\\share\\song4.flac', 'here.flac', '\\\\nas\\music\\own.flac']]
+PASS a file beside the playlist, and one on the computer the music is on, are asked for as before   [['C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\lists\\here.flac', 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\lists\\here.flac', '\\\\nas\\music\\own.flac', '\\\\nas\\music\\own.flac']]
+PASS which paths are on another computer   [['', 'nas', 'nas', '', 'nas', '']]
+
+== 5: a backup whose index cannot be opened is refused before anything is replaced  (+2.4 s)
+PASS an index that is sound but not Mewsic's   [its index is not one that Mewsic can open (no such column: album_id)]
+PASS ... nothing comes at the next start, and the library is as it was
+PASS one from the first version is restored all the same   [{'schema': 0, 'tracks': 1} Restored the backup from Jan 2, 12:00 AM: 1 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\review\foreign\data\replaced\2027-01-02_005956.]
+PASS ... as one file, with nothing beside it   [['library.db', 'replaced']]
+
+== 11: a backup without a queue does not get the queue of the library it replaces  (+2.7 s)
+PASS the old queue is put aside with the old index   [[] Restored the backup from Jan 2, 12:59 AM: 3 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\review\queueless\data\replaced\2027-01-02_005956.]
+restore: OSError [Errno 28] No space left on device
+PASS a restore that fails leaves it where it was   [The restore could not be completed (No space left on device). Your library is as it was before.]
+
+== 12: backups made within one minute  (+3.0 s)
+PASS each one is there when it is said to be made   [[('mewsic-backup-2026-09-21_1413.tar.gz', True), ('mewsic-backup-2026-09-21_1413-2.tar.gz', True), ('mewsic-backup-2026-09-21_1413.tar.gz', True), ('mewsic-backup-2026-09-21_1413-2.tar.gz', True), ('mewsic-backup-2026-09-21_1413.tar.gz', True)]]
+PASS the newest stay, and the newest is first in the list   [[4]]
+PASS the number of one is not taken for what it was made for   [['before-2.4.2', 'before-2.4.2', 'daily', 'daily', 'manual']]
+
+== 13: a folder with #, % or ? in its name  (+4.0 s)
+PASS mix#2: a backup and one before an upgrade hold what is there   [{'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 13, 'version': '2.4.2', 'made': 1798851597.6602728, 'label': 'manual', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\mix#2\\backups\\mewsic-backup-2027-01-02_0059-manual.tar.gz', 'name': 'mewsic-backup-2027-01-02_0059-manual.tar.gz', 'size': 2303, 'seconds': 0.04, 'copied': 0, 'pruned': []} {'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 1, 'version': '2.4.2', 'made': 1798851597.7094507, 'label': 'before-x', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local\\T]
+PASS mix#2: and a restore works   [Restored the backup from Jan 2, 12:59 AM: 4 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\review\mix#2\data\replaced\2027-01-02_005957.]
+PASS 50%25 off: a backup and one before an upgrade hold what is there   [{'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 13, 'version': '2.4.2', 'made': 1798851597.861122, 'label': 'manual', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\50%25 off\\backups\\mewsic-backup-2027-01-02_0059-manual.tar.gz', 'name': 'mewsic-backup-2027-01-02_0059-manual.tar.gz', 'size': 2301, 'seconds': 0.04, 'copied': 0, 'pruned': []} {'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 1, 'version': '2.4.2', 'made': 1798851597.9202902, 'label': 'before-x', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local]
+PASS 50%25 off: and a restore works   [Restored the backup from Jan 2, 12:59 AM: 4 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\review\50%25 off\data\replaced\2027-01-02_005957.]
+PASS a%20b: a backup and one before an upgrade hold what is there   [{'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 13, 'version': '2.4.2', 'made': 1798851598.06679, 'label': 'manual', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\a%20b\\backups\\mewsic-backup-2027-01-02_0059-manual.tar.gz', 'name': 'mewsic-backup-2027-01-02_0059-manual.tar.gz', 'size': 2299, 'seconds': 0.04, 'copied': 0, 'pruned': []} {'tracks': 4, 'albums': 1, 'measured': 0, 'playlists': 0, 'hearts': 0, 'schema': 1, 'version': '2.4.2', 'made': 1798851598.123115, 'label': 'before-x', 'path': 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp]
+PASS a%20b: and a restore works   [Restored the backup from Jan 2, 12:59 AM: 4 tracks. What it replaced is kept in C:\Users\RUNNER~1\AppData\Local\Temp\mewsic-test\review\a%20b\data\replaced\2027-01-02_005958.]
+
+== 29: which licenses may go into the Windows build  (+4.6 s)
+PASS all of a license line counts, not only the part that is known
+
+== 7: a saved window that is not one  (+4.6 s)
+PASS [1000, 700, False, 0]: the usual size   [[1280, 820, False]]
+PASS [1000, 700]: the usual size   [[1280, 820, False]]
+PASS [-5, 700, False]: the usual size   [[1280, 820, False]]
+PASS [1000, 1000000000, False]: the usual size   [[1280, 820, False]]
+PASS [nan, 700, False]: the usual size   [[1280, 820, False]]
+PASS [inf, 700, True]: the usual size   [[1280, 820, False]]
+PASS a good one is taken
+PASS no setting is endless or not a number
+
+== the collection for the queue  (+5.1 s)
+PASS it is read   [5]
+
+== 23: Play on a list with nothing in it  (+5.1 s)
+PASS the queue, what plays and Undo are as they were   [2 playing 'the removal of 03']
+PASS and it says why nothing happens   [['There is nothing in this list to play.']]
+PASS Clear still clears
+
+== 24: a song that is left for another list, or taken out of the queue, is counted like any other  (+5.2 s)
+PASS another list is started after more than half of it
+PASS ... after a second of it: not a play
+PASS the song is taken out of the queue
+PASS the queue is cleared
+PASS its coming into the queue is undone   [1]
+PASS played to its end and followed by the next: once
+
+== 19: a song that cannot be played, with Repeat one on  (+5.5 s)
+PASS the next one is played, not this one again   [[28] [27, 28, 29]]
+
+== 18: an error that comes after another song was started  (+5.6 s)
+PASS the one that was started plays on   [playing []]
+PASS stopped at once: no error either
+PASS a song that nothing can read is still passed over   [['01'] 02]
+
+== 15: the tone controls never push the loudest note over the edge  (+7.0 s)
+PASS the tone is there, at full scale   [0.977]
+PASS a band goes all the way up: it is never louder than it was   [0.977, gain 0.251]
+PASS and down again: neither   [0.977, gain 1.000]
+PASS drawn up with the mouse, a step every 16 ms: nor then   [0.977, gain 0.251, 12.0]
+PASS up and down and up in quick turns: nor then, and the last word counts   [0.977, gain 1.000, 0.0]
+PASS moved while it was paused: when it goes on, nor then   [0.977]
+PASS switched off: the equalizer is out of the path, and the level is back   [1.0]
+PASS switched on with a band up: nor then   [0.977, gain 0.251]
+
+== 20: a sample rate that somebody else has asked for  (+15.2 s)
+PASS is left alone, also by the songs after that   [['44100'] ['96000']]
+PASS ... and when Mewsic stops   [['44100']]
+PASS once nobody asks for one any more, Mewsic follows its songs again and gives the rate back   [['44100', '88200', '0']]
+
+== 4 and 25: saving a playlist file  (+15.2 s)
+PASS it is written   [b'#EXTM3U\n#EXTINF:6, - 01\nC:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\songs\\Alpha\\01.wav\n#EXTINF:6, - 02\nC:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\songs\\Alpha\\02.wav\n#EXTINF:6,']
+PASS something goes wrong halfway: the old file is as it was, and it is said   [['The playlist could not be saved to C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\saved\\mine.m3u8: cannot convert float infinity to integer. What was there is as it was.'] ['mine.m3u8']]
+PASS a full disk: the same   [['The playlist could not be saved to C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\mewsic-test\\review\\saved\\mine.m3u8: No space left on device. What was there is as it was.'] ['mine.m3u8']]
+PASS a song chosen by mistake is not written over   [['song.wav is there already and is not a playlist file (.m3u8 or .m3u), so it was left alone. Choose another name.']]
+PASS a playlist that is there is replaced when all went well
+
+== 6, 10: a queue that was saved, and what can have happened to its files  (+15.3 s)
+PASS it comes back as it was   [([3, 4, 5], 4, 35.0)]
+PASS a spot from another queue of the same length is not taken   [([5, 3, 4], None, 0.0)]
+PASS the two files as versions before this one wrote them   [([3, 4, 5], 5, 7.5)]
+PASS a song that has left the library since is left out, and the rest stays, in its order   [([3, 5], 5, 7.5)]
+PASS a number that is far too large: it starts, and Play works   [0 0]
+PASS an order that is none: it starts, and Play works   [2 2]
+PASS an order with a place twice: it starts, and Play works   [2 2]
+session, the queue: TypeError 'int' object is not iterable
+PASS not a list: it starts, and Play works   [0 0]
+session, the queue: AttributeError 'list' object has no attribute 'get'
+PASS not a queue at all: it starts, and Play works   [0 0]
+PASS words for numbers: it starts, and Play works   [1 1]
+session, the queue: JSONDecodeError Expecting ',' delimiter: line 1 column 14 (char 13)
+PASS cut off: it starts, and Play works   [0 0]
+session, the queue: JSONDecodeError Expecting value: line 1 column 1 (char 0)
+PASS empty: it starts, and Play works   [0 0]
+PASS a damaged spot ({"cur": 1, "n": 2, "pos": NaN}) costs the spot and nothing else   [([3, 4], 4, 0.0)]
+session, the spot in it: ValueError could not convert string to float: 'x'
+PASS a damaged spot ({"cur": 1, "n": 2, "pos": "x"}) costs the spot and nothing else   [([3, 4], None, 0.0)]
+PASS a damaged spot ({"cur": "1", "n": 2}) costs the spot and nothing else   [([3, 4], None, 0.0)]
+session, the spot in it: AttributeError 'list' object has no attribute 'get'
+PASS a damaged spot ([]) costs the spot and nothing else   [([3, 4], None, 0.0)]
+session, the spot in it: JSONDecodeError Expecting value: line 1 column 1 (char 0)
+PASS a damaged spot (empty) costs the spot and nothing else   [([3, 4], None, 0.0)]
+
+== 14: the last music folder is taken off the list  (+15.4 s)
+PASS a check without any folder takes nothing away (the setting may have been lost)   [5]
+PASS the user took it off and agreed: the library is empty   [{'tracks': 0, 'albums': 0, 'artists': 0, 'scanned': 0, 'duration': 0}]
+PASS put on the list again, all of it is back   [{'tracks': 5, 'albums': 2, 'artists': 1, 'scanned': 0, 'duration': 30.0}]
+PASS ... with the dates of its files, as at the first time   [1798851598.2806396 1798851598.2806396]
+
+RESULT t_review: 128 passed, 0 failed  (16 s)

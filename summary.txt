@@ -1,0 +1,200 @@
+﻿
+Microsoft Windows Server 2022 Datacenter 10.0.20348, 16 GB memory
+screen 1920x1080; graphics: Microsoft Hyper-V Video
+sound devices: Scream (WDM); Windows Audio service: Running
+PASS the installer and the portable zip are there
+installer: Mewsic-2.4.2-setup.exe, 39.3 MB
+portable: Mewsic-2.4.2-portable.zip, 60.5 MB
+PASS told to install into a folder that holds other things, it does not
+PASS ... and everything in that folder is as it was
+PASS the installer finishes without asking for anything
+PASS Mewsic is in the user's own programs folder (no administrator rights needed)
+installed: 1987 files, 236 MB, in C:\Users\runneradmin\AppData\Local\Programs\Mewsic
+PASS it is in the Start menu
+PASS it is offered under 'Open with' for music files
+PASS FLAC files list it among their apps
+PASS it did not make itself the app that opens FLAC files
+PASS Windows lists it among the installed apps, to be removed there
+  Mewsic 2.4.2  |  Python 3.14.11  |  Windows-2022Server-10.0.20348-SP0
+  ok       GTK 4.24.2
+  ok       GStreamer 1.28.10
+  ok       sound output through Windows' sound system (wasapi2sink)
+  ok       MP3 files
+  ok       M4A files
+  ok       AAC files
+  ok       APE files
+  ok       AIFF files
+  ok       WMA files
+  ok       OGG files
+  ok       OPUS files
+  ok       WAV files
+  ok       WV files
+  ok       DSF files
+  ok       MKA files
+  ok       ffmpeg (measures loudness)
+  ok       MilkDrop engine and presets
+PASS everything needed is there
+PASS and nothing optional is absent either
+PASS --version answers
+PASS Mewsic.exe --version answers as well when its answer is collected
+  t_base: 131 passed, 0 failed, exit 0, 3 s
+  t_player: 69 passed, 0 failed, exit 0, 61 s
+    6 line(s) with 'critical' or 'traceback' in its messages:
+      ! Traceback (most recent call last):
+      ! KeyError: 'title'
+      ! Traceback (most recent call last):
+      ! KeyError: 'title'
+      ! Traceback (most recent call last):
+      ! KeyError: 'title'
+      ! Traceback (most recent call last):
+      ! KeyError: 'title'
+  t_onlyone: 21 passed, 0 failed, exit 0, 28 s
+  t_keep: 71 passed, 0 failed, exit 0, 13 s
+  t_review: 128 passed, 0 failed, exit 0, 16 s
+  t_ends: 23 passed, 0 failed, exit 0, 41 s
+  t_queue: 36 passed, 0 failed, exit 0, 64 s
+  t_edit: 66 passed, 0 failed, exit 0, 7 s
+  t_sleep: 48 passed, 0 failed, exit 0, 97 s
+  t_next: 40 passed, 0 failed, exit 0, 7 s
+  t_copycat: 141 passed, 0 failed, exit 0, 11 s
+  t_housecat: 39 passed, 0 failed, exit 0, 8 s
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #850000: Windows wrote it after 7 ms; #63d0df: Windows wrote it after 20 ms; #850000: Windows wrote it after 20 ms; #3584e4: Windows wrote it after 18 ms; #3584e4: Windows wrote it after 5 ms; #3584e4: Windows wrote it after 10 ms; #3584e4: Windows wrote it after 7 ms; #3584e4: Windows wrote it after 10 ms; #63d0df: Windows wrote it after 15 ms; #3584e4: Windows wrote it after 20 ms; #850000: Windows wrote it after 18 ms
+  t_v24: 37 passed, 0 failed, exit 0, 13 s
+  t_check: 7 passed, 0 failed, exit 0, 4 s
+  t_light: 16 passed, 0 failed, exit 0, 8 s
+  t_stress: 3 passed, 0 failed, exit 0, 118 s
+  t_player_real: 14 passed, 0 failed, exit 0, 13 s
+  sound output usable on this machine: True
+  t_ui: 100 passed, 0 failed, exit 0, 105 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 4 ms
+    drawing speed: 61 of the 64 pictures a second that were due, in a window of 1380 x 880 dots (CairoRenderer)
+    NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 8 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 53 ms at the longest (167 pointer motions)
+  t_compact: 92 passed, 0 failed, exit 0, 69 s
+    MEASURED the slider is seen -0.5, -0.5 dots from where its place was reckoned (140 light dots, 1 dots to a pixel)
+    MEASURED the slider is seen -0.5, -0.5 dots from where its place was reckoned (180 light dots, 1 dots to a pixel)
+    MEASURED clicks on the spot after a menu entry was chosen: 6 of 6 went to what was under the pointer (closed popovers kept quiet: False)
+  t_compact_start: 16 passed, 0 failed, exit 0, 6 s
+  t_compact_menu_quiet: 4 passed, 0 failed, exit 0, 21 s
+    MEASURED clicks on the spot after a menu entry was chosen: 6 of 6 went to what was under the pointer (closed popovers kept quiet: True)
+  t_place: 28 passed, 0 failed, exit 0, 24 s
+  t_place_start: 6 passed, 0 failed, exit 0, 7 s
+  t_place_small: 8 passed, 0 failed, exit 0, 5 s
+  t_first: 20 passed, 0 failed, exit 0, 11 s
+PASS Mewsic.exe starts and shows its window
+  its window was there after 0.7 s
+PASS no message-bus helper was started beside it
+PASS a second start with a file hands it over and ends at once
+  the second start was over after 0.1 s
+PASS the running Mewsic plays that file (its window's title names the song)
+PASS Windows' own media controls show that it plays
+PASS and which song
+NOTE Windows' media controls name the song but not the app here (app name given: ''); on Windows 11 they say Mewsic
+PASS there is still only one Mewsic
+PASS a file with a Japanese name, handed over the same way, plays
+PASS a playlist file handed over is put on, from its first song
+PASS three files opened at once arrive together and play in their order, from part 1
+PASS and still only one Mewsic
+PASS the pause key, as Windows passes it on, pauses
+PASS the next key goes to part 2
+PASS and the pause key holds it there
+PASS the play key plays
+PASS a start without files brings the window that is there back out of the taskbar, and ends
+  and Windows put it in front of the other windows: True (a test like this one is not always allowed to; a person's double-click is)
+PASS the installer, started while Mewsic runs, notices that and stops
+PASS and Mewsic goes on running, untouched
+PASS closed by the X in its corner, it closes
+PASS with an ordinary ending
+PASS and nothing of it keeps running afterwards
+PASS the queue was saved
+PASS installing over the version that is there (an update) goes through
+  the update took 8 s; installed now: 1987 files
+PASS and nothing of the version before stays behind
+PASS an update where other files lie beside Mewsic's goes through and leaves them there
+PASS started again, it is where it was (part 2 of the album)
+PASS and waits for Play, as the setting says
+PASS a start that is told to wait for another program does wait, and then starts
+PASS with no Mewsic running, three files opened at once start exactly one
+PASS and it plays all three in their order, from part 1
+  Windows' media controls give as the app's name: ''
+PASS with part 2 after it
+PASS Mewsic kept a log of its messages (it has no console)
+PASS and the log holds no error
+unpacked in 41 s to C:\mt\Mewsic portable ünï\Mewsic
+PASS the zip holds Mewsic.exe and its own data folder
+PASS it keeps everything in its own folder
+  t_base_portable: 131 passed, 0 failed, exit 0, 2 s
+PASS Mewsic.exe starts from there
+PASS its index and log are in its own data folder
+PASS it wrote nothing into Windows' lists
+  t_ui_mesa: 101 passed, 0 failed, exit 0, 106 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 3 ms
+    drawing speed: 58 of the 64 pictures a second that were due, in a window of 1380 x 880 dots (CairoRenderer)
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 9 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 57 ms at the longest (167 pointer motions)
+  asked Windows for 150 %: True (programs started from now on are told so)
+  t_ui_150: 101 passed, 0 failed, exit 0, 104 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 3 ms
+    drawing speed: 58 of the 64 pictures a second that were due, in a window of 1920 x 1020 dots (CairoRenderer)
+    NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 8 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 58 ms at the longest (167 pointer motions)
+  t_first_150: 20 passed, 0 failed, exit 0, 11 s
+  t_compact_150: 92 passed, 0 failed, exit 0, 69 s
+    MEASURED the slider is seen -0.5, +0.0 dots from where its place was reckoned (320 light dots, 1.5 dots to a pixel)
+    MEASURED the slider is seen -0.6, +0.0 dots from where its place was reckoned (418 light dots, 1.5 dots to a pixel)
+    MEASURED clicks on the spot after a menu entry was chosen: 5 of 5 went to what was under the pointer (closed popovers kept quiet: False)
+  t_place_150: 28 passed, 0 failed, exit 0, 24 s
+  t_place_150_start: 6 passed, 0 failed, exit 0, 7 s
+  t_ui_150_milkdrop: 102 passed, 0 failed, exit 0, 105 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 14 ms
+    drawing speed: 59 of the 64 pictures a second that were due, in a window of 1920 x 1020 dots (CairoRenderer)
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 8 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 67 ms at the longest (167 pointer motions)
+  asked Windows for 125 %: True (programs started from now on are told so)
+  t_ui_125: 101 passed, 0 failed, exit 0, 104 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 24 ms
+    drawing speed: 60 of the 64 pictures a second that were due, in a window of 1725 x 1030 dots (CairoRenderer)
+    NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 9 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 67 ms at the longest (166 pointer motions)
+  asked Windows for 175 %: True (programs started from now on are told so)
+  t_ui_175: 101 passed, 0 failed, exit 0, 104 s
+    NOTE on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+    MEASURED the desktop's colors: it had 1 0xffd77800 and ['0xff9e5a00', '0xffd77800'] | #0078d7: Windows wrote it after 2 ms; #850000: Windows wrote it after 3 ms
+    drawing speed: 59 of the 64 pictures a second that were due, in a window of 1920 x 1010 dots (CairoRenderer)
+    NOTE MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+    scrollbar: there for all of 6 s with the mouse lying still on the list, and for all of 7 s with it moving there (127 pointer motions)
+    for comparison: GTK's own fading scrollbar, mouse lying still: went away 1 times and came back 0 times in 8 s (0 pointer motions arrived while it lay still)
+    for comparison: GTK's own fading scrollbar, mouse moving: went away 4 times and came back 5 times in 9 s, for 64 ms at the longest (167 pointer motions)
+  t_player_unplug: 16 passed, 0 failed, exit 0, 26 s
+PASS the programs folder is gone
+PASS it is no longer offered under 'Open with'
+PASS FLAC files no longer list it
+PASS Windows no longer lists it among the installed apps
+PASS it is out of the Start menu
+  what it stored is left where it was, as promised: C:\Users\runneradmin\AppData\Local\Mewsic (1 files)
+
+=== 2020 checks passed, 0 failed, 11 notes
+  note: t_ui: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui: MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+  note: Windows' media controls name the song but not the app here (app name given: ''); on Windows 11 they say Mewsic
+  note: t_ui_mesa: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui_150: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui_150: MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+  note: t_ui_150_milkdrop: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui_125: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui_125: MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.
+  note: t_ui_175: on this Windows the media controls name the song but not the app it comes from (Windows 11 says Mewsic)
+  note: t_ui_175: MilkDrop could not start on this machine (no usable OpenGL here): It needs OpenGL 3.3 from the driver of the graphics chip, and Windows did not offer that here.

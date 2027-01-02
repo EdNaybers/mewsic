@@ -1,0 +1,21 @@
+PASS the test collection is read in   [0.1 s]
+
+== started as the compact player  (+2.6 s)
+this machine: a real mouse and keyboard | display GdkWin32Display
+PASS the settings say the compact player was showing when Mewsic was closed
+PASS Mewsic has started as the compact player; the big window is made, and not shown
+PASS Windows has the small window on screen, and not the big one   [compact 852442, big 655766]
+PASS it shows the track that was current, ready to play   [曲のタイトル]
+PASS and the place Play goes on from   [0:01 / 1.5]
+PASS Play, clicked there, plays on from that place   [0.4 s]
+PASS Windows' media controls are connected, although the big window was never shown
+PASS and Windows holds the song and that it is playing   [{'status': 3, 'next': 1, 'title': '曲のタイトル', 'artist': '日本語アーティスト', 'updater': 'Windows.Media.SystemMediaTransportControlsDisplayUpdater', 'presses': 0}]
+PASS Ctrl+M: the big window comes up for the first time in this run   [0.1 s]
+PASS complete: its bar shows the track, a page is showing   [曲のタイトル / albums]
+PASS at its remembered size   [1380x880 / [1380, 880, False]]
+PASS Windows has the big window on screen now, and not the small one
+PASS and the setting follows
+PASS Mewsic closed in the ordinary way   [return value 0]
+PASS closed from the big window: next time Mewsic starts as the big window   [False]
+
+RESULT t_compact: 16 passed, 0 failed  (6 s)

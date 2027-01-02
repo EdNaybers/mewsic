@@ -1,0 +1,43 @@
+
+== a burst at the very end of a file  (+0.0 s)
+PASS this ffmpeg can add the closing silence the meter needs to report a file's last fraction
+PASS a burst in the last moments of a file is never lifted past the ceiling (260 cases, more than 4 dB of lift at work in every one)   [highest: 12.49 s file, burst in its last 0.51 s, strong, target -5.0: -1.00 dBFS at 12.482 s]
+
+== profiles as 2.1 made them  (+12.3 s)
+PASS without its last point, as in 2.1, the profile let such a burst be lifted past full scale (the fault this is about)   [12.19 s, last 0.05 s, strong: +11.02 dBFS]
+PASS a profile from 2.1, used as it is: its end is taken to be as loud as the track's loudest moment, and nothing passes the ceiling (18 cases)
+PASS ... and with its last moments looked at and added: nothing passes the ceiling either
+(2.1's own code is not at hand here: its profiles are made by taking the last point off a new one)
+
+== a quiet ending keeps its lift  (+15.4 s)
+PASS a quiet ending is lifted to its last sample (gentle)   [8.00 dB at the end]
+PASS ... a 2.1 profile holds the lift back there until its end has been looked at, then lifts the same (gentle)   [as it is 0.78 dB (the cap: 0.78), completed 8.00 dB]
+PASS a quiet ending is lifted to its last sample (strong)   [14.00 dB at the end]
+PASS ... a 2.1 profile holds the lift back there until its end has been looked at, then lifts the same (strong)   [as it is 0.78 dB (the cap: 0.78), completed 14.00 dB]
+
+== stereo, other sample rates, very short files, compressed files  (+15.7 s)
+PASS the same in stereo with the burst in one channel, and at 11 to 96 kHz (20 cases)
+PASS files from a twentieth of a second to three and a half seconds (28 cases; under 0.7 s the end cannot be looked at alone and the whole file is measured)   [ | 1 point, 2 points, 3 points, 6 points, 7 points]
+(this ffmpeg writes no .flac: left out)
+(this ffmpeg writes no .mp3: left out)
+(this ffmpeg writes no .m4a: left out)
+(this ffmpeg writes no .ogg: left out)
+(this ffmpeg writes no .opus: left out)
+(this ffmpeg writes no .wv: left out)
+(this ffmpeg writes no compressed files, as the one inside Mewsic for Windows does not: that part is left out)
+PASS the test collection's 24 files, every kind Mewsic reads: each is measured to its end, and its end alone can be looked at too
+
+== the measuring that runs in the background  (+21.8 s)
+PASS a track asked for by name while it also waits its turn is measured once (2.1 measured it twice)   [1 times, 40 measurements for 40 files, ended [0]]
+PASS 320 files that are away, at the head of the list: the 20 that are there are measured, the run ends, and nothing was run on the missing ones   [ended [320], 20 measurements, 320 left]
+PASS ... they are not filed as unreadable (2.1 did, for good: they were never leveled again)
+PASS ... and are measured at the next run, when they are back   [ended [0], 320 measurements]
+PASS a file that goes away while it is being measured stays unmeasured; one that is there but cannot be read is filed as unreadable, as before   [{'scan_ver': 0, 'lufs': None} {'scan_ver': 2, 'lufs': None} ended [1]]
+PASS measuring switched off while a change of workers was still restarting it: it stays off (2.1 started it again)   [running False, files begun 3]
+PASS ... and a later order to measure is obeyed
+PASS asked for by name, two 2.1 profiles get their last point from a look at the end of the file alone   [measured [1, 2], looks at an end 2, whole measurements 0]
+PASS ... the others are not touched, and nothing is reported as a finished measuring run   [[3, 3, 2, 2, 2] done 0]
+PASS where the end cannot be looked at alone, the whole file is measured instead
+PASS where that fails too, the old measurement stays as it is, and it is not asked for over and over
+
+RESULT t_ends: 23 passed, 0 failed  (41 s)

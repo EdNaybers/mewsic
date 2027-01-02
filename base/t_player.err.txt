@@ -1,0 +1,30 @@
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'
+Traceback (most recent call last):
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_player.py", line 42, in <lambda>
+    pl.connect("track-started", lambda _p, plan: events.append(("start", plan["track"]["title"])))
+                                                                         ~~~~~~~~~~~~~^^^^^^^^^
+KeyError: 'title'

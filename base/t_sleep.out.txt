@@ -1,0 +1,68 @@
+
+== the collection  (+0.4 s)
+genres: 3 albums updated in 0.00 s
+PASS it is read   [8]
+
+== After this track  (+0.4 s)
+PASS the menu can say what it would mean: the time left of this track, and of its album with two more tracks   [{'track': 3.377093, 'album': 11.377093, 'more': 2}]
+PASS set while a track plays: it says when the music stops, and offers to turn it off   [(['Sleep timer: the music stops when this track ends, in less than a minute.'], [{'mode': 'track'}])]
+PASS ... and nothing is lined up behind the track
+PASS After this track: the music stops when the track ends, and the next one does not sound   [state stopped, sounded ['First 1'], queue at First 2, timer None]
+PASS ... the track that ended counts as played, the queue stands at the next one, at its start, and the window was told   [plays 1 (was 0), shown ['First 1', 'First 2'], resume 0.0]
+PASS ... and a notice says why it is quiet and what Play does   [['Sleep timer: First 1 has ended, and the music has stopped. Play goes on with First 2.']]
+PASS Play goes on with the next track, from its start   [First 2 playing at 0.32, sounded ['First 1', 'First 2']]
+PASS ... and the timer has done its work: the queue plays on after that   [First 3 playing]
+
+== ... with Repeat, and with Keep going  (+9.6 s)
+PASS with Repeat on, the notice says that the music stops all the same   [['Sleep timer: the music stops when this track ends, in less than a minute. Repeat is on, and the music stops there all the same.']]
+PASS Repeat one: the track is not played again   [state stopped, sounded ['First 1'], queue at First 1]
+PASS ... and the notice says what Play will do   [['Sleep timer: First 1 has ended, and the music has stopped. Play starts it again, because Repeat is on.']]
+PASS Repeat all, at the last track of the queue: it does not start over; the queue stands at its first track   [state stopped, sounded ['First 3'], queue at First 1]
+PASS with Keep going on, the notice says so too   [['Sleep timer: the music stops when this track ends, in less than a minute. Keep going is on, and the music stops there all the same.']]
+PASS Keep going: an album was added behind the last track, and the music still stops when that track ends   [queue of 5: ['Third 1', 'Third 2', 'Second 1', 'Second 2', 'Second 3'], state stopped, sounded ['Third 2'], queue at Second 1]
+PASS ... and when the queue has nothing behind that track yet, Keep going adds it then, without playing it   [queue ['Third 1', 'Second 1', 'Second 2', 'Second 3'], state stopped, sounded ['Third 1'], queue at Second 1]
+
+== ... set in the track's last moment  (+29.1 s)
+PASS set in a track's last two seconds, when the next one has been given to the sound engine already: that is taken back   [given over: True at 2.15 s; now playing, handed False, waiting 0]
+PASS ... the track plays to its end from where it was, the next one does not sound, and the queue stands at it   [state stopped, sounded ['First 1'], queue at First 2]
+
+== After this album  (+34.2 s)
+PASS After this album, from its second track: one more track to come, and the time it gives is the rest of the album   [({'mode': 'album', 'finish': False, 'fading': False, 'more': 1, 'left': 7.4882456}, ['Sleep timer: the music stops when this album ends, after 1 more track, in less than a minute.'])]
+PASS ... the album's next track is lined up as always (no gap inside the album)   [['First 3', 'Second 1']]
+PASS ... and behind the album's last track, nothing is   [First 3, waiting []]
+PASS the music stops at the end of the album; the next album does not begin, and the queue stands at its first track   [state stopped, sounded ['First 2', 'First 3'], queue at Second 1]
+PASS ... and the notice names the album   [['Sleep timer: the album First has ended, and the music has stopped. Play goes on with Second 1.']]
+PASS set on an album's last track: it says that this is the one   [['Sleep timer: the music stops when this album ends, which is after this track, in less than a minute.']]
+PASS something else is started meanwhile: the timer is about the album that plays now   [{'mode': 'album', 'finish': False, 'fading': False, 'more': 1, 'left': 7.4897089999999995}]
+PASS ... and stops the music at its end, which here is the end of the queue   [state stopped, sounded ['First 3', 'Second 2', 'Second 3'], queue at Second 3, ['Sleep timer: the album Second has ended, and the music has stopped. That was the end of the queue.']]
+PASS with Shuffle on, 'this album' is what follows of it in the shuffled order: the music stops before the first track of another album   [run ['First 1'], sounded ['First 1']]
+PASS with Repeat one, the album that plays is the one track: the music stops at its end   [state stopped, sounded ['First 1']]
+
+== In a while  (+62.1 s)
+PASS In a while: it says how long, and counts down   [({'mode': 'time', 'finish': False, 'fading': False, 'more': 0, 'left': 5.999713300000053}, ['Sleep timer: the music stops in less than a minute.'])]
+PASS ... the volume is untouched until its last seconds, and the queue goes on as always   [(1.0, 1.0)]
+PASS three seconds before the end (half of a time this short; eight seconds otherwise) the music is turned down, steadily   [began after 3.02 s; volume 0.499 then 0.154; the volume setting 1.0]
+PASS when the time is up the music stops, on time   [stopped after 6.01 s, queue at First 2]
+PASS ... the volume is what it was, the track counts neither as played nor as skipped, and the place is kept: a little before the turning down began   [volume 1.0, plays and skips (2, 0) (before: (2, 0)), resume at 0.00 (was at 1.17), ['Sleep timer: the time was up, and the music has stopped. Play goes on with First 2 where it left off.']]
+PASS Play goes on in the same track, from that place, at full volume   [First 2 at 0.23, kept 0.00]
+PASS turned off while the music is being turned down: the volume is back at once, and the music plays on   [(0.6933534741401672, 1.0, 'playing')]
+backup: mewsic-backup-2027-01-02_0103.tar.gz (4 kB, 0.05 s)
+PASS ... also past the time that was set   [playing]
+PASS In a while, and let the track finish: the notice says so   [['Sleep timer: the music stops in less than a minute, once the track playing then has come to its end.']]
+PASS when the time is up nothing is turned down: from then on it waits for the end of the track (which had its follower lined up already, and that is taken back)   [({'mode': 'track'}, 'playing', ['Sleep timer: the time is up, and the music stops when this track ends, in less than a minute.'])]
+PASS ... and the music stops there, with the next track not begun   [state stopped, sounded ['First 1'], queue at First 2]
+PASS the time runs out while the music is paused: it is stopped for good, the sound card is let go, and the place is kept   [state stopped, resume 0.82, paused at 0.82]
+PASS ... while nothing plays at all: it only says so   [['Sleep timer: the time was up. Nothing was playing.']]
+
+== setting it, replacing it, turning it off  (+84.1 s)
+PASS After this track with nothing there to play: it is not set, and says why   [['Sleep timer: nothing is playing, so there is no track to wait for. Start some music first, or choose a time instead.']]
+PASS set again, it is replaced: the time that was set first no longer counts   [{'mode': 'album'}]
+PASS ... nothing stops when that time comes   [playing]
+PASS turned off: the queue goes on past the end of the album, without a gap   [['First 3', 'Second 1']]
+PASS ... into the next album   [Second 1 playing]
+PASS stretches of time in words   [['less than a minute', '1 minute', '17 minutes', '1 hour', '1 hour 20 minutes']]
+
+== closing  (+96.6 s)
+PASS Mewsic closes with a timer still set
+
+RESULT t_sleep: 48 passed, 0 failed  (97 s)

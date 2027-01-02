@@ -1,0 +1,56 @@
+Windows fatal exception: code 0x80030070
+
+Thread 0x00001db0 [cover-helper] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 100 in _read
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x000016d8 [cover-open-1] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 369 in wait
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 486 in _decode_loop
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x00001b0c [cover-open-0] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 369 in wait
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 486 in _decode_loop
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x00000540 (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\site-packages\gi\overrides\Gio.py", line 139 in run
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_compact.py", line 1077 in <module>
+
+Current thread's C stack trace (most recent call first):
+  <cannot get C stack on this system>
+Windows fatal exception: code 0x80030070
+
+Thread 0x00001db0 [cover-helper] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 100 in _read
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x000016d8 [cover-open-1] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 369 in wait
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 486 in _decode_loop
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x00001b0c [cover-open-0] (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 369 in wait
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\app\mew\art.py", line 486 in _decode_loop
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1025 in run
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1083 in _bootstrap_inner
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\threading.py", line 1045 in _bootstrap
+
+Thread 0x00000540 (most recent call first):
+  File "C:\Users\runneradmin\AppData\Local\Programs\Mewsic\lib\python3.14\site-packages\gi\overrides\Gio.py", line 139 in run
+  File "D:\a\mewsic\mewsic\packaging\windows\test\t_compact.py", line 1077 in <module>
+
+Current thread's C stack trace (most recent call first):
+  <cannot get C stack on this system>

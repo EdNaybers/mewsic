@@ -1,0 +1,24 @@
+﻿2027-01-02 00:57:46.816   Log opened. (Time zone: UTC+00:00)
+2027-01-02 00:57:46.816   Setup version: Inno Setup version 6.7.1
+2027-01-02 00:57:46.816   Original Setup EXE: D:\a\mewsic\mewsic\dist\Mewsic-2.4.2-setup.exe
+2027-01-02 00:57:46.816   Setup command line: /SL5="$2022C,39853109,905216,D:\a\mewsic\mewsic\dist\Mewsic-2.4.2-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="C:\mt\other things" /LOG="D:\a\mewsic\mewsic\results\install-other.log" 
+2027-01-02 00:57:46.816   Windows version: 10.0.20348
+2027-01-02 00:57:46.816   Windows architecture: x64 (64-bit)
+2027-01-02 00:57:46.816   Machine types supported by system: x86 x64
+2027-01-02 00:57:46.816   User privileges: Administrative
+2027-01-02 00:57:46.832   Administrative install mode: No
+2027-01-02 00:57:46.832   Install mode root key: HKEY_CURRENT_USER
+2027-01-02 00:57:46.832   64-bit install mode: Yes
+2027-01-02 00:57:46.832   RedirectionGuard status for current process: Enabled in enforcing mode
+2027-01-02 00:57:46.832   Created protected temporary directory: C:\Users\RUNNER~1\AppData\Local\Temp\is-SW9LVZ7MP2.tmp
+2027-01-02 00:57:47.365   PrepareToInstall failed: There are other files in C:\mt\other things.
+                          
+                          Mewsic needs a folder of its own. Please choose another one, or a new folder in this one.
+2027-01-02 00:57:47.365   Need to restart Windows? No
+2027-01-02 00:57:47.365   Defaulting to OK for suppressed message box (OK):
+                          There are other files in C:\mt\other things.
+                          
+                          Mewsic needs a folder of its own. Please choose another one, or a new folder in this one.
+2027-01-02 00:57:47.365   Got EAbort exception.
+2027-01-02 00:57:47.365   Deinitializing Setup.
+2027-01-02 00:57:47.365   Log closed.
