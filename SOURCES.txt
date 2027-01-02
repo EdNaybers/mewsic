@@ -1,0 +1,2 @@
+1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg-9.1.tar.xz  https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz  matches the checksum MSYS2 recorded
+0a1988dff6fee52a238544187c58a843091d054b2c93bcb559cb505153930153  gst-libav-1.28.10.tar.xz  https://gstreamer.freedesktop.org/src/gst-libav/gst-libav-1.28.10.tar.xz  matches the checksum MSYS2 recorded
