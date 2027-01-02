@@ -40,6 +40,7 @@ The sound:
 
 - **The sliders of the tone controls stay with the hand.** The list they are in grew and shrank with its lines of text while a slider was drawn, and the slider moved away under the pointer, at times even the wrong way. Now the list keeps its size. A click above or below a slider is half a decibel, and so is a notch of the wheel; a click used to send it to where the pointer was.
 - In Settings, the wheel scrolls the page and no longer moves the sliders it passes.
+- On Windows, and on Linux systems with a newer GTK, the numbers of the tone controls stood a little beside their sliders. They stand above them now.
 - **The tone controls make room first.** A band raised while music plays could distort the loudest notes for half a second. Now the music goes down before the band goes up.
 - Where another program has set the sound system's sample rate meanwhile, Mewsic leaves it alone.
 
@@ -53,6 +54,7 @@ Files:
 To look at:
 
 - Scrollbars can be seen in every theme.
+- On Windows, and on Linux systems with a newer GTK, three icons came out as blots: the exclamation mark and the question mark in Lately, and the little list on "Open the check-up".
 - On a computer that draws slowly, a visualizer could hold back what the window had to say for seconds: the name of the next song, a cover that was just found. Now it comes through at once.
 - The first start asks about covers and lyrics one by one, and says that the length of a song goes along to the lyrics service.
 - Close to the end of a song with timed lyrics, the page went on trying to scroll past the last line for as long as it was open.

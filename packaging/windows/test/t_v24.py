@@ -147,6 +147,10 @@ group("the check-up")
 db.x("UPDATE albums SET year=NULL, family='Metal' WHERE id=?", (A["Second"]["id"],)); db.x("UPDATE albums SET art_src='folder', family='' WHERE id=?", (A["First"]["id"],))
 check("each album with what it lacks", {a["title"]: l for a, l in checkup.gaps(db)} == {"First": ["genre"], "Second": ["cover", "year"]}, [(a["title"], l) for a, l in checkup.gaps(db)])
 
+group("the icons")
+icons = {n: open(os.path.join(dp, n), encoding="utf-8").read() for dp, _d, fs in os.walk(config.ART) for n in fs if n.endswith("-symbolic.svg")}
+check("all are filled shapes, none is drawn with strokes: newer GTKs fill those, and a ring becomes a disc", len(icons) > 50 and not [n for n, t in icons.items() if "stroke" in t], [n for n, t in icons.items() if "stroke" in t] or len(icons))
+
 group("closing")
 c.shutdown()
 check("Mewsic closes", True)

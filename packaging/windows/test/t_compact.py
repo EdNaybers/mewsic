@@ -133,9 +133,8 @@ def screen_xy(widget, fx=0.5, fy=0.5):
         surf = native.get_surface()
         x += surf.get_position_x(); y += surf.get_position_y()
         native = native.get_parent().get_native()
-        if native is not root:                      # (the place of a surface is counted from its parent surface's corner, not from the parent's widgets)
-            psx, psy = native.get_surface_transform()
-            x -= psx; y -= psy
+        psx, psy = native.get_surface_transform()   # (the place of a surface is counted from its parent surface's corner, not from the parent's widgets)
+        x -= psx; y -= psy
     surf = root.get_surface()
     if W.WIN:
         import ctypes
@@ -457,6 +456,26 @@ else:
             a, z = b._handle()
             return (a + z) / 2 / b.get_height()
 
+        def knob(b):
+            """Where the slider is on the real screen, found the way one finds it: by looking. (A light spot near where it should
+            be. To reckon the place, as the clicks on buttons do, is not exact enough for something 14 pixels high.)"""
+            x, y = screen_xy(b, 0.5, handle(b)); k = (screen_xy(b, 0.5, 1)[1] - screen_xy(b, 0.5, 0)[1]) / b.get_height()
+            box = [int(v) for v in (x - 16 * k, y - 24 * k, x + 16 * k, y + 24 * k)]
+            if W.WIN:
+                from PIL import ImageGrab
+                im = ImageGrab.grab(bbox=box)
+            else:
+                import io
+                from PIL import Image
+                im = Image.open(io.BytesIO(subprocess.run(["import", "-window", "root", "-crop", f"{box[2] - box[0]}x{box[3] - box[1]}+{box[0]}+{box[1]}", "+repage", "png:-"], capture_output=True, timeout=20).stdout))
+            w, im = im.width, im.convert("RGB")
+            light = [(i % w, i // w) for i, p in enumerate(zip(*[iter(im.tobytes())] * 3)) if min(p) > 150]
+            if len(light) < 60 * k * k:
+                print("the slider is not seen on the screen:", len(light), "light dots in", box, flush=True); return 0, 0
+            dx, dy = box[0] + sum(q[0] for q in light) / len(light) - x, box[1] + sum(q[1] for q in light) / len(light) - y
+            print(f"MEASURED the slider is seen {dx:+.1f}, {dy:+.1f} dots from where its place was reckoned ({len(light)} light dots, {k:g} dots to a pixel)", flush=True)
+            return dx, dy
+
         def looking():
             if S.get("looking"):
                 S["seen"].append((S["band"].sc.get_value(), kept(app, "sound").get_width(), kept(app, "sound").get_height(), S["band"].get_width()))
@@ -471,13 +490,25 @@ else:
 
         until("a click on the sound button opens the list they are in", lambda: kept(app, "sound") is not None and kept(app, "sound").get_mapped() and tones() is not None and tones().bands[3].get_height() > 100, 6000)
 
+        @step(300)
+        def straight():
+            off = []
+            for b in tones().bands:
+                text = b.says.get_layout().get_pixel_extents()[1]
+                _okp, p = b.says.compute_point(b, Graphene.Point().init(b.says.get_layout_offsets()[0] + text.x + text.width / 2, 0))
+                knob_ = next(w for w in walk(b.sc) if w.get_css_name() == "slider")
+                _okp, q = knob_.compute_point(b, Graphene.Point().init(knob_.get_width() / 2, 0))
+                off.append(round(p.x - q.x, 1))
+            ok(max(abs(x) for x in off) <= 1.5, "the numbers stand over their sliders", str(off))
+
         if REAL:
             def draw(name, px, n=40):
                 """Take the slider with the mouse and draw it px pixels further down (up: below zero)."""
                 @step(700)
                 def go():
                     b = S["band"] = tones().bands[3]; f, h = handle(b), b.get_height(); S["from"], S["seen"], S["looking"] = b.sc.get_value(), [], True
-                    way = [screen_xy(b, 0.5, f + px * i / n / h) for i in range(n + 1)]
+                    dx, dy = knob(b)
+                    way = [(round(x + dx), round(y + dy)) for x, y in (screen_xy(b, 0.5, f + px * i / n / h) for i in range(n + 1))]
                     later(("to", *way[0]), ("sleep", 0.25), ("down", "left"), ("sleep", 0.1), *[x for p in way[1:] for x in (("to", *p), ("sleep", 0.014))], ("sleep", 0.3), ("up", "left"))
 
                 @step(n * 20 + 1700)
@@ -486,6 +517,7 @@ else:
                     b, v = S["band"], [x[0] for x in S["seen"]]
                     want = S["from"] - px / b._px
                     against = [round(z - a, 2) for a, z in zip(v, v[1:]) if (z - a) * -px < -0.001 and abs(z - a) > 0.26]       # (0.26: it comes to rest on a half)
+                    ok(b._side == 0, f"{name}: the slider is taken where one sees it", str(b._side))
                     ok(not against, f"{name}: it never goes against the hand", str(against[:5]))
                     ok(abs(b.value - want) <= 0.5 and b.value * 2 == round(b.value * 2), f"{name}: it goes as far as the hand", f"{S['from']} {b.value} {want:.2f}")
                     ok(len({x[1:] for x in S["seen"]}) == 1, f"{name}: nothing around it changes its size", str({x[1:] for x in S["seen"]}))

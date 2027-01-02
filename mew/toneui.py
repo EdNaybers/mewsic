@@ -27,7 +27,7 @@ class Band(Gtk.Box):
         self.moved = moved
         self.says = label("0", css=("dim", "small"), xalign=0.5)
         sc = self.sc = named(Gtk.Scale.new_with_range(Gtk.Orientation.VERTICAL, -MOST, MOST, STEP), f"{hz} hertz")
-        sc.set_inverted(True); sc.set_draw_value(False); sc.set_size_request(-1, 132); sc.add_mark(0, Gtk.PositionType.RIGHT, None); sc.set_halign(Gtk.Align.CENTER)
+        sc.set_inverted(True); sc.set_draw_value(False); sc.set_size_request(-1, 132); sc.set_halign(Gtk.Align.CENTER)
         sc.connect("value-changed", self._changed)
         wheel_passes(sc)
         for w in (self.says, sc, label(hz, css=("dim", "small"), xalign=0.5)):
@@ -35,7 +35,8 @@ class Band(Gtk.Box):
         d = Gtk.GestureDrag(button=1, propagation_phase=Gtk.PropagationPhase.CAPTURE)        # (before GTK's slider sees any of it)
         d.connect("drag-begin", self._take); d.connect("drag-update", self._draw); d.connect("drag-end", self._let_go); d.connect("cancel", lambda *_: self._rest())
         self.add_controller(d)
-        w = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE)
+        F = Gtk.EventControllerScrollFlags          # (physical, in newer GTKs: up is up with "natural scrolling" as well)
+        w = Gtk.EventControllerScroll(flags=F.VERTICAL | F.DISCRETE | getattr(F, "PHYSICAL_DIRECTION", F.NONE))
         w.connect("scroll", self._wheel); self.add_controller(w)
 
     @property

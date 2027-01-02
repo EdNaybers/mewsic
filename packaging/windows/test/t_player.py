@@ -180,17 +180,22 @@ else:
             top = max(loud) if loud else (None, None)
             was = max(silent) if silent else (None, None)
             ok(bool(loud) and top[0] > -50, "and the sound really arrives at the output (heard back from it)", f"while playing: {top[0]} dB; before: {was[0]} dB")
-            # what most of the moments heard, not the single loudest one: a start can come with a thump
-            clear = sorted(f for m, f in loud if m > -50)
-            note = clear[len(clear) // 2] if clear else None
-            right = ok(note is not None and abs(note - 440) < 40, "as the note that was played (440 Hz)", f"heard at {note} Hz in most of {len(clear)} moments; the loudest single one at {top[1]} Hz" if loud else "")
-            if not right:
-                # Once in 28 runs a hum was heard here instead, 25 dB louder than the tone. Next time these lines and the recording say more.
+            def verdict():
+                """What most of the moments heard, not the single loudest one: a start can come with a thump."""
+                clear = sorted(f for m, f in heard if m > -50)
+                note = clear[len(clear) // 2] if clear else None
+                return note is not None and abs(note - 440) < 40, f"heard at {note} Hz in most of {len(clear)} moments; the loudest single one at {max(heard)[1] if heard else None} Hz"
+            good, what = verdict()
+            if not good:
+                # Once in some 30 runs a hum is heard here instead, 25 dB louder than the tone: the virtual sound card of these machines.
+                # So the tone is played once more, and that counts: whatever is wrong with Mewsic itself is wrong the second time too.
                 said = lambda: "  ".join(f"{f:.0f} Hz {m:.1f} (440: {b:.1f})" for (m, f), b in zip(heard, beside))
                 print("MEASURED every tenth of a second, the loudest note in dB, and 440 Hz beside it:", said())
                 del heard[:], beside[:], events[:]
                 pl.play(plan(x)); wait(lambda: has("start") or has("error"), 12); wait(lambda: pl.position() >= 2.5 or has("error"), 8)
                 print("MEASURED the same tone once more:", said())
+                good, again = verdict(); what += "; once more: " + again
+            right = ok(good, "as the note that was played (440 Hz)", what)
         else:
             print("NOTE nothing could be heard back from the output (no loopback on this machine)")
         if cap is not None:
